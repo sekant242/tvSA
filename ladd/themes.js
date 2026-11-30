@@ -1,8 +1,21 @@
+/**
+ * Radical Themes — 10 необычных тем оформления карточек для Lampa
+ * Меняет раскладку, перспективу и поведение карточек мгновенно без перезагрузки.
+ */
 (function () {
     'use strict';
 
+    if (window.__lampa_radical_themes__) return;
+    window.__lampa_radical_themes__ = true;
+
+    var PLUGIN_VERSION = '1.2.0';
     var STYLE_ID = 'lampa-radical-themes';
     var ACTIVE_KEY = 'lampa_radical_theme_active';
+
+    var ICON_HEAD =
+        '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
+        '<path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a1 1 0 0 1-1-1 1 1 0 0 1 1-1h2.5A6.5 6.5 0 0 0 21 7.5C21 4.9 16.97 3 12 3zm-4.5 7A1.5 1.5 0 1 1 9 8.5 1.5 1.5 0 0 1 7.5 10zm3-3A1.5 1.5 0 1 1 12 5.5 1.5 1.5 0 0 1 10.5 7zm4.5 0a1.5 1.5 0 1 1 1.5-1.5A1.5 1.5 0 0 1 15 7zm-7.5 6A1.5 1.5 0 1 1 9 11.5 1.5 1.5 0 0 1 7.5 13z" fill="currentColor"/>' +
+        '</svg>';
 
     var THEMES = {
 
@@ -124,21 +137,23 @@
                 '    align-items: center !important;',
                 '    perspective: 1400px !important;',
                 '    perspective-origin: 50% 50% !important;',
-                '    padding: 4em 0 !important;',
-                '    gap: -3em !important;',
+                '    padding: 4em 2em !important;',
+                '    gap: 0 !important;',
                 '    grid-template-columns: none !important;',
                 '    overflow: hidden !important;',
                 '    min-height: 32em;',
                 '}',
                 '.theme-carousel .card {',
                 '    width: 15em !important;',
+                '    margin: 0 -1.8em !important;',
                 '    flex: 0 0 auto !important;',
                 '    transform: rotateY(65deg) translateZ(-150px);',
-                '    transition: transform .4s ease, opacity .3s !important;',
+                '    transition: transform .4s ease, opacity .3s, margin .3s !important;',
                 '    opacity: .25;',
                 '    transform-origin: center !important;',
                 '}',
                 '.theme-carousel .card.focus {',
+                '    margin: 0 .6em !important;',
                 '    transform: rotateY(0deg) translateZ(80px) scale(1.15) !important;',
                 '    opacity: 1 !important;',
                 '    z-index: 50 !important;',
@@ -162,6 +177,7 @@
                 '    display: grid !important;',
                 '    grid-template-columns: 4fr 6fr !important;',
                 '    gap: 0 !important;',
+                '    min-height: 22em;',
                 '    aspect-ratio: 16 / 9 !important;',
                 '    border-radius: 6px !important;',
                 '    overflow: hidden !important;',
@@ -169,6 +185,7 @@
                 '    box-shadow: 0 25px 60px rgba(0,0,0,.55), inset 0 0 60px rgba(139,101,45,.15) !important;',
                 '    padding: 0 !important;',
                 '    transform: none !important;',
+                '    position: relative !important;',
                 '}',
                 '.theme-book .card::before {',
                 '    content: ""; position: absolute; left: 40%; top: 0; bottom: 0; width: 6px;',
@@ -177,9 +194,9 @@
                 '}',
                 '.theme-book .card__view {',
                 '    grid-column: 1 !important; grid-row: 1 !important;',
-                '    padding-bottom: 0 !important; height: 100% !important; border-radius: 0 !important; margin: 0 !important;',
+                '    padding-bottom: 0 !important; height: 100% !important; min-height: 22em; border-radius: 0 !important; margin: 0 !important; position: relative !important;',
                 '}',
-                '.theme-book .card__img { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; }',
+                '.theme-book .card__img { position: absolute !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover; }',
                 '.theme-book .card__title {',
                 '    grid-column: 2 !important; grid-row: 1 !important;',
                 '    align-self: center;',
@@ -211,13 +228,14 @@
                 '.theme-afisha [class*="mapping--grid"] { grid-template-columns: 1fr !important; max-width: 90vw; margin: 0 auto; gap: 4em !important; padding: 3em !important; }',
                 '.theme-afisha [class*="cols--"] { grid-template-columns: 1fr !important; }',
                 '.theme-afisha .card {',
+                '    min-height: 24em;',
                 '    aspect-ratio: 21 / 9 !important;',
                 '    border-radius: 0 !important; overflow: hidden !important;',
                 '    position: relative !important;',
                 '    box-shadow: 0 30px 80px rgba(0,0,0,.85) !important;',
                 '}',
-                '.theme-afisha .card__view { padding-bottom: 0 !important; height: 100% !important; border-radius: 0 !important; }',
-                '.theme-afisha .card__img { position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; object-fit: cover; }',
+                '.theme-afisha .card__view { padding-bottom: 0 !important; height: 100% !important; min-height: 24em; border-radius: 0 !important; position: relative !important; }',
+                '.theme-afisha .card__img { position: absolute !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover; }',
                 '.theme-afisha .card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(transparent, rgba(0,0,0,.98)); z-index: 2; pointer-events: none; }',
                 '.theme-afisha .card__title {',
                 '    position: absolute !important; left: 2em; right: 2em; bottom: 3.5em;',
@@ -351,13 +369,28 @@
         }
     };
 
+    var headIconEl = null;
+
     // =========================================================================
     // Утилиты
     // =========================================================================
+    function getSavedTheme() {
+        var fromStorage = Lampa.Storage.get('radical_theme', '');
+        if (fromStorage && THEMES[fromStorage]) return fromStorage;
+        try {
+            var fromLocal = localStorage.getItem(ACTIVE_KEY);
+            if (fromLocal && THEMES[fromLocal]) return fromLocal;
+        } catch (e) {}
+        return 'standard';
+    }
+
     function buildCSS() {
         var out = '';
-        for (var id in THEMES) out += '\n/* ===== ' + id + ' ===== */\n' + THEMES[id].css + '\n';
-        // Плавный переход для базовых свойств между темами
+        for (var id in THEMES) {
+            if (Object.prototype.hasOwnProperty.call(THEMES, id)) {
+                out += '\n/* ===== ' + id + ' ===== */\n' + THEMES[id].css + '\n';
+            }
+        }
         out += '\n.card, .card__view, .card__img, .items-line__title, .mapping--grid, .items-cards {'
             + ' transition: transform .35s cubic-bezier(.2,.9,.3,1.1), opacity .3s, filter .3s, box-shadow .3s, border-radius .3s, padding .3s; }';
         return out;
@@ -375,13 +408,55 @@
 
     function applyTheme(id) {
         if (!THEMES[id]) id = 'standard';
+        if (!document.body) return;
         var classes = (document.body.className || '').split(/\s+/).filter(function (c) {
             return c && c.indexOf('theme-') !== 0;
         });
         classes.push('theme-' + id);
         document.body.className = classes.join(' ');
         try { localStorage.setItem(ACTIVE_KEY, id); } catch (e) {}
+        try { Lampa.Storage.set('radical_theme', id, true); } catch (e2) {}
+        if (typeof $ !== 'undefined') {
+            $('.settings-param[data-name="radical_theme"] .settings-param__value').text(THEMES[id].name);
+        }
         Lampa.Listener.send('theme_pack_changed', { theme: id });
+    }
+
+    function openQuickThemeSelect() {
+        var current = getSavedTheme();
+        var prevController = (Lampa.Controller.enabled() && Lampa.Controller.enabled().name) ? Lampa.Controller.enabled().name : 'content';
+        var items = [];
+        for (var id in THEMES) {
+            if (Object.prototype.hasOwnProperty.call(THEMES, id)) {
+                items.push({
+                    title: THEMES[id].name,
+                    themeId: id,
+                    selected: id === current
+                });
+            }
+        }
+        Lampa.Select.show({
+            title: 'Выбор темы оформления',
+            items: items,
+            onSelect: function (item) {
+                applyTheme(item.themeId);
+                Lampa.Controller.toggle(prevController);
+                Lampa.Noty.show('Тема: ' + THEMES[item.themeId].name);
+            },
+            onBack: function () {
+                Lampa.Controller.toggle(prevController);
+            }
+        });
+    }
+
+    function syncHeadIcon() {
+        var show = Lampa.Storage.field('radical_theme_head_icon') === true;
+        if (show && !headIconEl && Lampa.Head && typeof Lampa.Head.addIcon === 'function') {
+            headIconEl = Lampa.Head.addIcon(ICON_HEAD, openQuickThemeSelect);
+        }
+        if (headIconEl) {
+            headIconEl.css('display', show ? '' : 'none');
+        }
     }
 
     // =========================================================================
@@ -389,7 +464,11 @@
     // =========================================================================
     function registerSettings() {
         var values = {};
-        for (var id in THEMES) values[id] = THEMES[id].name;
+        for (var id in THEMES) {
+            if (Object.prototype.hasOwnProperty.call(THEMES, id)) {
+                values[id] = THEMES[id].name;
+            }
+        }
 
         Lampa.SettingsApi.addComponent({
             component: 'radical_themes',
@@ -424,6 +503,28 @@
 
         Lampa.SettingsApi.addParam({
             component: 'radical_themes',
+            param: {
+                name: 'radical_theme_head_icon',
+                type: 'trigger',
+                'default': false
+            },
+            field: {
+                name: 'Кнопка тем в верхней панели',
+                description: 'Быстрое переключение тем прямо из шапки Lampa'
+            },
+            onChange: function (val) {
+                var show = val === true || val === 'true';
+                if (show && !headIconEl && Lampa.Head && typeof Lampa.Head.addIcon === 'function') {
+                    headIconEl = Lampa.Head.addIcon(ICON_HEAD, openQuickThemeSelect);
+                }
+                if (headIconEl) {
+                    headIconEl.css('display', show ? '' : 'none');
+                }
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'radical_themes',
             param: { type: 'title' },
             field: { name: 'Сброс' }
         });
@@ -437,42 +538,47 @@
             },
             onChange: function () {
                 applyTheme('standard');
-                Lampa.Storage.set('radical_theme', 'standard');
                 Lampa.Noty.show('Стандартное оформление восстановлено');
             }
         });
 
-        var saved = localStorage.getItem(ACTIVE_KEY);
-        if (saved && THEMES[saved]) {
-            if (Lampa.Storage.get('radical_theme') !== saved) {
-                Lampa.Storage.set('radical_theme', saved, true);
-            }
-            applyTheme(saved);
-        }
+        var saved = getSavedTheme();
+        applyTheme(saved);
     }
 
     // =========================================================================
     // Старт
     // =========================================================================
     function waitForLampa(cb) {
-        if (typeof Lampa !== 'undefined' && Lampa.SettingsApi && Lampa.Storage) return cb();
+        if (typeof Lampa !== 'undefined' && Lampa.SettingsApi && Lampa.Storage && Lampa.Listener) return cb();
         setTimeout(function () { waitForLampa(cb); }, 200);
     }
 
     function init() {
+        if (Lampa.Manifest) {
+            Lampa.Manifest.plugins = {
+                type: 'other',
+                version: PLUGIN_VERSION,
+                name: 'Radical Themes',
+                description: '10 нестандартных тем раскладки карточек для Lampa'
+            };
+        }
+
         injectStyles();
-
-        var saved = localStorage.getItem(ACTIVE_KEY);
-        if (saved && THEMES[saved]) applyTheme(saved);
-
         registerSettings();
 
-        Lampa.Listener.follow('app', function (e) {
-            if (e.type === 'ready') {
-                var s = localStorage.getItem(ACTIVE_KEY);
-                if (s && THEMES[s]) applyTheme(s);
-            }
-        });
+        var onReady = function () {
+            applyTheme(getSavedTheme());
+            syncHeadIcon();
+        };
+
+        if (window.appready) {
+            onReady();
+        } else {
+            Lampa.Listener.follow('app', function (e) {
+                if (e.type === 'ready') onReady();
+            });
+        }
 
         try {
             Lampa.Noty.show('Плагин тем загружен: ' + Object.keys(THEMES).length + ' тем');
