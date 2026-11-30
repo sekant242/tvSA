@@ -1,6 +1,15 @@
 /**
- * Radical Themes — 10 необычных тем оформления карточек для Lampa
- * Меняет раскладку, перспективу и поведение карточек мгновенно без перезагрузки.
+ * Radical Themes 2.0 — оформление Lampa для любых устройств.
+ *
+ * Что делает:
+ *  • 10 готовых тем, собранных на CSS-переменных (акцент, радиус, свечение, плотность);
+ *  • аккуратный, но заметный фокус вместо стандартной белой рамки;
+ *  • адаптивность: на телефоне/планшете уменьшаются радиусы и свечение,
+ *    на ТВ отключаются тяжёлые эффекты (blur/анимации);
+ *  • уважает prefers-reduced-motion;
+ *  • настройки с человеческими названиями + кнопка быстрого переключения в шапке.
+ *
+ * Всё оформление живёт в одном <style> и меняется мгновенно, без перезагрузки.
  */
 (function () {
     'use strict';
@@ -8,397 +17,236 @@
     if (window.__lampa_radical_themes__) return;
     window.__lampa_radical_themes__ = true;
 
-    var PLUGIN_VERSION = '1.2.0';
+    var PLUGIN_VERSION = '2.0.0';
     var STYLE_ID = 'lampa-radical-themes';
     var ACTIVE_KEY = 'lampa_radical_theme_active';
+    var VAR_PREFIX = '--rt-';
 
     var ICON_HEAD =
         '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
         '<path d="M12 3a9 9 0 0 0 0 18h1.5a2.5 2.5 0 0 0 0-5H12a1 1 0 0 1-1-1 1 1 0 0 1 1-1h2.5A6.5 6.5 0 0 0 21 7.5C21 4.9 16.97 3 12 3zm-4.5 7A1.5 1.5 0 1 1 9 8.5 1.5 1.5 0 0 1 7.5 10zm3-3A1.5 1.5 0 1 1 12 5.5 1.5 1.5 0 0 1 10.5 7zm4.5 0a1.5 1.5 0 1 1 1.5-1.5A1.5 1.5 0 0 1 15 7zm-7.5 6A1.5 1.5 0 1 1 9 11.5 1.5 1.5 0 0 1 7.5 13z" fill="currentColor"/>' +
         '</svg>';
 
+    // =========================================================================
+    // ПАЛИТРА АКЦЕНТОВ
+    // =========================================================================
+    var ACCENTS = {
+        auto:  { name: '🎨 Как в теме',  color: '' },
+        white: { name: '⚪ Белый',        color: '#ffffff' },
+        mint:  { name: '🟢 Мятный',       color: '#4ee1a0' },
+        sky:   { name: '🔵 Голубой',      color: '#4ea8ff' },
+        violet:{ name: '🟣 Фиолетовый',   color: '#a77bff' },
+        amber: { name: '🟡 Янтарный',     color: '#ffc24b' },
+        coral: { name: '🔴 Коралловый',   color: '#ff6b6b' },
+        rose:  { name: '🌸 Розовый',      color: '#ff7ad1' }
+    };
+
+    var RADIUS = {
+        sharp:  { name: 'Острые углы',  value: '0.35em' },
+        normal: { name: 'Обычные',      value: '1em' },
+        soft:   { name: 'Мягкие',       value: '1.5em' },
+        round:  { name: 'Круглые',      value: '2.2em' }
+    };
+
+    var SIZES = {
+        compact: { name: 'Мелкие постеры', value: '0.92' },
+        normal:  { name: 'Обычные',        value: '1' },
+        large:   { name: 'Крупные постеры', value: '1.12' }
+    };
+
+    // =========================================================================
+    // ТЕМЫ
+    //  vars      — значения CSS-переменных (применяются на :root)
+    //  css       — дополнительные правила под .theme-<id>
+    // =========================================================================
     var THEMES = {
 
-        // =====================================================================
-        // 1. СТАНДАРТНАЯ — исходный вид Lampa
-        // =====================================================================
-        standard: {
-            name: '🎬 Стандартная',
-            css: ''
+        classic: {
+            name: '🎬 Классика',
+            desc: 'Аккуратная Lampa: ровные углы, мягкая тень, белая рамка фокуса',
+            vars: { accent: '#ffffff', radius: '1em', ring: '0.26em', glow: '0 0 1.2em rgba(255,255,255,0.22)', title: '0 0.15em 0.5em rgba(0,0,0,0.85)' },
+            css: []
         },
 
-        // =====================================================================
-        // 2. КАРТЫ — карточки лежат стопкой, выбранная выезжает сверху
-        // =====================================================================
-        cards: {
-            name: '🃏 Карты',
+        glass: {
+            name: '🫧 Стекло',
+            desc: 'Полупрозрачные панели и мягкое размытие под карточкой',
+            vars: { accent: '#8fd8ff', radius: '1.4em', ring: '0.24em', glow: '0 0 1.6em rgba(143,216,255,0.45)', title: '0 0.15em 0.6em rgba(0,0,0,0.9)' },
             css: [
-                '.theme-cards [class*="mapping--grid"], .theme-cards .items-cards.mapping--line {',
-                '    display: flex !important;',
-                '    justify-content: center !important;',
-                '    align-items: flex-start !important;',
-                '    position: relative !important;',
-                '    min-height: 60vh !important;',
-                '    padding: 3em 0 8em !important;',
-                '    grid-template-columns: none !important;',
-                '    gap: 0 !important;',
-                '}',
-                '.theme-cards [class*="mapping--grid"] .card, .theme-cards .items-cards.mapping--line .card {',
-                '    position: absolute !important;',
-                '    top: 2em !important;',
-                '    left: 50% !important;',
-                '    width: 18em !important;',
-                '    margin: 0 !important;',
-                '    transition: transform .35s cubic-bezier(.2,.9,.3,1.1), opacity .3s, box-shadow .3s !important;',
-                '    transform-origin: 50% 100% !important;',
-                '    will-change: transform;',
-                '}',
-                '.theme-cards .card:nth-child(1) { transform: translateX(-50%) rotate(-6deg) translate(-25px, 20px); opacity: .4; z-index: 1; }',
-                '.theme-cards .card:nth-child(2) { transform: translateX(-50%) rotate(-4deg) translate(-15px, 12px); opacity: .55; z-index: 2; }',
-                '.theme-cards .card:nth-child(3) { transform: translateX(-50%) rotate(-2deg) translate(-7px, 6px); opacity: .7; z-index: 3; }',
-                '.theme-cards .card:nth-child(4) { transform: translateX(-50%) rotate(0deg); opacity: .85; z-index: 4; }',
-                '.theme-cards .card:nth-child(5) { transform: translateX(-50%) rotate(2deg) translate(7px, -2px); opacity: .7; z-index: 3; }',
-                '.theme-cards .card:nth-child(6) { transform: translateX(-50%) rotate(4deg) translate(15px, -6px); opacity: .55; z-index: 2; }',
-                '.theme-cards .card:nth-child(n+7) { transform: translateX(-50%) rotate(6deg) translate(25px, -12px); opacity: .4; z-index: 1; }',
-                '.theme-cards .card.focus, .theme-cards .card:hover {',
-                '    transform: translateX(-50%) translateY(-3em) scale(1.12) rotate(0deg) !important;',
-                '    opacity: 1 !important;',
-                '    z-index: 100 !important;',
-                '    box-shadow: 0 40px 80px rgba(0,0,0,.85), 0 0 0 2px rgba(255,255,255,.35) !important;',
-                '}',
-                '.theme-cards .items-line__body { padding-bottom: 3em !important; }',
-                '.theme-cards .card__title, .theme-cards .card__age { text-shadow: 0 2px 8px rgba(0,0,0,.9); }'
-            ].join('\n')
+                '.theme-glass .card__view{background:rgba(255,255,255,0.05)}',
+                '.theme-glass .card__img{box-shadow:inset 0 0 0 1px rgba(255,255,255,0.16),0 0.6em 1.6em rgba(0,0,0,0.45)}',
+                '.theme-glass .card__title{background:rgba(10,14,20,0.35);border-radius:0.6em;padding:0.15em 0.35em;margin:0 -0.35em}',
+                '.theme-glass .items-line__title{letter-spacing:0.02em}'
+            ]
         },
 
-        // =====================================================================
-        // 3. ДИАФИЛЬМ — все карточки в инверсии, выбранная нормальная
-        // =====================================================================
-        diafilm: {
-            name: '🎞️ Диафильм',
+        neon: {
+            name: '💜 Неон',
+            desc: 'Яркая светящаяся рамка на выбранной карточке и градиент внизу постера',
+            vars: { accent: '#ff5cf0', radius: '1.1em', ring: '0.3em', glow: '0 0 1.4em rgba(255,92,240,0.85),0 0 2.6em rgba(120,90,255,0.45)', title: '0 0.15em 0.6em rgba(0,0,0,0.95)' },
             css: [
-                '.theme-diafilm [class*="mapping--grid"] { grid-template-columns: repeat(6, 1fr) !important; gap: 1.2em !important; padding: 1.5em !important; }',
-                '.theme-diafilm [class*="cols--"] { grid-template-columns: repeat(6, 1fr) !important; }',
-                '.theme-diafilm .card {',
-                '    filter: invert(1) hue-rotate(180deg) !important;',
-                '    transition: filter .3s ease, transform .3s ease, box-shadow .3s ease !important;',
-                '}',
-                '.theme-diafilm .card.focus, .theme-diafilm .card:hover {',
-                '    filter: invert(0) hue-rotate(0) !important;',
-                '    transform: scale(1.08) !important;',
-                '    z-index: 10 !important;',
-                '    box-shadow: 0 0 0 3px #fff, 0 0 40px rgba(255,255,255,.5), 0 20px 50px rgba(0,0,0,.7) !important;',
-                '}',
-                '.theme-diafilm .card.focus .card__title, .theme-diafilm .card.focus .card__age {',
-                '    color: #fff !important;',
-                '    text-shadow: 0 2px 6px rgba(0,0,0,.9);',
-                '}',
-                '.theme-diafilm .items-cards.mapping--line .card { width: 12em !important; }',
-                '.theme-diafilm .items-line__title { filter: invert(1) hue-rotate(180deg); }'
-            ].join('\n')
+                '.theme-neon .card__img::after{content:"";position:absolute;left:0;right:0;bottom:0;height:45%;',
+                '    background:linear-gradient(to top,rgba(20,0,30,0.85),transparent);border-radius:inherit;pointer-events:none}',
+                '.theme-neon .card.focus .card__img,.theme-neon .card.hover .card__img{box-shadow:0 0 1.8em rgba(255,92,240,0.55)}',
+                '.theme-neon .items-line__title{color:#ffd9ff;text-shadow:0 0 0.8em rgba(255,92,240,0.5)}'
+            ]
         },
 
-        // =====================================================================
-        // 4. ЛУПА — все маленькие, выбранная раздувается как через лупу
-        // =====================================================================
-        lupa: {
-            name: '🔍 Лупа',
+        cinema: {
+            name: '🎥 Кинотеатр',
+            desc: 'Виньетка по краям экрана и глубокие тени — как в зале',
+            vars: { accent: '#ffd479', radius: '0.8em', ring: '0.24em', glow: '0 0 1.4em rgba(255,212,121,0.35)', title: '0 0.15em 0.6em rgba(0,0,0,0.95)' },
             css: [
-                '.theme-lupa [class*="mapping--grid"] { grid-template-columns: repeat(7, 1fr) !important; gap: 1em !important; padding: 2em !important; }',
-                '.theme-lupa [class*="cols--"] { grid-template-columns: repeat(7, 1fr) !important; }',
-                '.theme-lupa .card {',
-                '    opacity: .45;',
-                '    transform: scale(.85);',
-                '    filter: blur(2px) saturate(.6);',
-                '    transition: all .35s cubic-bezier(.2,.9,.3,1.15) !important;',
-                '}',
-                '.theme-lupa .card.focus {',
-                '    opacity: 1 !important;',
-                '    transform: scale(1.9) translateY(-10px) !important;',
-                '    filter: blur(0) saturate(1.2) !important;',
-                '    z-index: 50 !important;',
-                '    box-shadow: 0 30px 70px rgba(0,0,0,.9), 0 0 0 3px rgba(120,200,255,.7), 0 0 80px rgba(120,200,255,.35) !important;',
-                '}',
-                '.theme-lupa .items-cards.mapping--line .card { width: 11em !important; }',
-                '.theme-lupa .items-cards.mapping--line .card.focus { transform: scale(1.5) translateY(-6px) !important; }'
-            ].join('\n')
+                'body.theme-cinema .background::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;',
+                '    box-shadow:inset 0 0 18vw 6vw rgba(0,0,0,0.75);border-radius:inherit}',
+                'body.theme-cinema .card__img{box-shadow:0 1em 2.2em rgba(0,0,0,0.55)}',
+                'body.theme-cinema .items-line__title{text-transform:uppercase;letter-spacing:0.08em;font-size:0.95em;opacity:0.75}'
+            ]
         },
 
-        // =====================================================================
-        // 5. КАРУСЕЛЬ — 3D-карусель, соседи развёрнуты вокруг фокуса
-        // =====================================================================
-        carousel: {
-            name: '🎠 Карусель',
+        minimal: {
+            name: '⬜ Минимализм',
+            desc: 'Тонкие рамки, никаких теней — максимум воздуха и постеров',
+            vars: { accent: '#ffffff', radius: '0.5em', ring: '0.14em', glow: 'none', title: 'none' },
             css: [
-                '.theme-carousel [class*="mapping--grid"], .theme-carousel .items-cards.mapping--line {',
-                '    display: flex !important;',
-                '    flex-direction: row !important;',
-                '    justify-content: center !important;',
-                '    align-items: center !important;',
-                '    perspective: 1400px !important;',
-                '    perspective-origin: 50% 50% !important;',
-                '    padding: 4em 2em !important;',
-                '    gap: 0 !important;',
-                '    grid-template-columns: none !important;',
-                '    overflow: hidden !important;',
-                '    min-height: 32em;',
-                '}',
-                '.theme-carousel .card {',
-                '    width: 15em !important;',
-                '    margin: 0 -1.8em !important;',
-                '    flex: 0 0 auto !important;',
-                '    transform: rotateY(65deg) translateZ(-150px);',
-                '    transition: transform .4s ease, opacity .3s, margin .3s !important;',
-                '    opacity: .25;',
-                '    transform-origin: center !important;',
-                '}',
-                '.theme-carousel .card.focus {',
-                '    margin: 0 .6em !important;',
-                '    transform: rotateY(0deg) translateZ(80px) scale(1.15) !important;',
-                '    opacity: 1 !important;',
-                '    z-index: 50 !important;',
-                '    box-shadow: 0 40px 90px rgba(0,0,0,.9), 0 0 0 2px rgba(255,255,255,.4) !important;',
-                '}',
-                '.theme-carousel .card:nth-child(2n) { transform: rotateY(60deg) translateZ(-100px); }',
-                '.theme-carousel .card:nth-child(2n+1) { transform: rotateY(-60deg) translateZ(-100px); }',
-                '.theme-carousel .items-line__body { padding: 2em 0 !important; }'
-            ].join('\n')
+                '.theme-minimal .card__img{box-shadow:none}',
+                '.theme-minimal .card__title{font-weight:400;opacity:0.85}',
+                '.theme-minimal .card.focus .card__title,.theme-minimal .card.hover .card__title{opacity:1;font-weight:600}',
+                '.theme-minimal .items-line__title{font-weight:400;opacity:0.6;font-size:1em;text-transform:uppercase;letter-spacing:0.1em}'
+            ]
         },
 
-        // =====================================================================
-        // 6. КНИГА — раскрытый разворот: постер слева, текст справа
-        // =====================================================================
-        book: {
-            name: '📖 Книга',
+        soft: {
+            name: '☁️ Мягкая',
+            desc: 'Пастельный акцент, большие скругления и тёплые тени',
+            vars: { accent: '#ffc2d1', radius: '1.9em', ring: '0.22em', glow: '0 0 1.8em rgba(255,194,209,0.4)', title: '0 0.1em 0.5em rgba(38,20,30,0.9)' },
             css: [
-                '.theme-book [class*="mapping--grid"] { grid-template-columns: 1fr !important; max-width: 70vw; margin: 0 auto; padding: 2em !important; gap: 3em !important; }',
-                '.theme-book [class*="cols--"] { grid-template-columns: 1fr !important; }',
-                '.theme-book .card {',
-                '    display: grid !important;',
-                '    grid-template-columns: 4fr 6fr !important;',
-                '    gap: 0 !important;',
-                '    min-height: 22em;',
-                '    aspect-ratio: 16 / 9 !important;',
-                '    border-radius: 6px !important;',
-                '    overflow: hidden !important;',
-                '    background: #f5efe0 !important;',
-                '    box-shadow: 0 25px 60px rgba(0,0,0,.55), inset 0 0 60px rgba(139,101,45,.15) !important;',
-                '    padding: 0 !important;',
-                '    transform: none !important;',
-                '    position: relative !important;',
-                '}',
-                '.theme-book .card::before {',
-                '    content: ""; position: absolute; left: 40%; top: 0; bottom: 0; width: 6px;',
-                '    background: linear-gradient(90deg, rgba(0,0,0,.25), rgba(0,0,0,0), rgba(0,0,0,.25));',
-                '    z-index: 5; pointer-events: none;',
-                '}',
-                '.theme-book .card__view {',
-                '    grid-column: 1 !important; grid-row: 1 !important;',
-                '    padding-bottom: 0 !important; height: 100% !important; min-height: 22em; border-radius: 0 !important; margin: 0 !important; position: relative !important;',
-                '}',
-                '.theme-book .card__img { position: absolute !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover; }',
-                '.theme-book .card__title {',
-                '    grid-column: 2 !important; grid-row: 1 !important;',
-                '    align-self: center;',
-                '    font-family: Georgia, "Times New Roman", serif !important;',
-                '    font-size: 1.8em !important; font-weight: 700 !important;',
-                '    color: #2a1e0f !important;',
-                '    padding: 0 2em !important; margin: 0 !important;',
-                '    text-align: left; line-height: 1.25 !important;',
-                '    position: relative; z-index: 2;',
-                '}',
-                '.theme-book .card__age {',
-                '    position: absolute !important; right: 2em; bottom: 1.5em;',
-                '    font-family: Georgia, serif !important; font-style: italic;',
-                '    color: #6b5a3a !important; font-size: 1.05em !important;',
-                '    margin: 0 !important; z-index: 2;',
-                '}',
-                '.theme-book .card__vote { top: 1.5em !important; right: 1.5em !important; left: auto !important; z-index: 3; }',
-                '.theme-book .card.focus { box-shadow: 0 40px 90px rgba(0,0,0,.75), 0 0 0 3px #c9a227, inset 0 0 60px rgba(139,101,45,.25) !important; }',
-                '.theme-book .items-line__title { font-family: Georgia, serif !important; font-style: italic; }'
-            ].join('\n')
+                '.theme-soft .card__img{box-shadow:0 1.2em 2.4em rgba(60,30,50,0.35)}',
+                '.theme-soft .card.focus{transform:scale(1.05)}',
+                '.theme-soft .items-line__title{color:#ffe6ef}'
+            ]
         },
 
-        // =====================================================================
-        // 7. АФИША — огромный постер во всю ширину, тонкая полоска инфо снизу
-        // =====================================================================
-        afisha: {
-            name: '🎭 Афиша',
+        poster: {
+            name: '🖼 Стена постеров',
+            desc: 'Плотная сетка, постеры почти без подписей — листать приятнее',
+            vars: { accent: '#66e0ff', radius: '0.7em', ring: '0.2em', glow: '0 0 1.1em rgba(102,224,255,0.4)', title: '0 0.15em 0.5em rgba(0,0,0,0.9)', size: '0.9' },
             css: [
-                '.theme-afisha [class*="mapping--grid"] { grid-template-columns: 1fr !important; max-width: 90vw; margin: 0 auto; gap: 4em !important; padding: 3em !important; }',
-                '.theme-afisha [class*="cols--"] { grid-template-columns: 1fr !important; }',
-                '.theme-afisha .card {',
-                '    min-height: 24em;',
-                '    aspect-ratio: 21 / 9 !important;',
-                '    border-radius: 0 !important; overflow: hidden !important;',
-                '    position: relative !important;',
-                '    box-shadow: 0 30px 80px rgba(0,0,0,.85) !important;',
-                '}',
-                '.theme-afisha .card__view { padding-bottom: 0 !important; height: 100% !important; min-height: 24em; border-radius: 0 !important; position: relative !important; }',
-                '.theme-afisha .card__img { position: absolute !important; top: 0 !important; right: 0 !important; bottom: 0 !important; left: 0 !important; width: 100% !important; height: 100% !important; object-fit: cover; }',
-                '.theme-afisha .card::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 45%; background: linear-gradient(transparent, rgba(0,0,0,.98)); z-index: 2; pointer-events: none; }',
-                '.theme-afisha .card__title {',
-                '    position: absolute !important; left: 2em; right: 2em; bottom: 3.5em;',
-                '    z-index: 3; margin: 0 !important; padding: 0 !important;',
-                '    font-size: 3em !important; font-weight: 900 !important;',
-                '    text-transform: uppercase; letter-spacing: -.01em; line-height: 1 !important;',
-                '    text-shadow: 0 3px 15px rgba(0,0,0,.9); color: #fff !important;',
-                '}',
-                '.theme-afisha .card__age {',
-                '    position: absolute !important; left: 2em; bottom: 1.5em;',
-                '    z-index: 3; margin: 0 !important; color: rgba(255,255,255,.7) !important;',
-                '    font-size: 1em !important; letter-spacing: .3em; text-transform: uppercase;',
-                '}',
-                '.theme-afisha .card__vote { position: absolute !important; top: 1.5em !important; right: 1.5em !important; left: auto !important; z-index: 4; font-size: 1.1em !important; padding: .5em .9em !important; backdrop-filter: blur(8px); background: rgba(0,0,0,.6) !important; }',
-                '.theme-afisha .card__quality { position: absolute !important; top: 1.5em !important; left: 1.5em !important; z-index: 4; }',
-                '.theme-afisha .card.focus { transform: scale(1.02) !important; box-shadow: 0 40px 100px rgba(0,0,0,.95), 0 0 0 2px rgba(255,255,255,.3) !important; }'
-            ].join('\n')
+                '.theme-poster .card__title{font-size:1.05em;max-height:2.4em;-webkit-line-clamp:2;opacity:0.75}',
+                '.theme-poster .card.focus .card__title,.theme-poster .card.hover .card__title{opacity:1}',
+                '.theme-poster .card__age{display:none}',
+                '.theme-poster .items-line__body .scroll__content{padding:0 0.6em}'
+            ]
         },
 
-        // =====================================================================
-        // 8. РАДУГА — каждая карточка повёрнута своим случайным углом
-        // =====================================================================
-        rainbow: {
-            name: '🌈 Радуга',
+        noir: {
+            name: '🎞 Нуар',
+            desc: 'Чёрно-белые постеры; цвет возвращается только выбранной карточке',
+            vars: { accent: '#e6e6e6', radius: '0.9em', ring: '0.24em', glow: '0 0 1.3em rgba(255,255,255,0.3)', title: '0 0.15em 0.6em rgba(0,0,0,0.95)' },
             css: [
-                '.theme-rainbow [class*="mapping--grid"] { grid-template-columns: repeat(5, 1fr) !important; gap: 3em 2.5em !important; padding: 3em !important; }',
-                '.theme-rainbow [class*="cols--"] { grid-template-columns: repeat(5, 1fr) !important; }',
-                '.theme-rainbow .card {',
-                '    transition: transform .3s ease, box-shadow .3s ease !important;',
-                '    border-radius: 8px !important;',
-                '}',
-                '.theme-rainbow .card:nth-child(10n+1) { transform: rotate(-7deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n+2) { transform: rotate(5deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n+3) { transform: rotate(-3deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n+4) { transform: rotate(8deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n+5) { transform: rotate(-5deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n+6) { transform: rotate(6deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n+7) { transform: rotate(-8deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n+8) { transform: rotate(2deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n+9) { transform: rotate(-6deg) !important; }',
-                '.theme-rainbow .card:nth-child(10n) { transform: rotate(4deg) !important; }',
-                '.theme-rainbow .card.focus {',
-                '    transform: rotate(0) scale(1.18) translateY(-10px) !important;',
-                '    z-index: 50 !important;',
-                '    box-shadow: 0 30px 70px rgba(0,0,0,.8), 0 0 0 3px #fff !important;',
-                '}',
-                '.theme-rainbow .items-cards.mapping--line .card { width: 12em !important; }',
-                '.theme-rainbow .items-cards.mapping--line .card:nth-child(odd) { transform: rotate(-4deg) !important; }',
-                '.theme-rainbow .items-cards.mapping--line .card:nth-child(even) { transform: rotate(4deg) !important; }'
-            ].join('\n')
+                '.theme-noir .card__img{filter:grayscale(1) contrast(1.06) brightness(0.92);transition:filter 0.35s ease}',
+                '.theme-noir .card.focus .card__img,.theme-noir .card.hover .card__img{filter:none}'
+            ]
         },
 
-        // =====================================================================
-        // 9. ТЕНИ — все карточки чёрные силуэты, выбранная проявляется
-        // =====================================================================
-        shadows: {
-            name: '👤 Тени',
+        retro: {
+            name: '📺 Ретро-ТВ',
+            desc: 'Тёплые цвета, лёгкое зерно и сканлайны — как на старом телевизоре',
+            vars: { accent: '#ffb347', radius: '0.6em', ring: '0.26em', glow: '0 0 1.2em rgba(255,179,71,0.5)', title: '0 0.15em 0.5em rgba(0,0,0,0.95)' },
             css: [
-                '.theme-shadows [class*="mapping--grid"] { grid-template-columns: repeat(6, 1fr) !important; gap: 1.4em !important; padding: 2em !important; }',
-                '.theme-shadows [class*="cols--"] { grid-template-columns: repeat(6, 1fr) !important; }',
-                '.theme-shadows .card {',
-                '    transition: filter .35s ease, transform .35s ease, box-shadow .35s ease !important;',
-                '}',
-                '.theme-shadows .card__view { position: relative; }',
-                '.theme-shadows .card__img { filter: brightness(0) contrast(1) !important; transition: filter .35s ease !important; }',
-                '.theme-shadows .card__title, .theme-shadows .card__age { color: transparent !important; text-shadow: none !important; }',
-                '.theme-shadows .card__vote, .theme-shadows .card__quality, .theme-shadows .card__type, .theme-shadows .card__icons-inner { opacity: 0 !important; transition: opacity .35s ease !important; }',
-                '.theme-shadows .card.focus .card__img { filter: brightness(1) contrast(1.05) saturate(1.1) !important; }',
-                '.theme-shadows .card.focus .card__title, .theme-shadows .card.focus .card__age { color: inherit !important; text-shadow: 0 2px 8px rgba(0,0,0,.9) !important; }',
-                '.theme-shadows .card.focus .card__vote, .theme-shadows .card.focus .card__quality, .theme-shadows .card.focus .card__type, .theme-shadows .card.focus .card__icons-inner { opacity: 1 !important; }',
-                '.theme-shadows .card.focus { transform: scale(1.1) !important; z-index: 20 !important; box-shadow: 0 0 60px rgba(255,255,255,.35), 0 30px 70px rgba(0,0,0,.9) !important; }',
-                '.theme-shadows .items-line__title { opacity: .35; letter-spacing: .2em; text-transform: uppercase; }'
-            ].join('\n')
+                '.theme-retro .card__img{filter:sepia(0.28) saturate(1.15) contrast(1.03)}',
+                '.theme-retro .card__img::after{content:"";position:absolute;left:0;top:0;right:0;bottom:0;border-radius:inherit;pointer-events:none;',
+                '    background:repeating-linear-gradient(to bottom,rgba(0,0,0,0.16) 0 1px,transparent 1px 3px);opacity:0.55}',
+                '.theme-retro .items-line__title{color:#ffd9a3;text-transform:uppercase;letter-spacing:0.06em}'
+            ]
         },
 
-        // =====================================================================
-        // 10. ПОЛАРОИД — фото в белой рамке с подписью, повёрнутые
-        // =====================================================================
-        polaroid: {
-            name: '📸 Полароид',
+        aurora: {
+            name: '🌌 Аврора',
+            desc: 'Живое переливающееся свечение вокруг выбранной карточки',
+            vars: { accent: '#7af0ff', radius: '1.2em', ring: '0.26em', glow: '0 0 1.6em rgba(122,240,255,0.6)', title: '0 0.15em 0.6em rgba(0,0,0,0.9)' },
             css: [
-                '.theme-polaroid [class*="mapping--grid"] { grid-template-columns: repeat(4, 1fr) !important; gap: 3.5em 3em !important; padding: 3em !important; background: #2a2620 !important; }',
-                '.theme-polaroid [class*="cols--"] { grid-template-columns: repeat(4, 1fr) !important; }',
-                '.theme-polaroid .card {',
-                '    background: #fffdf5 !important;',
-                '    padding: .9em .9em 3.2em !important;',
-                '    border-radius: 2px !important;',
-                '    box-shadow: 0 15px 35px rgba(0,0,0,.6), 0 2px 4px rgba(0,0,0,.4) !important;',
-                '    aspect-ratio: auto !important;',
-                '    transition: transform .3s ease, box-shadow .3s ease !important;',
-                '    transform: rotate(-3deg);',
-                '    position: relative;',
-                '}',
-                '.theme-polaroid .card:nth-child(5n+1) { transform: rotate(-5deg); }',
-                '.theme-polaroid .card:nth-child(5n+2) { transform: rotate(3deg); }',
-                '.theme-polaroid .card:nth-child(5n+3) { transform: rotate(-2deg); }',
-                '.theme-polaroid .card:nth-child(5n+4) { transform: rotate(6deg); }',
-                '.theme-polaroid .card:nth-child(5n) { transform: rotate(-4deg); }',
-                '.theme-polaroid .card__view {',
-                '    border-radius: 0 !important; padding-bottom: 130% !important;',
-                '    background: #000 !important; box-shadow: inset 0 0 20px rgba(0,0,0,.4);',
-                '}',
-                '.theme-polaroid .card__img { filter: contrast(1.05) saturate(.9) sepia(.08) !important; }',
-                '.theme-polaroid .card__title {',
-                '    position: absolute !important; left: 0; right: 0; bottom: 1em;',
-                '    font-family: "Segoe Script", "Bradley Hand", cursive !important;',
-                '    font-size: 1.05em !important; font-weight: 400 !important;',
-                '    color: #2a2620 !important;',
-                '    text-align: center; padding: 0 1em !important; margin: 0 !important;',
-                '    text-shadow: none !important;',
-                '    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;',
-                '    z-index: 3;',
-                '}',
-                '.theme-polaroid .card__age {',
-                '    position: absolute !important; left: 0; right: 0; bottom: .3em;',
-                '    text-align: center;',
-                '    font-family: "Segoe Script", cursive !important;',
-                '    font-size: .8em !important; color: #8a7a5c !important;',
-                '    margin: 0 !important; z-index: 3;',
-                '}',
-                '.theme-polaroid .card__vote { position: absolute !important; top: 1.4em !important; right: 1.4em !important; left: auto !important; z-index: 4; font-size: .85em !important; padding: .25em .6em !important; background: rgba(0,0,0,.7) !important; border-radius: 4px !important; }',
-                '.theme-polaroid .card__quality, .theme-polaroid .card__type { position: absolute !important; top: 1.4em !important; left: 1.4em !important; z-index: 4; }',
-                '.theme-polaroid .card.focus {',
-                '    transform: rotate(0) scale(1.15) translateY(-10px) !important;',
-                '    z-index: 50 !important;',
-                '    box-shadow: 0 35px 70px rgba(0,0,0,.9), 0 0 0 3px rgba(255,253,245,.9) !important;',
-                '}',
-                '.theme-polaroid .items-cards.mapping--line .card { width: 12em !important; }',
-                '.theme-polaroid .items-line__title { font-family: "Segoe Script", cursive !important; color: #fffdf5 !important; }'
-            ].join('\n')
+                '@keyframes rt-aurora{0%{box-shadow:0 0 1.4em 0.1em rgba(255,92,240,0.75)}',
+                '    33%{box-shadow:0 0 1.6em 0.15em rgba(122,240,255,0.75)}',
+                '    66%{box-shadow:0 0 1.6em 0.15em rgba(255,214,102,0.7)}',
+                '    100%{box-shadow:0 0 1.4em 0.1em rgba(255,92,240,0.75)}}',
+                '.theme-aurora .card.focus .card__view::after,.theme-aurora .card.hover .card__view::after{border-color:rgba(255,255,255,0.85)!important;',
+                '    animation:rt-aurora 4.5s linear infinite}',
+                '.theme-aurora .items-line__title{background:linear-gradient(90deg,#7af0ff,#ff7ad1);-webkit-background-clip:text;background-clip:text;color:transparent}'
+            ]
         }
     };
 
-    var headIconEl = null;
+    var ORDER = ['classic', 'glass', 'neon', 'cinema', 'minimal', 'soft', 'poster', 'noir', 'retro', 'aurora'];
 
     // =========================================================================
-    // Утилиты
+    // CSS
     // =========================================================================
-    function getSavedTheme() {
-        var fromStorage = Lampa.Storage.get('radical_theme', '');
-        if (fromStorage && THEMES[fromStorage]) return fromStorage;
-        try {
-            var fromLocal = localStorage.getItem(ACTIVE_KEY);
-            if (fromLocal && THEMES[fromLocal]) return fromLocal;
-        } catch (e) {}
-        return 'standard';
+    function baseCSS() {
+        return [
+            /* переменные по умолчанию */
+            ':root{' + VAR_PREFIX + 'accent:#ffffff;' + VAR_PREFIX + 'radius:1em;' + VAR_PREFIX + 'ring:0.26em;',
+            '  ' + VAR_PREFIX + 'glow:0 0 1.2em rgba(255,255,255,0.22);' + VAR_PREFIX + 'title:0 0.15em 0.5em rgba(0,0,0,0.85);',
+            '  ' + VAR_PREFIX + 'size:1;' + VAR_PREFIX + 'gap:0.2em}',
+            'body.rt-on .card{font-size:calc(1em * var(' + VAR_PREFIX + 'size))}',
+            'body.rt-on .card__img,body.rt-on .card__filter,body.rt-on .card__view{border-radius:var(' + VAR_PREFIX + 'radius)!important}',
+            'body.rt-on .card__title{text-shadow:var(' + VAR_PREFIX + 'title)}',
+            /* фокус: акцентная рамка вместо белой */
+            'body.rt-on .card.focus .card__view::after,body.rt-on .card.hover .card__view::after{',
+            '  border:var(' + VAR_PREFIX + 'ring) solid var(' + VAR_PREFIX + 'accent)!important;',
+            '  border-radius:calc(var(' + VAR_PREFIX + 'radius) + 0.5em)!important;',
+            '  box-shadow:var(' + VAR_PREFIX + 'glow)!important;',
+            '  transition:box-shadow 0.25s ease,border-color 0.25s ease}',
+            'body.rt-on .card.hover .card__view::after{opacity:0.85}',
+            /* списки/строки: акцент в кнопках и заголовках */
+            'body.rt-on .simple-button.focus,body.rt-on .button.focus,body.rt-on .selector.focus{color:var(' + VAR_PREFIX + 'accent)}',
+            'body.rt-on .items-line__title{transition:color 0.25s ease}',
+            /* анимации включаются только по настройке */
+            'body.rt-on .card,body.rt-on .card__img,body.rt-on .card__title{transition:none}',
+            'body.rt-anim .card{transition:transform 0.22s ease,opacity 0.2s ease}',
+            'body.rt-anim .card__img{transition:filter 0.35s ease,box-shadow 0.3s ease,border-radius 0.3s ease}',
+            'body.rt-anim .card.focus{will-change:transform}',
+            /* адаптивность: телефоны и планшеты */
+            '@media (max-width:900px){',
+            '  :root{' + VAR_PREFIX + 'ring:0.2em;' + VAR_PREFIX + 'radius:1em;' + VAR_PREFIX + 'glow:0 0 0.9em rgba(255,255,255,0.18)}',
+            '  body.rt-on .card__title{font-size:1.15em}',
+            '}',
+            '@media (max-width:600px){',
+            '  :root{' + VAR_PREFIX + 'ring:0.16em;' + VAR_PREFIX + 'radius:0.85em}',
+            '  body.rt-on .card__title{font-size:1.05em;max-height:2.4em;-webkit-line-clamp:2;line-clamp:2}',
+            '  body.rt-on .items-line__title{font-size:1.15em}',
+            '}',
+            /* планшеты: чуть крупнее акцент */
+            '@media (min-width:601px) and (max-width:1200px){body.rt-on .card__title{font-size:1.2em}}',
+            /* уважение к системной настройке «меньше движения» */
+            '@media (prefers-reduced-motion:reduce){',
+            '  body.rt-on .card,body.rt-on .card__img,body.rt-on .card__view::after{transition:none!important;animation:none!important}',
+            '}',
+            /* экономим ресурсы слабых ТВ: без тяжёлых фильтров и анимаций */
+            'body.platform--orsay .card,body.platform--netcast .card{will-change:auto}',
+            'body.platform--orsay .theme-aurora .card.focus .card__view::after{animation:none!important}'
+        ].join('\n');
+    }
+
+    function themeCSS(id) {
+        var t = THEMES[id];
+        return t ? t.css.join('\n') : '';
     }
 
     function buildCSS() {
-        var out = '';
-        for (var id in THEMES) {
-            if (Object.prototype.hasOwnProperty.call(THEMES, id)) {
-                out += '\n/* ===== ' + id + ' ===== */\n' + THEMES[id].css + '\n';
-            }
+        var out = ['/* ===== Radical Themes 2.0 ===== */', baseCSS(), ''];
+        for (var i = 0; i < ORDER.length; i++) {
+            var id = ORDER[i];
+            var css = themeCSS(id);
+            if (css) out.push('/* --- ' + id + ' --- */', css, '');
         }
-        out += '\n.card, .card__view, .card__img, .items-line__title, .mapping--grid, .items-cards {'
-            + ' transition: transform .35s cubic-bezier(.2,.9,.3,1.1), opacity .3s, filter .3s, box-shadow .3s, border-radius .3s, padding .3s; }';
-        return out;
+        return out.join('\n');
     }
 
     function injectStyles() {
         var existing = document.getElementById(STYLE_ID);
         if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
         var style = document.createElement('style');
         style.id = STYLE_ID;
         style.type = 'text/css';
@@ -406,69 +254,170 @@
         (document.head || document.documentElement).appendChild(style);
     }
 
-    function applyTheme(id) {
-        if (!THEMES[id]) id = 'standard';
+    // =========================================================================
+    // ПРИМЕНЕНИЕ
+    // =========================================================================
+    function storageField(name, fallback) {
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.field === 'function') {
+                var v = Lampa.Storage.field(name);
+                if (typeof v !== 'undefined' && v !== null) return v;
+            }
+        } catch (e) {}
+        return fallback;
+    }
+
+    function getSavedTheme() {
+        var stored = null;
+        try { stored = storageField('radical_theme', null); } catch (e) {}
+        if (typeof stored === 'string' && THEMES[stored]) return stored;
+        try {
+            var fromLocal = localStorage.getItem(ACTIVE_KEY);
+            if (fromLocal && THEMES[fromLocal]) return fromLocal;
+        } catch (e2) {}
+        return 'classic';
+    }
+
+    function setVar(name, value) {
+        var root = document.documentElement;
+        if (!root || !root.style) return;
+        if (value === null || typeof value === 'undefined' || value === '') root.style.removeProperty(VAR_PREFIX + name);
+        else root.style.setProperty(VAR_PREFIX + name, value);
+    }
+
+    function applyVars(themeId) {
+        var t = THEMES[themeId] || THEMES.classic;
+        var vars = t.vars || {};
+
+        // 1. значения темы
+        setVar('accent', vars.accent || '#ffffff');
+        setVar('radius', vars.radius || '1em');
+        setVar('ring', vars.ring || '0.26em');
+        setVar('glow', vars.glow || 'none');
+        setVar('title', vars.title || 'none');
+        setVar('size', vars.size || '1');
+
+        // 2. пользовательские настройки поверх темы
+        var accent = storageField('radical_theme_accent', 'auto');
+        if (accent && accent !== 'auto' && ACCENTS[accent] && ACCENTS[accent].color) {
+            setVar('accent', ACCENTS[accent].color);
+            setVar('glow', '0 0 1.4em ' + hexToRgba(ACCENTS[accent].color, 0.5));
+        }
+
+        var radius = storageField('radical_theme_radius', 'theme');
+        if (radius && radius !== 'theme' && RADIUS[radius]) setVar('radius', RADIUS[radius].value);
+
+        var size = storageField('radical_theme_size', 'theme');
+        if (size && size !== 'theme' && SIZES[size]) setVar('size', SIZES[size].value);
+    }
+
+    function hexToRgba(hex, alpha) {
+        var m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '');
+        if (!m) return 'rgba(255,255,255,' + alpha + ')';
+        return 'rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + alpha + ')';
+    }
+
+    function applyTheme(id, silent) {
+        if (!THEMES[id]) id = 'classic';
         if (!document.body) return;
+
         var classes = (document.body.className || '').split(/\s+/).filter(function (c) {
             return c && c.indexOf('theme-') !== 0;
         });
-        classes.push('theme-' + id);
+
+        // не даём накопиться служебным классам
+        classes = classes.filter(function (c) { return c !== 'rt-on' && c !== 'rt-anim'; });
+
+        classes.push('rt-on');
+        if (storageField('radical_theme_anim', true) !== false) classes.push('rt-anim');
+        if (id !== 'classic') classes.push('theme-' + id);
         document.body.className = classes.join(' ');
+
+        applyVars(id);
+
         try { localStorage.setItem(ACTIVE_KEY, id); } catch (e) {}
         try { Lampa.Storage.set('radical_theme', id, true); } catch (e2) {}
-        if (typeof $ !== 'undefined') {
-            $('.settings-param[data-name="radical_theme"] .settings-param__value').text(THEMES[id].name);
+
+        // обновим подпись параметра в настройках, если он открыт
+        try {
+            if (typeof $ !== 'undefined') {
+                $('.settings-param[data-name="radical_theme"] .settings-param__value').text(THEMES[id].name);
+            }
+        } catch (e3) {}
+
+        try { Lampa.Listener.send('theme_pack_changed', { theme: id }); } catch (e4) {}
+
+        if (!silent) {
+            try { Lampa.Noty.show('Тема: ' + THEMES[id].name); } catch (e5) {}
         }
-        Lampa.Listener.send('theme_pack_changed', { theme: id });
     }
 
+    function refresh() {
+        applyTheme(getSavedTheme(), true);
+    }
+
+    // =========================================================================
+    // БЫСТРОЕ ПЕРЕКЛЮЧЕНИЕ
+    // =========================================================================
     function openQuickThemeSelect() {
         var current = getSavedTheme();
-        var prevController = (Lampa.Controller.enabled() && Lampa.Controller.enabled().name) ? Lampa.Controller.enabled().name : 'content';
+        var prevController = 'content';
+        try {
+            if (Lampa.Controller.enabled() && Lampa.Controller.enabled().name) prevController = Lampa.Controller.enabled().name;
+        } catch (e) {}
+
         var items = [];
-        for (var id in THEMES) {
-            if (Object.prototype.hasOwnProperty.call(THEMES, id)) {
-                items.push({
-                    title: THEMES[id].name,
-                    themeId: id,
-                    selected: id === current
-                });
-            }
+        for (var i = 0; i < ORDER.length; i++) {
+            var id = ORDER[i];
+            items.push({
+                title: (id === current ? '✓ ' : '') + THEMES[id].name,
+                descr: THEMES[id].desc,
+                themeId: id
+            });
         }
+
+        var restore = current;
+
         Lampa.Select.show({
-            title: 'Выбор темы оформления',
+            title: 'Тема оформления',
             items: items,
             onSelect: function (item) {
                 applyTheme(item.themeId);
-                Lampa.Controller.toggle(prevController);
-                Lampa.Noty.show('Тема: ' + THEMES[item.themeId].name);
+                try { Lampa.Controller.toggle(prevController); } catch (e2) {}
             },
             onBack: function () {
-                Lampa.Controller.toggle(prevController);
+                applyTheme(restore, true);
+                try { Lampa.Controller.toggle(prevController); } catch (e3) {}
             }
         });
+
     }
 
+    var headIconEl = null;
     function syncHeadIcon() {
-        var show = Lampa.Storage.field('radical_theme_head_icon') === true;
-        if (show && !headIconEl && Lampa.Head && typeof Lampa.Head.addIcon === 'function') {
-            headIconEl = Lampa.Head.addIcon(ICON_HEAD, openQuickThemeSelect);
+        var show = storageField('radical_theme_head_icon', false) === true;
+
+        if (show && !headIconEl && window.Lampa && Lampa.Head && typeof Lampa.Head.addIcon === 'function') {
+            try { headIconEl = Lampa.Head.addIcon(ICON_HEAD, openQuickThemeSelect); } catch (e) {}
         }
-        if (headIconEl) {
-            headIconEl.css('display', show ? '' : 'none');
-        }
+        if (headIconEl && headIconEl.css) headIconEl.css('display', show ? '' : 'none');
     }
 
     // =========================================================================
-    // Настройки
+    // НАСТРОЙКИ
     // =========================================================================
-    function registerSettings() {
+    function selectValues(map, withThemeOption, themeOptionName) {
         var values = {};
-        for (var id in THEMES) {
-            if (Object.prototype.hasOwnProperty.call(THEMES, id)) {
-                values[id] = THEMES[id].name;
-            }
+        if (withThemeOption) values.theme = themeOptionName || 'Как в теме';
+        for (var id in map) {
+            if (Object.prototype.hasOwnProperty.call(map, id)) values[id] = map[id].name;
         }
+        return values;
+    }
+
+    function registerSettings() {
+        var themeValues = {};
+        for (var i = 0; i < ORDER.length; i++) themeValues[ORDER[i]] = THEMES[ORDER[i]].name;
 
         Lampa.SettingsApi.addComponent({
             component: 'radical_themes',
@@ -478,29 +427,96 @@
                 + '<rect x="2" y="21" width="16" height="16" rx="3" stroke="white" stroke-width="3" opacity=".5"/>'
                 + '<rect x="21" y="21" width="16" height="16" rx="3" fill="white"/>'
                 + '</svg>',
-            name: 'Темы оформления',
+            name: 'Оформление',
             after: 'interface'
         });
 
+        // --- тема ---
         Lampa.SettingsApi.addParam({
             component: 'radical_themes',
             param: {
                 name: 'radical_theme',
                 type: 'select',
-                values: values,
-                'default': 'standard'
+                values: themeValues,
+                'default': 'classic'
             },
             field: {
-                name: 'Выбор темы',
-                description: 'Кардинально меняет раскладку, размеры и поведение карточек. Применяется мгновенно.'
+                name: 'Тема',
+                description: 'Меняет вид карточек и фокуса. Применяется сразу, без перезагрузки.'
             },
-            onChange: function (value) {
-                applyTheme(value);
-                var t = THEMES[value];
-                Lampa.Noty.show('Тема: ' + (t ? t.name : value));
-            }
+            onChange: function (value) { applyTheme(value); }
         });
 
+        Lampa.SettingsApi.addParam({
+            component: 'radical_themes',
+            param: { type: 'title' },
+            field: { name: 'Тонкая настройка' }
+        });
+
+        // --- акцент ---
+        Lampa.SettingsApi.addParam({
+            component: 'radical_themes',
+            param: {
+                name: 'radical_theme_accent',
+                type: 'select',
+                values: selectValues(ACCENTS, false),
+                'default': 'auto'
+            },
+            field: {
+                name: 'Цвет выделения',
+                description: 'Обводка выбранной карточки и свечение. «Как в теме» — цвет из выбранной темы.'
+            },
+            onChange: function () { refresh(); }
+        });
+
+        // --- радиус ---
+        Lampa.SettingsApi.addParam({
+            component: 'radical_themes',
+            param: {
+                name: 'radical_theme_radius',
+                type: 'select',
+                values: selectValues(RADIUS, true, 'Как в теме'),
+                'default': 'theme'
+            },
+            field: {
+                name: 'Углы постеров',
+                description: 'От острых до почти круглых. На телефоне углы автоматически чуть меньше.'
+            },
+            onChange: function () { refresh(); }
+        });
+
+        // --- размер ---
+        Lampa.SettingsApi.addParam({
+            component: 'radical_themes',
+            param: {
+                name: 'radical_theme_size',
+                type: 'select',
+                values: selectValues(SIZES, true, 'Как в теме'),
+                'default': 'theme'
+            },
+            field: {
+                name: 'Размер постеров',
+                description: 'Подстраивается под экран: на телефоне всё равно останется читаемым.'
+            },
+            onChange: function () { refresh(); }
+        });
+
+        // --- анимации ---
+        Lampa.SettingsApi.addParam({
+            component: 'radical_themes',
+            param: {
+                name: 'radical_theme_anim',
+                type: 'trigger',
+                'default': true
+            },
+            field: {
+                name: 'Плавные анимации',
+                description: 'Выключите на слабом ТВ или при болезненной чувствительности к движению'
+            },
+            onChange: function () { refresh(); }
+        });
+
+        // --- иконка в шапке ---
         Lampa.SettingsApi.addParam({
             component: 'radical_themes',
             param: {
@@ -509,20 +525,13 @@
                 'default': false
             },
             field: {
-                name: 'Кнопка тем в верхней панели',
-                description: 'Быстрое переключение тем прямо из шапки Lampa'
+                name: 'Кнопка тем в шапке',
+                description: 'Быстрое переключение тем прямо из верхней панели'
             },
-            onChange: function (val) {
-                var show = val === true || val === 'true';
-                if (show && !headIconEl && Lampa.Head && typeof Lampa.Head.addIcon === 'function') {
-                    headIconEl = Lampa.Head.addIcon(ICON_HEAD, openQuickThemeSelect);
-                }
-                if (headIconEl) {
-                    headIconEl.css('display', show ? '' : 'none');
-                }
-            }
+            onChange: function () { syncHeadIcon(); }
         });
 
+        // --- сброс ---
         Lampa.SettingsApi.addParam({
             component: 'radical_themes',
             param: { type: 'title' },
@@ -533,21 +542,27 @@
             component: 'radical_themes',
             param: { name: 'radical_theme_reset', type: 'button' },
             field: {
-                name: 'Вернуть стандартную тему',
-                description: 'Сбросить все изменения оформления'
+                name: 'Вернуть стандартную Lampa',
+                description: 'Убирает все изменения оформления'
             },
             onChange: function () {
-                applyTheme('standard');
-                Lampa.Noty.show('Стандартное оформление восстановлено');
+                document.body.className = (document.body.className || '').split(/\s+/).filter(function (c) {
+                    return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim';
+                }).join(' ');
+
+                ['accent', 'radius', 'ring', 'glow', 'title', 'size', 'gap'].forEach(function (v) { setVar(v, null); });
+
+                try { localStorage.removeItem(ACTIVE_KEY); } catch (e) {}
+                try { Lampa.Storage.set('radical_theme', 'classic', true); } catch (e2) {}
+                try { Lampa.Noty.show('Оформление сброшено'); } catch (e3) {}
             }
         });
 
-        var saved = getSavedTheme();
-        applyTheme(saved);
+        applyTheme(getSavedTheme(), true);
     }
 
     // =========================================================================
-    // Старт
+    // СТАРТ
     // =========================================================================
     function waitForLampa(cb) {
         if (typeof Lampa !== 'undefined' && Lampa.SettingsApi && Lampa.Storage && Lampa.Listener) return cb();
@@ -560,7 +575,7 @@
                 type: 'other',
                 version: PLUGIN_VERSION,
                 name: 'Radical Themes',
-                description: '10 нестандартных тем раскладки карточек для Lampa'
+                description: '10 тем оформления с тонкой настройкой для ТВ, компьютера и телефона'
             };
         }
 
@@ -568,22 +583,31 @@
         registerSettings();
 
         var onReady = function () {
-            applyTheme(getSavedTheme());
+            refresh();
             syncHeadIcon();
         };
 
-        if (window.appready) {
-            onReady();
-        } else {
-            Lampa.Listener.follow('app', function (e) {
-                if (e.type === 'ready') onReady();
-            });
-        }
+        if (window.appready) onReady();
+        else Lampa.Listener.follow('app', function (e) { if (e.type === 'ready') onReady(); });
 
+        // смена настроек из другого плагина/экрана
         try {
-            Lampa.Noty.show('Плагин тем загружен: ' + Object.keys(THEMES).length + ' тем');
-        } catch (e) {}
+            Lampa.Listener.follow('settings', function (e) {
+                if (e && e.name && e.name.indexOf('radical_theme') === 0) refresh();
+            });
+        } catch (e6) {}
+
+        try { Lampa.Noty.show('Оформление: ' + ORDER.length + ' тем доступно'); } catch (e7) {}
     }
+
+    // публичный мини-API (пригодится другим плагинам)
+    window.RadicalThemes = {
+        apply: applyTheme,
+        refresh: refresh,
+        list: function () { return ORDER.slice(); },
+        current: getSavedTheme,
+        version: PLUGIN_VERSION
+    };
 
     waitForLampa(init);
 })();

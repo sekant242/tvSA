@@ -24,6 +24,7 @@
     var fabEl = null;
     var fabBadgeEl = null;
     var menuItemEl = null;
+    var nav = null;
 
     var FILTER_LABELS = {
         all: 'Все',
@@ -244,6 +245,7 @@
         viewerContainer = null;
         viewerPre = null;
         window._devLogTextArea = null;
+        if (nav) { nav.detach(); nav = null; }
         if (window.Lampa && Lampa.Controller) {
             Lampa.Controller.toggle(prevControllerName || 'content');
         }
@@ -257,6 +259,274 @@
         btn.addEventListener('hover:enter', onClick);
         return btn;
     }
+
+/* =====================================================================
+ * ScreenNav — предсказуемая навигация по экрану плагина (ES5)
+ *
+ * Не использует Lampa.Navigator (spatial navigation) и не зависит от
+ * геометрии элементов: двигаемся по индексам, поэтому работает одинаково
+ * на ТВ-пульте, в браузере и на тач-устройствах.
+ *
+ *   var nav = new ScreenNav({
+ *       container: элементЭкрана,     // где лежат .selector
+ *       items: [...],                // список фокусируемых элементов
+ *       cols: 1,                     // элементов в строке (сетка)
+ *       onEnter: function(item, index){},
+ *       onLong:  function(item, index){},
+ *       onBack:  function(){},
+ *       onLeftEdge / onRightEdge: function(){}, // выход из сетки в меню/шапку
+ *       onDigit: function(digit){},  // 1..9 (WAP-браузер)
+ *       onKey: function(code){},     // сырые коды клавиш
+ *       sound: function(){}          // тактильный звук при перемещении
+ *   });
+ *
+ *   nav.attach('my_screen');  // регистрирует Lampa.Controller + toggle
+ *   nav.detach();             // снимает регистрацию и слушатели
+ * ===================================================================== */
+function ScreenNav(options) {
+
+    this.container = options.container;
+    this.items = options.items || [];
+    this.cols = options.cols || 1;
+    this.index = -1;
+    this.active = false;
+    this.name = options.name || 'screen_nav';
+
+    this.onEnter = options.onEnter || null;
+    this.onLong = options.onLong || null;
+    this.onBack = options.onBack || null;
+    this.onLeftEdge = options.onLeftEdge || null;
+    this.onRightEdge = options.onRightEdge || null;
+    this.onDigit = options.onDigit || null;
+    this.onKey = options.onKey || null;
+    this.onFocus = options.onFocus || null;
+    this.sound = options.sound || null;
+    this.wrap = options.wrap !== false;
+
+    this.keyHandler = null;
+    this.controllerName = null;
+}
+
+ScreenNav.prototype.setItems = function (items, keepIndex) {
+    this.items = items || [];
+    if (!keepIndex) this.index = -1;
+    return this;
+};
+
+ScreenNav.prototype.visible = function (el) {
+    if (!el || !el.classList || el.classList.contains('hide')) return false;
+
+    if (el.style && (el.style.display === 'none' || el.style.visibility === 'hidden')) return false;
+
+    // скрытые родители (Lampa прячет блоки классом .hide)
+    var parent = el.parentNode;
+
+    while (parent && parent.nodeType === 1) {
+        if (parent.classList && parent.classList.contains('hide')) return false;
+        if (parent.style && parent.style.display === 'none') return false;
+        parent = parent.parentNode;
+    }
+
+    return true;
+};
+
+ScreenNav.prototype.focus = function (index, silent) {
+    if (!this.items.length) return;
+
+    if (index < 0) index = 0;
+    if (index >= this.items.length) index = this.items.length - 1;
+
+    var i;
+
+    for (i = 0; i < this.items.length; i++) {
+        if (this.items[i] && this.items[i].classList) this.items[i].classList.remove('focus');
+    }
+
+    this.index = index;
+
+    var item = this.items[index];
+    if (!item) return;
+
+    item.classList.add('focus');
+
+    try {
+        item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } catch (e) {
+        try { if (item.scrollIntoView) item.scrollIntoView(false); } catch (e2) {}
+    }
+
+    if (!silent) {
+        try { item.dispatchEvent(new Event('hover:focus', { bubbles: false })); } catch (e3) {}
+        if (this.sound) try { this.sound(); } catch (e4) {}
+        if (this.onFocus) this.onFocus(item, index);
+    }
+};
+
+ScreenNav.prototype.nextVisible = function (from, step) {
+    var i = from + step;
+    while (i >= 0 && i < this.items.length) {
+        if (this.visible(this.items[i])) return i;
+        i += step;
+    }
+    return -1;
+};
+
+ScreenNav.prototype.move = function (dir) {
+    if (!this.items.length) return;
+
+    if (this.index < 0) { this.focus(0); return; }
+
+    var step = 0, cols = this.cols || 1;
+
+    if (dir === 'up' || dir === 'down') {
+        step = (dir === 'up' ? -cols : cols);
+    } else if (cols > 1) {
+        step = (dir === 'left' ? -1 : 1);
+    }
+
+    if (cols > 1 && (dir === 'left' || dir === 'right')) {
+        var row = Math.floor(this.index / cols);
+        var target = this.index + step;
+
+        if (target < row * cols || target >= (row + 1) * cols) target = -1;
+
+        if (target >= 0 && this.visible(this.items[target])) { this.focus(target); return; }
+        if (dir === 'left' && this.onLeftEdge) this.onLeftEdge();
+        if (dir === 'right' && this.onRightEdge) this.onRightEdge();
+        return;
+    }
+
+    if (step) {
+        var index = this.nextVisible(this.index, step);
+
+        if (index < 0) {
+            if (!this.wrap) {
+                if (dir === 'left' && this.onLeftEdge) this.onLeftEdge();
+                if (dir === 'right' && this.onRightEdge) this.onRightEdge();
+                return;
+            }
+            index = dir === 'up' || dir === 'left'
+                ? this.nextVisible(this.items.length, -1)
+                : this.nextVisible(-1, 1);
+        }
+
+        if (index >= 0) this.focus(index);
+        return;
+    }
+
+    if (dir === 'left' && this.onLeftEdge) this.onLeftEdge();
+    if (dir === 'right' && this.onRightEdge) this.onRightEdge();
+};
+
+ScreenNav.prototype.current = function () {
+    return this.index >= 0 ? this.items[this.index] : null;
+};
+
+ScreenNav.prototype.enter = function () {
+    var item = this.current();
+    if (!item) { this.focus(0); return; }
+
+    try { item.dispatchEvent(new Event('hover:enter', { bubbles: true })); } catch (e) {}
+    try { item.click(); } catch (e2) {}
+
+    if (this.onEnter) this.onEnter(item, this.index);
+};
+
+ScreenNav.prototype.long = function () {
+    var item = this.current();
+    if (!item) return;
+
+    try { item.dispatchEvent(new Event('hover:long', { bubbles: true })); } catch (e) {}
+
+    if (this.onLong) this.onLong(item, this.index);
+};
+
+ScreenNav.prototype.back = function () {
+    if (this.onBack) { this.onBack(); return; }
+    try { Lampa.Activity.backward(); } catch (e) {}
+};
+
+/* Подписка на цифры и «сырые» клавиши: Lampa маршрутизирует только
+ * стрелки/OK/Back, остальное ловим сами, пока экран активен. */
+ScreenNav.prototype.listenRaw = function () {
+    if (this.keyHandler) return;
+
+    var self = this;
+
+    this.keyHandler = function (e) {
+        if (!self.active) return;
+
+        var code = e && typeof e.code !== 'undefined' ? e.code : 0;
+
+        if (self.onKey) self.onKey(code);
+
+        if (self.onDigit && code >= 48 && code <= 57) {
+            var digit = code - 48;
+            if (digit === 0) digit = 10;
+            if (e.event && e.event.preventDefault) e.event.preventDefault();
+            self.onDigit(digit);
+        }
+    };
+
+    if (window.Lampa && Lampa.Keypad && Lampa.Keypad.listener) {
+        Lampa.Keypad.listener.follow('keydown', this.keyHandler);
+    }
+};
+
+ScreenNav.prototype.unlistenRaw = function () {
+    if (!this.keyHandler) return;
+    if (window.Lampa && Lampa.Keypad && Lampa.Keypad.listener) {
+        Lampa.Keypad.listener.remove('keydown', this.keyHandler);
+    }
+    this.keyHandler = null;
+};
+
+ScreenNav.prototype.activate = function () {
+    this.active = true;
+    this.listenRaw();
+
+    if (this.index < 0 || !this.visible(this.items[this.index])) this.focus(0, true);
+    else this.focus(this.index, true);
+};
+
+ScreenNav.prototype.deactivate = function () {
+    this.active = false;
+    this.unlistenRaw();
+};
+
+/* Регистрирует контроллер Lampa и делает его активным */
+ScreenNav.prototype.attach = function (name) {
+    var self = this;
+
+    if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.add !== 'function') {
+        this.activate();
+        return;
+    }
+
+    this.controllerName = name || this.name;
+
+    Lampa.Controller.add(this.controllerName, {
+        invisible: true,
+        toggle: function () { self.activate(); },
+        gone: function () { self.deactivate(); },
+        update: function () { if (self.active) self.activate(); },
+        up: function () { self.move('up'); },
+        down: function () { self.move('down'); },
+        left: function () { self.move('left'); },
+        right: function () { self.move('right'); },
+        enter: function () { self.enter(); },
+        long: function () { self.long(); },
+        back: function () { self.back(); },
+        finish: function () { self.back(); }
+    });
+
+    Lampa.Controller.toggle(this.controllerName);
+};
+
+ScreenNav.prototype.detach = function () {
+    this.deactivate();
+    this.controllerName = null;
+};
 
     function openDevLog() {
         injectStyles();
@@ -343,41 +613,31 @@
         refreshViewer();
         textarea.scrollTop = textarea.scrollHeight;
 
-        if (window.Lampa && Lampa.Controller) {
-            var lastFocused = filterBtn;
-            var selectors = container.querySelectorAll('.selector');
-            for (var i = 0; i < selectors.length; i++) {
-                (function (el) {
-                    el.addEventListener('hover:focus', function () {
-                        lastFocused = el;
-                    });
-                })(selectors[i]);
-            }
+        // ---- Навигация: свой предсказуемый навигатор вместо spatial Navigator ----
+        var navItems = [];
+        var selectors = container.querySelectorAll('.selector');
+        for (var s2 = 0; s2 < selectors.length; s2++) navItems.push(selectors[s2]);
 
-            Lampa.Controller.add('devlog_viewer', {
-                toggle: function () {
-                    Lampa.Controller.collectionSet(container);
-                    Lampa.Controller.collectionFocus(lastFocused || filterBtn, container);
-                },
-                up: function () {
-                    if (window.Navigator && Navigator.canmove('up')) Navigator.move('up');
-                    else if (viewerPre) viewerPre.scrollTop = Math.max(0, viewerPre.scrollTop - 120);
-                },
-                down: function () {
-                    if (window.Navigator && Navigator.canmove('down')) Navigator.move('down');
-                    else if (viewerPre) viewerPre.scrollTop = viewerPre.scrollTop + 120;
-                },
-                left: function () {
-                    if (window.Navigator) Navigator.move('left');
-                },
-                right: function () {
-                    if (window.Navigator) Navigator.move('right');
-                },
-                back: function () {
-                    closeDevLog();
-                }
-            });
-            Lampa.Controller.toggle('devlog_viewer');
+        nav = new ScreenNav({
+            container: container,
+            items: navItems,
+            cols: 1,
+            onEnter: function (item) { try { item.click(); } catch (e) {} },
+            onBack: closeDevLog,
+            onLeftEdge: function () { nav.move('up'); },
+            onRightEdge: function () { nav.move('down'); },
+            onFocus: function (item) {
+                // держим лог в поле зрения при движении по кнопкам
+                if (item === scrollDownBtn && viewerPre) viewerPre.scrollTop += 40;
+                if (item === scrollUpBtn && viewerPre) viewerPre.scrollTop -= 40;
+            }
+        });
+
+        // вертикальные кнопки листают лог, когда фокус на «Вверх/Вниз»
+        nav.attach('devlog_viewer');
+
+        if (viewerPre) {
+            viewerPre.addEventListener('click', function () { nav.focus(0, true); });
         }
     }
 

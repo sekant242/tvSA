@@ -1,7 +1,13 @@
 /**
- * Games20 — плагин Lampa с 20 мини-играми (v2.0.0).
+ * Games20 — плагин Lampa с 20 мини-играми (v2.1.0).
  * Управление: пульт (стрелки + OK + долгое OK), клавиатура (стрелки/WASD/Enter/Space),
  * мышь (клики по канвасу и экранным кнопкам) и сенсор (свайпы + тапы + экранные кнопки).
+ *
+ * Что нового в 2.1:
+ *  • экран списка — сетка карточек с иконками и рекордами на собственном навигаторе;
+ *  • панель в игре: название, счёт, рекорд, подсказки;
+ *  • долгое OK — пауза с меню (если игра не использует долгое OK сама);
+ *  • уведомление «Новый рекорд», настройки плагина и сброс рекордов.
  */
 (function () {
     'use strict';
@@ -9,7 +15,7 @@
     if (window.__lampa_games20_plugin__) return;
     window.__lampa_games20_plugin__ = true;
 
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.1.0';
     var RECORDS_STORAGE_KEY = 'games20_records';
 
     // =========================================================================
@@ -2151,56 +2157,390 @@
     ];
 
     // =========================================================================
+    // СТИЛИ СПИСКА ИГР
+    // =========================================================================
+    function injectListStyles() {
+        if (document.getElementById('games20-styles')) return;
+
+        var style = document.createElement('style');
+        style.id = 'games20-styles';
+        style.textContent = [
+            '.games20-list{padding-bottom:3em}',
+            '.games20-list__title{font-size:1.6em;font-weight:600;padding:1.2em 1.4em 0.2em}',
+            '.games20-list__hint{font-size:0.85em;opacity:0.5;padding:0 2.6em 1em}',
+            '.games20-grid{display:flex;flex-wrap:wrap;padding:0 1em;box-sizing:border-box}',
+            '.games20-card{position:relative;width:calc(25% - 1em);margin:0.5em;padding:1em;box-sizing:border-box;',
+            'border-radius:1em;background:rgba(255,255,255,0.06);border:0.12em solid transparent;',
+            'display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;',
+            'transition:transform 0.18s ease, background 0.18s ease, border-color 0.18s ease}',
+            '.games20-card__icon{font-size:2.1em;line-height:1.1}',
+            '.games20-card__name{margin-top:0.5em;font-size:0.95em;line-height:1.2}',
+            '.games20-card__record{margin-top:0.35em;font-size:0.78em;color:#9ad1ff;min-height:1em}',
+            '.games20-card.focus{transform:scale(1.06);background:rgba(255,255,255,0.14);border-color:#ffffff}',
+            '.games20-card--record .games20-card__record::before{content:"\\2605  "}',
+            '.games20-bar{display:flex;align-items:center;gap:0.8em;width:100%;padding:0.6em 1.2em;box-sizing:border-box;',
+            '  font-size:0.85em;background:linear-gradient(to bottom,rgba(255,255,255,0.06),transparent)}',
+            '.games20-bar__name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}',
+            '.games20-bar__score{font-variant-numeric:tabular-nums;color:#9ad1ff;font-weight:700;min-width:3em}',
+            '.games20-bar__best{opacity:0.55;white-space:nowrap}',
+            '.games20-bar__hint{margin-left:auto;opacity:0.4;white-space:nowrap;font-size:0.92em}',
+            '.games20-bar--over .games20-bar__score{color:#ffb347}',
+            '.games20-pause{position:absolute;left:0;top:0;right:0;bottom:0;display:none;align-items:center;justify-content:center;',
+            '  background:rgba(4,8,12,0.72);backdrop-filter:blur(2px);z-index:5}',
+            '.games20-pause--on{display:flex}',
+            '.games20-pause__box{text-align:center;padding:1.6em 2.4em;border-radius:1em;background:rgba(255,255,255,0.08)}',
+            '.games20-pause__title{font-size:1.8em;font-weight:600}',
+            '.games20-pause__hint{margin-top:0.6em;font-size:0.85em;opacity:0.6}',
+            '@media (max-width:900px){.games20-card{width:calc(33.33% - 1em)}.games20-bar__hint{display:none}}',
+            '@media (max-width:600px){.games20-card{width:calc(50% - 1em)}.games20-card__icon{font-size:1.7em}}'
+        ].join('');
+
+        document.head.appendChild(style);
+    }
+
+    // =========================================================================
     // ЭКРАН СПИСКА ИГР
     // =========================================================================
+/* =====================================================================
+ * ScreenNav — предсказуемая навигация по экрану плагина (ES5)
+ *
+ * Не использует Lampa.Navigator (spatial navigation) и не зависит от
+ * геометрии элементов: двигаемся по индексам, поэтому работает одинаково
+ * на ТВ-пульте, в браузере и на тач-устройствах.
+ *
+ *   var nav = new ScreenNav({
+ *       container: элементЭкрана,     // где лежат .selector
+ *       items: [...],                // список фокусируемых элементов
+ *       cols: 1,                     // элементов в строке (сетка)
+ *       onEnter: function(item, index){},
+ *       onLong:  function(item, index){},
+ *       onBack:  function(){},
+ *       onLeftEdge / onRightEdge: function(){}, // выход из сетки в меню/шапку
+ *       onDigit: function(digit){},  // 1..9 (WAP-браузер)
+ *       onKey: function(code){},     // сырые коды клавиш
+ *       sound: function(){}          // тактильный звук при перемещении
+ *   });
+ *
+ *   nav.attach('my_screen');  // регистрирует Lampa.Controller + toggle
+ *   nav.detach();             // снимает регистрацию и слушатели
+ * ===================================================================== */
+function ScreenNav(options) {
+
+    this.container = options.container;
+    this.items = options.items || [];
+    this.cols = options.cols || 1;
+    this.index = -1;
+    this.active = false;
+    this.name = options.name || 'screen_nav';
+
+    this.onEnter = options.onEnter || null;
+    this.onLong = options.onLong || null;
+    this.onBack = options.onBack || null;
+    this.onLeftEdge = options.onLeftEdge || null;
+    this.onRightEdge = options.onRightEdge || null;
+    this.onDigit = options.onDigit || null;
+    this.onKey = options.onKey || null;
+    this.onFocus = options.onFocus || null;
+    this.sound = options.sound || null;
+    this.wrap = options.wrap !== false;
+
+    this.keyHandler = null;
+    this.controllerName = null;
+}
+
+ScreenNav.prototype.setItems = function (items, keepIndex) {
+    this.items = items || [];
+    if (!keepIndex) this.index = -1;
+    return this;
+};
+
+ScreenNav.prototype.visible = function (el) {
+    if (!el || !el.classList || el.classList.contains('hide')) return false;
+
+    if (el.style && (el.style.display === 'none' || el.style.visibility === 'hidden')) return false;
+
+    // скрытые родители (Lampa прячет блоки классом .hide)
+    var parent = el.parentNode;
+
+    while (parent && parent.nodeType === 1) {
+        if (parent.classList && parent.classList.contains('hide')) return false;
+        if (parent.style && parent.style.display === 'none') return false;
+        parent = parent.parentNode;
+    }
+
+    return true;
+};
+
+ScreenNav.prototype.focus = function (index, silent) {
+    if (!this.items.length) return;
+
+    if (index < 0) index = 0;
+    if (index >= this.items.length) index = this.items.length - 1;
+
+    var i;
+
+    for (i = 0; i < this.items.length; i++) {
+        if (this.items[i] && this.items[i].classList) this.items[i].classList.remove('focus');
+    }
+
+    this.index = index;
+
+    var item = this.items[index];
+    if (!item) return;
+
+    item.classList.add('focus');
+
+    try {
+        item.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    } catch (e) {
+        try { if (item.scrollIntoView) item.scrollIntoView(false); } catch (e2) {}
+    }
+
+    if (!silent) {
+        try { item.dispatchEvent(new Event('hover:focus', { bubbles: false })); } catch (e3) {}
+        if (this.sound) try { this.sound(); } catch (e4) {}
+        if (this.onFocus) this.onFocus(item, index);
+    }
+};
+
+ScreenNav.prototype.nextVisible = function (from, step) {
+    var i = from + step;
+    while (i >= 0 && i < this.items.length) {
+        if (this.visible(this.items[i])) return i;
+        i += step;
+    }
+    return -1;
+};
+
+ScreenNav.prototype.move = function (dir) {
+    if (!this.items.length) return;
+
+    if (this.index < 0) { this.focus(0); return; }
+
+    var step = 0, cols = this.cols || 1;
+
+    if (dir === 'up' || dir === 'down') {
+        step = (dir === 'up' ? -cols : cols);
+    } else if (cols > 1) {
+        step = (dir === 'left' ? -1 : 1);
+    }
+
+    if (cols > 1 && (dir === 'left' || dir === 'right')) {
+        var row = Math.floor(this.index / cols);
+        var target = this.index + step;
+
+        if (target < row * cols || target >= (row + 1) * cols) target = -1;
+
+        if (target >= 0 && this.visible(this.items[target])) { this.focus(target); return; }
+        if (dir === 'left' && this.onLeftEdge) this.onLeftEdge();
+        if (dir === 'right' && this.onRightEdge) this.onRightEdge();
+        return;
+    }
+
+    if (step) {
+        var index = this.nextVisible(this.index, step);
+
+        if (index < 0) {
+            if (!this.wrap) {
+                if (dir === 'left' && this.onLeftEdge) this.onLeftEdge();
+                if (dir === 'right' && this.onRightEdge) this.onRightEdge();
+                return;
+            }
+            index = dir === 'up' || dir === 'left'
+                ? this.nextVisible(this.items.length, -1)
+                : this.nextVisible(-1, 1);
+        }
+
+        if (index >= 0) this.focus(index);
+        return;
+    }
+
+    if (dir === 'left' && this.onLeftEdge) this.onLeftEdge();
+    if (dir === 'right' && this.onRightEdge) this.onRightEdge();
+};
+
+ScreenNav.prototype.current = function () {
+    return this.index >= 0 ? this.items[this.index] : null;
+};
+
+ScreenNav.prototype.enter = function () {
+    var item = this.current();
+    if (!item) { this.focus(0); return; }
+
+    try { item.dispatchEvent(new Event('hover:enter', { bubbles: true })); } catch (e) {}
+    try { item.click(); } catch (e2) {}
+
+    if (this.onEnter) this.onEnter(item, this.index);
+};
+
+ScreenNav.prototype.long = function () {
+    var item = this.current();
+    if (!item) return;
+
+    try { item.dispatchEvent(new Event('hover:long', { bubbles: true })); } catch (e) {}
+
+    if (this.onLong) this.onLong(item, this.index);
+};
+
+ScreenNav.prototype.back = function () {
+    if (this.onBack) { this.onBack(); return; }
+    try { Lampa.Activity.backward(); } catch (e) {}
+};
+
+/* Подписка на цифры и «сырые» клавиши: Lampa маршрутизирует только
+ * стрелки/OK/Back, остальное ловим сами, пока экран активен. */
+ScreenNav.prototype.listenRaw = function () {
+    if (this.keyHandler) return;
+
+    var self = this;
+
+    this.keyHandler = function (e) {
+        if (!self.active) return;
+
+        var code = e && typeof e.code !== 'undefined' ? e.code : 0;
+
+        if (self.onKey) self.onKey(code);
+
+        if (self.onDigit && code >= 48 && code <= 57) {
+            var digit = code - 48;
+            if (digit === 0) digit = 10;
+            if (e.event && e.event.preventDefault) e.event.preventDefault();
+            self.onDigit(digit);
+        }
+    };
+
+    if (window.Lampa && Lampa.Keypad && Lampa.Keypad.listener) {
+        Lampa.Keypad.listener.follow('keydown', this.keyHandler);
+    }
+};
+
+ScreenNav.prototype.unlistenRaw = function () {
+    if (!this.keyHandler) return;
+    if (window.Lampa && Lampa.Keypad && Lampa.Keypad.listener) {
+        Lampa.Keypad.listener.remove('keydown', this.keyHandler);
+    }
+    this.keyHandler = null;
+};
+
+ScreenNav.prototype.activate = function () {
+    this.active = true;
+    this.listenRaw();
+
+    if (this.index < 0 || !this.visible(this.items[this.index])) this.focus(0, true);
+    else this.focus(this.index, true);
+};
+
+ScreenNav.prototype.deactivate = function () {
+    this.active = false;
+    this.unlistenRaw();
+};
+
+/* Регистрирует контроллер Lampa и делает его активным */
+ScreenNav.prototype.attach = function (name) {
+    var self = this;
+
+    if (!window.Lampa || !Lampa.Controller || typeof Lampa.Controller.add !== 'function') {
+        this.activate();
+        return;
+    }
+
+    this.controllerName = name || this.name;
+
+    Lampa.Controller.add(this.controllerName, {
+        invisible: true,
+        toggle: function () { self.activate(); },
+        gone: function () { self.deactivate(); },
+        update: function () { if (self.active) self.activate(); },
+        up: function () { self.move('up'); },
+        down: function () { self.move('down'); },
+        left: function () { self.move('left'); },
+        right: function () { self.move('right'); },
+        enter: function () { self.enter(); },
+        long: function () { self.long(); },
+        back: function () { self.back(); },
+        finish: function () { self.back(); }
+    });
+
+    Lampa.Controller.toggle(this.controllerName);
+};
+
+ScreenNav.prototype.detach = function () {
+    this.deactivate();
+    this.controllerName = null;
+};
+
     function GamesListComponent(object) {
         var _this = this;
         var scroll = new Lampa.Scroll({ mask: true, over: true, scroll_by_item: true });
         var html = document.createElement('div');
-        var items = [];
+        var grid = document.createElement('div');
+        var cards = [];
         var recLabels = [];
-        var last = null;
+        var nav = null;
+
+        var ICONS = {
+            snake: '🐍', tetris: '🧱', g2048: '🔢', memory: '🃏', mines: '💣',
+            arkanoid: '🏓', invaders: '👾', sudoku: '✳️', sokoban: '📦', pacman: '🟡',
+            life: '🧬', lights: '💡', simon: '🎵', tictactoe: '⭕', reaction: '⚡',
+            bricks2: '🧨', clicker: '🎯', stack: '🏗️', guess: '🔮', pairs: '🀄'
+        };
+
+        function columns() {
+            try {
+                if (Lampa.Platform.screen('mobile')) return 2;
+                if (Lampa.Platform.screen('tablet')) return 3;
+            } catch (e) {}
+            return 4;
+        }
 
         function updateRecordsUi() {
             for (var i = 0; i < GAMES.length; i++) {
-                if (recLabels[i]) {
-                    var best = getGameRecord(GAMES[i].id);
-                    recLabels[i].textContent = best > 0 ? ('Рекорд: ' + best) : '';
-                }
+                if (!recLabels[i]) continue;
+                var best = getGameRecord(GAMES[i].id);
+                recLabels[i].textContent = best > 0 ? String(best) : '';
+                recLabels[i].parentNode.classList.toggle('games20-card--record', best > 0);
             }
         }
 
         this.create = function () {
+            html.className = 'games20-list';
+
             var title = document.createElement('div');
-            title.className = 'items-line__title';
-            title.textContent = 'Игры (20)';
-            title.style.padding = '1em';
+            title.className = 'games20-list__title';
+            title.textContent = 'Игры';
             html.appendChild(title);
+
+            var hint = document.createElement('div');
+            hint.className = 'games20-list__hint';
+            hint.textContent = 'OK — играть · ← меню · Назад — выход';
+            html.appendChild(hint);
+
+            grid.className = 'games20-grid';
             html.appendChild(scroll.render(true));
+            scroll.append(grid);
+
             GAMES.forEach(function (g) {
                 var el = document.createElement('div');
-                el.className = 'selector';
-                el.style.cssText = 'display:flex;align-items:center;padding:1em 1.2em;margin:0.4em 1em;border-radius:0.8em;background:rgba(255,255,255,0.06);';
+                el.className = 'selector games20-card';
+
+                var icon = document.createElement('div');
+                icon.className = 'games20-card__icon';
+                icon.textContent = ICONS[g.id] || '🎮';
 
                 var nameEl = document.createElement('div');
-                nameEl.style.fontSize = '1.1em';
+                nameEl.className = 'games20-card__name';
                 nameEl.textContent = g.title;
 
                 var recEl = document.createElement('div');
-                recEl.style.cssText = 'margin-left:auto;margin-right:1em;font-size:0.9em;color:#9ad1ff;opacity:0.85;';
+                recEl.className = 'games20-card__record';
                 var best = getGameRecord(g.id);
-                recEl.textContent = best > 0 ? ('Рекорд: ' + best) : '';
+                recEl.textContent = best > 0 ? String(best) : '';
 
-                var arrowEl = document.createElement('div');
-                arrowEl.style.opacity = '0.5';
-                arrowEl.textContent = '▶';
-
+                el.appendChild(icon);
                 el.appendChild(nameEl);
                 el.appendChild(recEl);
-                el.appendChild(arrowEl);
 
                 el.addEventListener('hover:focus', function () {
-                    last = el;
                     scroll.update(el, true);
                 });
                 el.addEventListener('hover:enter', function () {
@@ -2211,34 +2551,45 @@
                         game_id: g.id
                     });
                 });
-                items.push(el);
+
+                cards.push(el);
                 recLabels.push(recEl);
-                scroll.append(el);
+                grid.appendChild(el);
             });
+
             _this.activity.loader(false);
             _this.activity.toggle();
         };
 
         this.start = function () {
             updateRecordsUi();
-            Lampa.Controller.add('content', {
-                toggle: function () {
-                    Lampa.Controller.collectionSet(scroll.render());
-                    Lampa.Controller.collectionFocus(last || items[0], scroll.render());
-                },
-                up: function () { if (Navigator.canmove('up')) Navigator.move('up'); else Lampa.Controller.toggle('head'); },
-                down: function () { Navigator.move('down'); },
-                left: function () { Lampa.Controller.toggle('menu'); },
-                right: function () { Navigator.move('right'); },
-                back: function () { Lampa.Activity.backward(); }
-            });
-            Lampa.Controller.toggle('content');
+
+            if (!nav) {
+                nav = new ScreenNav({
+                    container: grid,
+                    items: cards,
+                    cols: columns(),
+                    onEnter: function (el) { el.click(); },
+                    onBack: function () { Lampa.Activity.backward(); },
+                    onLeftEdge: function () { Lampa.Controller.toggle('menu'); },
+                    onRightEdge: null
+                });
+            } else {
+                nav.cols = columns();
+            }
+
+            nav.focus(nav.index < 0 ? 0 : nav.index, true);
+            nav.attach('games20_list');
         };
 
         this.pause = function () {};
         this.stop = function () {};
         this.render = function (js) { return js ? html : $(html); };
-        this.destroy = function () { scroll.destroy(); html.remove(); };
+        this.destroy = function () {
+            if (nav) { nav.detach(); nav = null; }
+            scroll.destroy();
+            html.remove();
+        };
     }
 
     // =========================================================================
@@ -2254,10 +2605,118 @@
 
         var pad = null;
         var detachKey = null;
+        var bar = null;
+        var barScore = null;
+        var barBest = null;
+        var pauseLayer = null;
+        var statsTimer = null;
+        var paused = false;
+        var recordShown = false;
+        var startBest = 0;
 
         function findGame() {
             var def = findIn(GAMES, function (g) { return g.id == object.game_id; });
             return def ? def : GAMES[0];
+        }
+
+        function buildBar() {
+            bar = document.createElement('div');
+            bar.className = 'games20-bar';
+
+            var nameEl = document.createElement('div');
+            nameEl.className = 'games20-bar__name';
+            nameEl.textContent = object.title || 'Игра';
+
+            barScore = document.createElement('div');
+            barScore.className = 'games20-bar__score';
+            barScore.textContent = '0';
+
+            barBest = document.createElement('div');
+            barBest.className = 'games20-bar__best';
+            barBest.textContent = startBest > 0 ? 'рекорд ' + startBest : '';
+
+            var hint = document.createElement('div');
+            hint.className = 'games20-bar__hint';
+            hint.textContent = 'OK — действие · удерживайте OK — пауза';
+
+            bar.appendChild(nameEl);
+            bar.appendChild(barScore);
+            bar.appendChild(barBest);
+            bar.appendChild(hint);
+            root.appendChild(bar);
+        }
+
+        function tickStats() {
+            if (statsTimer) clearInterval(statsTimer);
+
+            statsTimer = setInterval(function () {
+                if (!game) return;
+
+                var score = Math.floor(game.score || 0);
+                barScore.textContent = String(score);
+                barBest.textContent = game.best > 0 ? 'рекорд ' + Math.floor(game.best) : '';
+
+                if (!recordShown && game.best > startBest && game.best > 0) {
+                    recordShown = true;
+                    try { Lampa.Noty.show('Новый рекорд: ' + Math.floor(game.best)); } catch (e) {}
+                }
+
+                bar.classList.toggle('games20-bar--over', !!game.over);
+            }, 250);
+        }
+
+        function showPause(on) {
+            paused = !!on;
+
+            if (!pauseLayer) {
+                pauseLayer = document.createElement('div');
+                pauseLayer.className = 'games20-pause';
+                pauseLayer.innerHTML = '<div class="games20-pause__box">'
+                    + '<div class="games20-pause__title">Пауза</div>'
+                    + '<div class="games20-pause__hint">OK — продолжить · Назад — выход</div>'
+                    + '</div>';
+                root.appendChild(pauseLayer);
+            }
+
+            pauseLayer.classList.toggle('games20-pause--on', paused);
+            if (game) game.paused = paused;
+        }
+
+        function openPauseMenu() {
+            showPause(true);
+
+            try {
+                var items = [
+                    { title: '▶ Продолжить', action: 'resume' },
+                    { title: '⟲ Начать заново', action: 'restart' },
+                    { title: '⭐ Лучший результат: ' + Math.floor(game.best || 0), action: 'none' },
+                    { title: '✖ Выйти из игры', action: 'exit' }
+                ];
+
+                Lampa.Select.show({
+                    title: 'Пауза',
+                    items: items,
+                    onSelect: function (item) {
+                        if (item.action === 'resume') { showPause(false); try { Lampa.Controller.toggle('content'); } catch (e) {} }
+                        if (item.action === 'restart') { restartGame(); try { Lampa.Controller.toggle('content'); } catch (e) {} }
+                        if (item.action === 'exit') { try { Lampa.Controller.toggle('content'); } catch (e) {} Lampa.Activity.backward(); }
+                        if (item.action === 'none') { try { Lampa.Controller.toggle('content'); } catch (e) {} }
+                    },
+                    onBack: function () {
+                        showPause(false);
+                        try { Lampa.Controller.toggle('content'); } catch (e) {}
+                    }
+                });
+            } catch (e) {
+                showPause(false);
+            }
+        }
+
+        function restartGame() {
+            if (!game) return;
+            showPause(false);
+            recordShown = false;
+            game.restart();
         }
 
         function buildTouchpad() {
@@ -2363,15 +2822,23 @@
             game.best = getGameRecord(def.id);
             game._savedBest = game.best;
             object.title = def.title;
+            startBest = game.best;
+            buildBar();
             game.mount(stage);
             game.init();
             game.startLoop();
             buildTouchpad();
             setupGestures();
             resizeCanvas();
+            tickStats();
             this.activity.loader(false);
             this.activity.toggle();
-            if (!(Lampa.Platform && Lampa.Platform.screen && Lampa.Platform.screen('mobile'))) {
+            var padEnabled = true;
+            try {
+                padEnabled = Lampa.Storage.field('games20_touchpad') !== false;
+            } catch (e) {}
+
+            if (!padEnabled || !(Lampa.Platform && Lampa.Platform.screen && Lampa.Platform.screen('mobile'))) {
                 pad.style.display = 'none';
             }
         };
@@ -2380,13 +2847,29 @@
             Lampa.Controller.add('content', {
                 invisible: true,
                 toggle: function () { Lampa.Controller.clear(); },
-                enter: function () { game && game.onKey(KEY.ENTER[0]); },
-                long:  function () { game && game.onLongEnter && game.onLongEnter(); },
+                enter: function () {
+                    if (paused) { showPause(false); return; }
+                    game && game.onKey(KEY.ENTER[0]);
+                },
+                long:  function () {
+                    if (!game) return;
+
+                    // у некоторых игр долгое OK — игровое действие (флаг в сапёре, сброс тетрамино)
+                    if (game.onLongEnter && game.onLongEnter !== BaseGame.prototype.onLongEnter) {
+                        game.onLongEnter();
+                        return;
+                    }
+
+                    openPauseMenu();
+                },
                 up:    function () { game && game.onKey(KEY.UP[0]); },
                 down:  function () { game && game.onKey(KEY.DOWN[0]); },
                 left:  function () { game && game.onKey(KEY.LEFT[0]); },
                 right: function () { game && game.onKey(KEY.RIGHT[0]); },
-                back:  function () { Lampa.Activity.backward(); }
+                back:  function () {
+                    if (paused) { showPause(false); return; }
+                    Lampa.Activity.backward();
+                }
             });
             Lampa.Controller.toggle('content');
             // Обрабатываем только доп. клавиши клавиатуры (Пробел / WASD / F),
@@ -2413,6 +2896,7 @@
             if (detachKey && Lampa.Keypad && Lampa.Keypad.listener) {
                 Lampa.Keypad.listener.remove('keydown', detachKey);
             }
+            if (statsTimer) { clearInterval(statsTimer); statsTimer = null; }
             if (game) game.stopLoop();
             game = null;
             if (root.parentNode) root.parentNode.removeChild(root);
@@ -2448,6 +2932,49 @@
         return false;
     }
 
+    function registerGameSettings() {
+        if (!Lampa.SettingsApi || typeof Lampa.SettingsApi.addComponent !== 'function') return;
+
+        Lampa.SettingsApi.addComponent({
+            component: 'games20',
+            name: 'Игры',
+            icon: '<svg width="39" height="39" viewBox="0 0 39 39" fill="none" xmlns="http://www.w3.org/2000/svg">'
+                + '<rect x="3" y="11" width="33" height="18" rx="9" stroke="white" stroke-width="3"/>'
+                + '<circle cx="13" cy="20" r="2.6" fill="white"/><circle cx="26" cy="20" r="2.6" fill="white"/>'
+                + '</svg>',
+            after: 'iptv'
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'games20',
+            param: { name: 'games20_open', type: 'button' },
+            field: { name: 'Открыть список игр', description: '20 игр: от Тетриса до Сапёра' },
+            onChange: function () { openGamesList(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'games20',
+            param: { name: 'games20_touchpad', type: 'trigger', 'default': true },
+            field: {
+                name: 'Экранные кнопки',
+                description: 'Крестовина на экране — для телефона и планшета'
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'games20',
+            param: { name: 'games20_reset_records', type: 'button' },
+            field: { name: 'Сбросить рекорды', description: 'Лучшие результаты будут удалены' },
+            onChange: function () {
+                try {
+                    if (Lampa.Storage) Lampa.Storage.set(RECORDS_STORAGE_KEY, {}, true);
+                    else localStorage.removeItem(RECORDS_STORAGE_KEY);
+                } catch (e) {}
+                try { Lampa.Noty.show('Рекорды сброшены'); } catch (e2) {}
+            }
+        });
+    }
+
     function startPlugin() {
         if (Lampa.Manifest) {
             Lampa.Manifest.plugins = {
@@ -2457,6 +2984,9 @@
                 description: '20 аркадных мини-игр для Lampa с сохранением рекордов и управлением с пульта'
             };
         }
+
+        injectListStyles();
+        registerGameSettings();
 
         Lampa.Component.add('games20_list', GamesListComponent);
         Lampa.Component.add('games20_play', GamePlayComponent);
