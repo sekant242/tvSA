@@ -1117,13 +1117,19 @@
             // иначе пультом до неё не добраться сразу после входа.
             onStart: function () {
                 if (!IS_TV || !frightenBtn) return;
+
                 var btn = frightenBtn;
+                var html = this.html;
+
                 setTimeout(function () {
                     try {
-                        L.Controller.collectionSet(topSection);
-                        L.Controller.collectionFocus(btn, topSection);
+                        // FIX v4.6: раньше коллекция сужалась до панели фильтров,
+                        // из-за чего стрелки не доходили до карточек.
+                        // Теперь собираем коллекцию всей страницы и только ставим фокус.
+                        L.Controller.collectionSet(html);
+                        L.Controller.collectionFocus(btn, html);
                     } catch (e) {}
-                }, 100);
+                }, 120);
             }
         });
         return comp;
