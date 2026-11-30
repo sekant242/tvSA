@@ -1135,6 +1135,21 @@
         return comp;
     }
 
+    // Lampa хранит trigger-настройки строками «true»/«false» — читаем надёжно
+    function readFlag(name, def) {
+        var v = null;
+
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') v = Lampa.Storage.get(name, undefined);
+        } catch (e) {}
+
+        if (v === null || typeof v === 'undefined' || v === '') return def;
+        if (v === true || v === 'true' || v === 1 || v === '1') return true;
+        if (v === false || v === 'false' || v === 0 || v === '0') return false;
+
+        return def;
+    }
+
     /* ============================================================
      *  МЕНЮ
      * ============================================================ */
@@ -1149,7 +1164,7 @@
         return true;
     }
     function initMenuButton() {
-        if (L.Storage.field('horror_show_in_menu') === false) return;
+        if (!readFlag('horror_show_in_menu', true)) return;
         var attempts = 0;
         var t = setInterval(function () { if (tryAddToMenu() || ++attempts >= 40) clearInterval(t); }, 500);
     }

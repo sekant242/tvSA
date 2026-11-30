@@ -15,7 +15,7 @@
     if (window.__lampa_iptv_plugin__) return;
     window.__lampa_iptv_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.0.1';
     var SCREEN = 'iptv_list';
     var STYLE_ID = 'lampa-iptv-styles';
     var USER_CSS_ID = 'lampa-iptv-user-css';
@@ -86,6 +86,21 @@
     // =========================================================================
     // МЕЛОЧИ
     // =========================================================================
+    // Lampa хранит trigger-настройки строками «true»/«false» — читаем надёжно
+    function readFlag(name, def) {
+        var v = null;
+
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') v = Lampa.Storage.get(name, undefined);
+        } catch (e) {}
+
+        if (v === null || typeof v === 'undefined' || v === '') return def;
+        if (v === true || v === 'true' || v === 1 || v === '1') return true;
+        if (v === false || v === 'false' || v === 0 || v === '0') return false;
+
+        return def;
+    }
+
     function store(name, def) {
         try {
             if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') {
@@ -1449,7 +1464,7 @@
         }
 
         function applyCheckResults() {
-            var hideDead = field('iptv_hide_dead', true) !== false;
+            var hideDead = readFlag('iptv_hide_dead', true);
             var deadList = [];
             var aliveList = [];
 
@@ -1514,7 +1529,7 @@
         }
 
         function runCheck() {
-            if (field('iptv_check_channels', true) === false) return;
+            if (!readFlag('iptv_check_channels', true)) return;
 
             var all = [];
             for (var i = 0; i < model.length; i++) {
@@ -1546,7 +1561,7 @@
         }
 
         function loadEpg() {
-            if (field('iptv_show_epg', true) === false) return;
+            if (!readFlag('iptv_show_epg', true)) return;
 
             loadXmltv(function (err, byId) {
                 if (err || !byId) return;
@@ -1668,7 +1683,7 @@
                     return;
                 }
 
-                model = buildModel(channels, { merge: field('iptv_merge_dupes', true) !== false });
+                model = buildModel(channels, { merge: readFlag('iptv_merge_dupes', true) });
 
                 setStatus('Каналов: ' + channelCount(model) + ' · категорий: ' + model.length + ' · источников: ' + channels.length);
 
@@ -1952,7 +1967,7 @@
 
         Lampa.SettingsApi.addParam({
             component: 'iptv',
-            param: { name: 'iptv_epg_url', type: 'input', 'default': '' },
+            param: { name: 'iptv_epg_url', type: 'input', values: '', placeholder: '', 'default': '' },
             field: {
                 name: 'Ссылка на программу (XMLTV)',
                 description: 'Необязательно: epg.xml или epg.xml.gz-адрес. Для OTT-провайдера не нужно'
@@ -1971,21 +1986,21 @@
 
         Lampa.SettingsApi.addParam({
             component: 'iptv',
-            param: { name: 'iptv_ott_server', type: 'input', 'default': '' },
+            param: { name: 'iptv_ott_server', type: 'input', values: '', placeholder: 'http://tv.example.com:8080', 'default': '' },
             field: { name: 'Адрес сервера', description: 'Например http://tv.example.com:8080' },
             onChange: saveOtt
         });
 
         Lampa.SettingsApi.addParam({
             component: 'iptv',
-            param: { name: 'iptv_ott_user', type: 'input', 'default': '' },
+            param: { name: 'iptv_ott_user', type: 'input', values: '', placeholder: '', 'default': '' },
             field: { name: 'Логин' },
             onChange: saveOtt
         });
 
         Lampa.SettingsApi.addParam({
             component: 'iptv',
-            param: { name: 'iptv_ott_pass', type: 'input', 'default': '' },
+            param: { name: 'iptv_ott_pass', type: 'input', values: '', placeholder: '', 'default': '' },
             field: { name: 'Пароль' },
             onChange: saveOtt
         });
@@ -2099,7 +2114,7 @@
 
         Lampa.SettingsApi.addParam({
             component: 'iptv_view',
-            param: { name: 'iptv_view_css', type: 'input', 'default': '' },
+            param: { name: 'iptv_view_css', type: 'input', values: '', placeholder: '.iptv-ch{background:#123}', 'default': '' },
             field: {
                 name: 'Свои стили (CSS)',
                 description: 'Для опытных: любой CSS, например .iptv-ch{background:#123}'

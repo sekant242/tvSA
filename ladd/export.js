@@ -287,6 +287,21 @@
         input.click();
     }
 
+    // Lampa хранит trigger-настройки строками «true»/«false» — читаем надёжно
+    function readFlag(name, def) {
+        var v = null;
+
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') v = Lampa.Storage.get(name, undefined);
+        } catch (e) {}
+
+        if (v === null || typeof v === 'undefined' || v === '') return def;
+        if (v === true || v === 'true' || v === 1 || v === '1') return true;
+        if (v === false || v === 'false' || v === 0 || v === '0') return false;
+
+        return def;
+    }
+
     function showJsonModal(prevController) {
         var data = getData();
         var json = asJson(data);
@@ -483,7 +498,7 @@
 
         if (Lampa.Head && typeof Lampa.Head.addIcon === 'function') {
             headButtonEl = Lampa.Head.addIcon(ICON_HEAD, openMenu);
-            if (headButtonEl && Lampa.Storage.field('export_fav_head_icon') === false) {
+            if (headButtonEl && !readFlag('export_fav_head_icon', true)) {
                 headButtonEl.css('display', 'none');
             }
         }
