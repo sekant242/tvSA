@@ -115,9 +115,20 @@
     };
 
     BaseGame.prototype.syncBest = function () {
-        if (this.score > this.best) {
-            this.best = this.score;
-            if (this.gameId) saveGameRecord(this.gameId, this.best);
+        if (this.score > this.best) this.best = this.score;
+
+        // Игры обновляют this.best и сами (в lock/попаданиях), поэтому сравниваем
+        // не со score, а с последним сохранённым значением — иначе рекорд никогда
+        // не попадает в Storage. Пишем не чаще раза в секунду, чтобы не дёргать
+        // localStorage каждый кадр на слабых ТВ.
+        if (!this.gameId || this.best <= (this._savedBest || 0)) return;
+
+        var now = Date.now();
+
+        if (this.over || !this._saveAt || now - this._saveAt >= 1000) {
+            this._savedBest = this.best;
+            this._saveAt = now;
+            saveGameRecord(this.gameId, this.best);
         }
     };
 
@@ -149,6 +160,13 @@
         this._alive = false;
         this._gen++;
         if (this._raf) cancelAnimationFrame(this._raf);
+
+        // Финальное сохранение рекорда: например, если игрок вышел из игры
+        // между «плановыми» записями syncBest
+        if (this.gameId && this.best > (this._savedBest || 0)) {
+            this._savedBest = this.best;
+            saveGameRecord(this.gameId, this.best);
+        }
     };
 
     BaseGame.prototype.clear = function () {
@@ -1497,8 +1515,9 @@
         this.loadLevel(0);
     };
     Sokoban.prototype.loadLevel = function (i) {
-        this.level = i;
         var raw = this.levels[i];
+        if (!raw) return; // защита от перехода на несуществующий уровень
+        this.level = i;
         this.rows = raw.length;
         this.cols = raw[0].length;
         this.map = raw.map(function (r) { return r.split(''); });
@@ -1542,8 +1561,14 @@
             this.score += 100; this.syncBest();
             var self = this;
             var gen = this._gen;
-            if (this.level + 1 < this.levels.length) {
-                setTimeout(function () { if (self._gen === gen) self.loadLevel(self.level + 1); }, 300);
+            var next = this.level + 1;
+            if (next < this.levels.length) {
+                // Фиксируем номер следующего уровня СЕЙЧАС: иначе несколько
+                // нажатий подряд (пока ящики стоят на целях) планируют несколько
+                // таймеров, и второй вызов уводит loadLevel за пределы levels
+                setTimeout(function () {
+                    if (self._gen === gen && self.level === next - 1) self.loadLevel(next);
+                }, 300);
             } else {
                 this.over = true;
             }
@@ -2336,6 +2361,7 @@
             game = new GameClass();
             game.gameId = def.id;
             game.best = getGameRecord(def.id);
+            game._savedBest = game.best;
             object.title = def.title;
             game.mount(stage);
             game.init();
