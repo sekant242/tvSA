@@ -257,6 +257,21 @@
     // =========================================================================
     // ПРИМЕНЕНИЕ
     // =========================================================================
+    // Lampa хранит trigger-настройки строками «true»/«false» — читаем надёжно
+    function readFlag(name, def) {
+        var v = null;
+
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') v = Lampa.Storage.get(name, undefined);
+        } catch (e) {}
+
+        if (v === null || typeof v === 'undefined' || v === '') return def;
+        if (v === true || v === 'true' || v === 1 || v === '1') return true;
+        if (v === false || v === 'false' || v === 0 || v === '0') return false;
+
+        return def;
+    }
+
     function storageField(name, fallback) {
         try {
             if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.field === 'function') {
@@ -329,7 +344,7 @@
         classes = classes.filter(function (c) { return c !== 'rt-on' && c !== 'rt-anim'; });
 
         classes.push('rt-on');
-        if (storageField('radical_theme_anim', true) !== false) classes.push('rt-anim');
+        if (readFlag('radical_theme_anim', true)) classes.push('rt-anim');
         if (id !== 'classic') classes.push('theme-' + id);
         document.body.className = classes.join(' ');
 
@@ -394,13 +409,16 @@
     }
 
     var headIconEl = null;
-    function syncHeadIcon() {
-        var show = storageField('radical_theme_head_icon', false) === true;
 
+    function setHeadIcon(show) {
         if (show && !headIconEl && window.Lampa && Lampa.Head && typeof Lampa.Head.addIcon === 'function') {
             try { headIconEl = Lampa.Head.addIcon(ICON_HEAD, openQuickThemeSelect); } catch (e) {}
         }
         if (headIconEl && headIconEl.css) headIconEl.css('display', show ? '' : 'none');
+    }
+
+    function syncHeadIcon() {
+        setHeadIcon(readFlag('radical_theme_head_icon', false));
     }
 
     // =========================================================================
@@ -528,7 +546,9 @@
                 name: 'Кнопка тем в шапке',
                 description: 'Быстрое переключение тем прямо из верхней панели'
             },
-            onChange: function () { syncHeadIcon(); }
+            onChange: function (value) {
+                setHeadIcon(value === true || value === 'true');
+            }
         });
 
         // --- сброс ---

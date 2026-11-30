@@ -15,7 +15,7 @@
     if (window.__lampa_wap_plugin__) return;
     window.__lampa_wap_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.1.0';
     var SCREEN_HOME = 'wap_home';
     var SCREEN_PAGE = 'wap_page';
     var STYLE_ID = 'lampa-wap-styles';
@@ -26,6 +26,7 @@
         mode: 'wap_mode',
         size: 'wap_size',
         proxy: 'wap_proxy',
+        proxyCustom: 'wap_proxy_custom',
         digits: 'wap_digits',
         start: 'wap_start'
     };
@@ -182,14 +183,84 @@
     }
 
     function mode() {
-        var m = field(K.mode, 'ask');
+        var m = field(K.mode, 'text');
         if (m !== 'frame' && m !== 'text' && m !== 'ask') m = 'ask';
         return m;
     }
 
-    function proxy() {
-        var p = field(K.proxy, 'https://r.jina.ai/');
-        return String(p === null || typeof p === 'undefined' ? '' : p);
+    // ---- прокси для чтения --------------------------------------------------
+    // Сайты не отдают страницу напрямую (CORS), поэтому читаем через один из
+    // публичных прокси. «Авто» пробует их по очереди и запоминает рабочий.
+    var PROXIES = {
+        allorigins: {
+            name: 'AllOrigins',
+            build: function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); }
+        },
+        codetabs: {
+            name: 'CodeTabs',
+            build: function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
+        },
+        jina: {
+            name: 'Jina Reader',
+            build: function (u) { return 'https://r.jina.ai/' + u; }
+        },
+        direct: {
+            name: 'Напрямую',
+            build: function (u) { return u; }
+        }
+    };
+
+    var AUTO_ORDER = ['allorigins', 'codetabs', 'jina', 'direct'];
+    var proxyMemory = '';
+
+    function proxyMode() {
+        var v = field(K.proxy, 'auto');
+
+        if (typeof v === 'string' && PROXIES[v]) return v;
+        if (typeof v === 'string' && v === 'custom') return 'custom';
+
+        // старое значение было префиксом-адресом — поддерживаем
+        if (typeof v === 'string' && /^https?:\/\//i.test(v)) return 'custom';
+
+        return 'auto';
+    }
+
+    function proxyCustomPrefix() {
+        var custom = field(K.proxyCustom, '');
+        custom = String(custom === null || typeof custom === 'undefined' ? '' : custom).trim();
+
+        if (custom) return custom;
+
+        // если остался старый адрес в wap_proxy — используем его как префикс
+        var old = field(K.proxy, '');
+        if (typeof old === 'string' && /^https?:\/\//i.test(old)) return old;
+
+        return '';
+    }
+
+    function buildProxyUrl(id, url) {
+        if (id === 'custom') {
+            var prefix = proxyCustomPrefix();
+            if (!prefix) return url;
+            if (prefix.indexOf('{url}') >= 0) return prefix.split('{url}').join(encodeURIComponent(url));
+            return prefix.replace(/\/+$/, '') + '/' + url;
+        }
+
+        var proxy = PROXIES[id];
+        return proxy ? proxy.build(url) : url;
+    }
+
+    function proxyQueue() {
+        var mode = proxyMode();
+
+        if (mode === 'custom') return ['custom'];
+        if (mode !== 'auto') return [mode];
+
+        var queue = AUTO_ORDER.slice(0);
+        if (proxyMemory && queue.indexOf(proxyMemory) > 0) {
+            queue = [proxyMemory].concat(queue.filter(function (id) { return id !== proxyMemory; }));
+        }
+        return queue;
     }
 
     // =========================================================================
@@ -1007,6 +1078,34 @@
             render(true);
         }
 
+        // ---- загрузка через цепочку прокси ----------------------------------
+        function loadPage(url, ok, fail) {
+            var queue = proxyQueue();
+            var tried = [];
+
+            function attempt(index) {
+                if (index >= queue.length) {
+                    return fail('Проверены: ' + (tried.join(', ') || '—') + '.');
+                }
+
+                var id = queue[index];
+                var label = id === 'custom' ? 'свой прокси' : (PROXIES[id] ? PROXIES[id].name : id);
+                var target = buildProxyUrl(id, url);
+
+                httpGet(target, { timeout: 12000 }, function (err, status, text) {
+                    if (!err && status && status < 400 && text) {
+                        if (PROXIES[id]) proxyMemory = id;
+                        return ok(text, label);
+                    }
+
+                    tried.push(label + (err ? ' (нет ответа)' : ' (' + status + ')'));
+                    attempt(index + 1);
+                });
+            }
+
+            attempt(0);
+        }
+
         // ---- текстовый режим -------------------------------------------------
         function renderText() {
             if (loading) return;
@@ -1022,8 +1121,9 @@
                 var notice = document.createElement('div');
                 notice.className = 'wap-notice';
                 notice.innerHTML = '<b>' + esc(pageTitle) + '</b><br>' + esc(errText) + '<br><br>'
-                    + 'Сайт не отдаёт страницу для чтения (обычно из-за защиты CORS). Попробуйте встроенное окно '
-                    + 'или укажите прокси для чтения в настройках.';
+                    + 'Проверены все способы загрузки. Можно открыть страницу во встроенном окне '
+                    + '(работает, если сайт разрешает встраивание) или выбрать другой прокси в настройках: '
+                    + 'Настройки → WAP-браузер → «Как получать страницы».';
                 textBox.appendChild(notice);
 
                 var open = document.createElement('div');
@@ -1032,11 +1132,15 @@
                 open.addEventListener('click', function () { switchMode(); });
                 textBox.appendChild(open);
 
-                nav = new IndexNav([open], 1);
+                var retry = document.createElement('div');
+                retry.className = 'wap-btn';
+                retry.textContent = '🔄 Попробовать снова';
+                retry.addEventListener('click', function () { renderText(); });
+                textBox.appendChild(retry);
+
+                nav = new IndexNav([open, retry], 1);
                 nav.focus(0, true);
             }
-
-            var p = proxy();
 
             function parseAndRender(raw) {
                 loading = false;
@@ -1123,15 +1227,8 @@
                 window.__wap_links__ = linkAt;
             }
 
-            httpGet(p ? (p.replace(/\/+$/, '') + '/' + target) : target, { timeout: 20000 }, function (err, status, text) {
-                if (!err && status < 400 && text) return parseAndRender(text);
-                if (!p) return fail(err ? 'Не удалось загрузить страницу.' : 'Сервер ответил ' + status + '.');
-
-                // прокси не сработал — пробуем напрямую
-                httpGet(target, { timeout: 15000 }, function (err2, status2, text2) {
-                    if (!err2 && status2 < 400 && text2) return parseAndRender(text2);
-                    fail(err2 ? 'Не удалось загрузить страницу.' : 'Сервер ответил ' + status2 + '.');
-                });
+            loadPage(target, parseAndRender, function (details) {
+                fail('Не удалось получить страницу. ' + details);
             });
         }
 
@@ -1151,7 +1248,7 @@
 
             frameEl.src = pageUrl;
             bodyBox.appendChild(frameEl);
-            setSub(hostOf(pageUrl) + ' · встроенное окно');
+            setSub(hostOf(pageUrl) + ' · встроенное окно · если пусто — сайт запрещает встраивание, нажмите «📄 Текст»');
         }
 
         function render(force) {
@@ -1380,7 +1477,7 @@
                     frame: '🖼 Встроенное окно — как есть',
                     ask: '❓ Спрашивать каждый раз'
                 },
-                'default': 'ask'
+                'default': 'text'
             },
             field: {
                 name: 'Режим по умолчанию',
@@ -1390,11 +1487,42 @@
 
         Lampa.SettingsApi.addParam({
             component: 'wap',
-            param: { name: 'wap_proxy', type: 'input', 'default': 'https://r.jina.ai/' },
+            param: {
+                name: 'wap_proxy',
+                type: 'select',
+                values: {
+                    auto: '🤖 Авто — пробовать по очереди (советуем)',
+                    allorigins: 'AllOrigins',
+                    codetabs: 'CodeTabs',
+                    jina: 'Jina Reader',
+                    direct: 'Напрямую, без прокси',
+                    custom: '⚙️ Свой прокси'
+                },
+                'default': 'auto'
+            },
             field: {
-                name: 'Прокси для чтения',
-                description: 'Необязательно. Помогает открывать сайты, которые не отдают текст напрямую'
+                name: 'Как получать страницы',
+                description: 'Сайты не отдают текст напрямую (CORS). «Авто» сам подберёт рабочий прокси'
             }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'wap',
+            param: { name: 'wap_proxy_custom', type: 'input', values: '', placeholder: 'https://proxy.example.com/?url={url}', 'default': '' },
+            field: {
+                name: 'Свой прокси',
+                description: 'Нужен только для пункта «Свой прокси». Вставьте адрес или шаблон с {url}'
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'wap',
+            param: { name: 'wap_test_proxy', type: 'button' },
+            field: {
+                name: 'Проверить подключение',
+                description: 'Откроет тестовую страницу и покажет, какой способ сработал'
+            },
+            onChange: function () { testConnection(); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -1422,6 +1550,36 @@
                 noty('История и закладки очищены');
             }
         });
+    }
+
+    function testConnection() {
+        var url = 'https://example.com';
+        var tried = [];
+        var queue = proxyQueue();
+
+        noty('Проверяю подключение…');
+
+        function attempt(index) {
+            if (index >= queue.length) {
+                noty('Не получилось: ' + tried.join(', ') + '. Проверьте интернет или смените прокси');
+                return;
+            }
+
+            var id = queue[index];
+            var label = id === 'custom' ? 'свой прокси' : (PROXIES[id] ? PROXIES[id].name : id);
+
+            httpGet(buildProxyUrl(id, url), { timeout: 10000 }, function (err, status, text) {
+                if (!err && status && status < 400 && text) {
+                    if (PROXIES[id]) proxyMemory = id;
+                    noty('Работает: ' + label);
+                    return;
+                }
+                tried.push(label);
+                attempt(index + 1);
+            });
+        }
+
+        attempt(0);
     }
 
     function openWap(tab) {

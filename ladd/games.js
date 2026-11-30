@@ -2156,6 +2156,21 @@
         { id: 'guess',     title: 'Угадай число',     C: GuessNumber }
     ];
 
+    // Lampa хранит trigger-настройки строками «true»/«false» — читаем надёжно
+    function readFlag(name, def) {
+        var v = null;
+
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') v = Lampa.Storage.get(name, undefined);
+        } catch (e) {}
+
+        if (v === null || typeof v === 'undefined' || v === '') return def;
+        if (v === true || v === 'true' || v === 1 || v === '1') return true;
+        if (v === false || v === 'false' || v === 0 || v === '0') return false;
+
+        return def;
+    }
+
     // =========================================================================
     // СТИЛИ СПИСКА ИГР
     // =========================================================================
@@ -2835,7 +2850,7 @@ ScreenNav.prototype.detach = function () {
             this.activity.toggle();
             var padEnabled = true;
             try {
-                padEnabled = Lampa.Storage.field('games20_touchpad') !== false;
+                padEnabled = readFlag('games20_touchpad', true);
             } catch (e) {}
 
             if (!padEnabled || !(Lampa.Platform && Lampa.Platform.screen && Lampa.Platform.screen('mobile'))) {
