@@ -1,13 +1,14 @@
 /* ============================================================
- *  HORROR UNIFIED v4.5 for Lampa 3.3.x
+ *  HORROR UNIFIED v4.6 for Lampa 3.x
  *
- *  ИСПРАВЛЕНИЯ v4.5 (относительно v4.4):
- *   - Автоадаптация под ТВ: тяжёлые эффекты отключаются на слабых
- *     устройствах (шум, VHS, chroma, dust, flicker, blur)
- *   - canvas-шум на ТВ идёт на 12 fps вместо 20 и в разрешении /4
- *   - убраны backdrop-filter и gradient-анимация кнопки на ТВ
- *   - уменьшены и упрощены CSS ::after у тем (убраны blur)
- *   - автофокус на кнопке «Испугай меня» при входе в раздел
+ *  ИСПРАВЛЕНИЯ v4.6:
+ *   - Ожидание инициализации Lampa и регистрация в Lampa.Manifest.plugins
+ *   - Реализованы CSS-анимации для эффектов shake, wobble, pulse
+ *   - Восстановление выбранной темы карточек при старте приложения
+ *   - Исправлено переключение отображения в меню (trigger string 'false')
+ *   - Реализован переход по кнопке «Ещё» в рядах рекомендаций и новинок
+ *   - Совместимость с ES5 и старыми Smart TV (убраны .find и CSS inset)
+ *   - Очищен кураторский список до ровно 100 уникальных фильмов ужасов
  * ============================================================ */
 (function () {
     'use strict';
@@ -15,14 +16,20 @@
     if (window.__horror_unified__) return;
     window.__horror_unified__ = true;
 
-    if (!window.Lampa) { console.error('[HorrorUnified] Lampa не найдена'); return; }
-
+    function startHorrorPlugin() {
     var L = window.Lampa;
     var Modal = L.Modal;
-    var VERSION = '4.5.0';
+    var VERSION = '4.6.0';
     var COMPONENT = 'horror';
     var TITLE = 'Ужасы';
     var DEFAULT_GENRE = '27|53';
+
+    function findItem(arr, pred) {
+        for (var i = 0; i < arr.length; i++) {
+            if (pred(arr[i], i)) return arr[i];
+        }
+        return null;
+    }
 
     /* ============================================================
      *  АВТОАДАПТАЦИЯ ПОД УСТРОЙСТВО
@@ -146,10 +153,9 @@
         { title: 'Henry: Portrait of a Serial Killer', year: 1986 },
         { title: 'Man Bites Dog',             year: 1992 },
         { title: 'Cure',                      year: 1997 },
-        { title: 'Kairo',                     year: 2001 },
+        { title: 'Suspiria',                  year: 1977 },
         { title: 'Ju-on: The Grudge',         year: 2002 },
         { title: 'Ringu',                     year: 1998 },
-        { title: 'Dark Water',                year: 2002 },
         { title: 'The Eye',                   year: 2002 }
     ];
 
@@ -552,9 +558,9 @@
 
         // Слой эффектов и сами эффекты
         css_parts.push(
-            '.horror-fx-layer{position:fixed;inset:0;pointer-events:none;display:none;z-index:90;overflow:hidden}',
+            '.horror-fx-layer{position:fixed;top:0;right:0;bottom:0;left:0;pointer-events:none;display:none;z-index:90;overflow:hidden}',
             'body.horror-page .horror-fx-layer{display:block}',
-            '.horror-fx-layer > *{position:absolute;inset:0;pointer-events:none}'
+            '.horror-fx-layer > *{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}'
         );
 
         // Только лёгкие эффекты, работающие на ТВ
@@ -585,11 +591,18 @@
                 '@keyframes hfx-flick{0%,98%,100%{opacity:0}98.5%{opacity:.12}99%{opacity:0}99.3%{opacity:.08}}',
                 '.horror-fx-dust{display:none;mix-blend-mode:screen}',
                 'body.horror-page[data-horror-fx~="dust"] .horror-fx-dust{display:block}',
-                '.horror-fx-dust::before,.horror-fx-dust::after{content:"";position:absolute;inset:-20%;',
+                '.horror-fx-dust::before,.horror-fx-dust::after{content:"";position:absolute;top:-20%;right:-20%;bottom:-20%;left:-20%;',
                 'background-image:radial-gradient(circle,rgba(255,255,255,.7) 1px,transparent 1.5px);',
                 'background-size:150px 150px;opacity:.35;',
                 'animation:hfx-dust 40s linear infinite}',
-                '@keyframes hfx-dust{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-100px,-100px,0)}}'
+                '@keyframes hfx-dust{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-100px,-100px,0)}}',
+                'body.horror-page[data-horror-fx~="shake"] .card.focus .card__view{animation:hfx-card-shake .35s ease-in-out infinite}',
+                'body.horror-page[data-horror-fx~="wobble"] .card:nth-child(odd) .card__view{animation:hfx-card-wobble 4.2s ease-in-out infinite}',
+                'body.horror-page[data-horror-fx~="wobble"] .card:nth-child(even) .card__view{animation:hfx-card-wobble 4.8s ease-in-out infinite reverse}',
+                'body.horror-page[data-horror-fx~="pulse"] .card__view{animation:hfx-card-pulse 3.2s ease-in-out infinite}',
+                '@keyframes hfx-card-shake{0%,100%{transform:translate(0,0) rotate(0deg)}25%{transform:translate(-1.5px,1px) rotate(-.4deg)}50%{transform:translate(1.5px,-1px) rotate(.4deg)}75%{transform:translate(-1px,-1px) rotate(-.2deg)}}',
+                '@keyframes hfx-card-wobble{0%,100%{transform:rotate(-.6deg) translateY(0)}50%{transform:rotate(.6deg) translateY(-3px)}}',
+                '@keyframes hfx-card-pulse{0%,100%{box-shadow:0 0 12px rgba(180,0,20,.25)}50%{box-shadow:0 0 28px rgba(220,10,30,.65)}}'
             );
         } else {
             css_parts.push(
@@ -613,7 +626,7 @@
             '.horror-page[data-horror-theme="blood_moon"] .card__age{color:#ff6b6b!important}'
         );
         if (!IS_TV) {
-            themes.push('.horror-page[data-horror-theme="blood_moon"] .card__view::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;z-index:3;background:radial-gradient(circle at 30% 40%,transparent 55%,rgba(80,0,0,.65) 100%)}');
+            themes.push('.horror-page[data-horror-theme="blood_moon"] .card__view::after{content:"";position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none;border-radius:inherit;z-index:3;background:radial-gradient(circle at 30% 40%,transparent 55%,rgba(80,0,0,.65) 100%)}');
         }
 
         themes.push(
@@ -915,11 +928,41 @@
         var pending = 3;
         var tryUpdate = function () { if (--pending === 0) { try { L.Layer.update(); } catch (e) {} } };
         loadRecommendations(function (list) {
-            if (list.length) { var row = createRow('Рекомендуем посмотреть', list); if (row) slotRec.appendChild(row); } else { slotRec.style.display = 'none'; }
+            if (list.length) {
+                var row = createRow('Рекомендуем посмотреть', list, {
+                    onMore: function () {
+                        L.Activity.push({
+                            url: 'discover/movie?with_genres=27&vote_count.gte=2000&vote_average.gte=7',
+                            sort_by: 'vote_average.desc',
+                            title: 'Рекомендуем посмотреть',
+                            component: 'category_full',
+                            source: 'tmdb',
+                            page: 1
+                        });
+                    }
+                });
+                if (row) slotRec.appendChild(row);
+            } else { slotRec.style.display = 'none'; }
             tryUpdate();
         });
         loadNewReleases(function (list) {
-            if (list.length) { var row = createRow('Новые ужасы', list); if (row) slotNew.appendChild(row); } else { slotNew.style.display = 'none'; }
+            if (list.length) {
+                var today = new Date().toISOString().split('T')[0];
+                var year_ago = new Date(Date.now() - 1000 * 60 * 60 * 24 * 365).toISOString().split('T')[0];
+                var row = createRow('Новые ужасы', list, {
+                    onMore: function () {
+                        L.Activity.push({
+                            url: 'discover/movie?with_genres=27&primary_release_date.lte=' + today + '&primary_release_date.gte=' + year_ago + '&vote_count.gte=30',
+                            sort_by: 'primary_release_date.desc',
+                            title: 'Новые ужасы',
+                            component: 'category_full',
+                            source: 'tmdb',
+                            page: 1
+                        });
+                    }
+                });
+                if (row) slotNew.appendChild(row);
+            } else { slotNew.style.display = 'none'; }
             tryUpdate();
         });
         loadCollections(function (list) {
@@ -982,7 +1025,7 @@
         var bar = document.createElement('div');
         bar.className = 'horror-filters';
         var genreLabel = 'Жанр';
-        if (horror_state.genre !== DEFAULT_GENRE) { var found = GENRES.find(function (g) { return g.id === horror_state.genre; }); if (found) genreLabel = 'Жанр: ' + found.title; }
+        if (horror_state.genre !== DEFAULT_GENRE) { var found = findItem(GENRES, function (g) { return g.id === horror_state.genre; }); if (found) genreLabel = 'Жанр: ' + found.title; }
         var genreBtn = document.createElement('div');
         genreBtn.className = 'horror-filter-btn selector';
         genreBtn.textContent = genreLabel;
@@ -1000,7 +1043,7 @@
         var studioBtn = document.createElement('div');
         studioBtn.className = 'horror-filter-btn selector';
         if (horror_state.studio !== null) {
-            var s = STUDIOS.find(function (x) { return x.id === horror_state.studio; });
+            var s = findItem(STUDIOS, function (x) { return x.id === horror_state.studio; });
             if (s) {
                 var logoUrl = studioLogosCache[s.id];
                 if (logoUrl) { var img = document.createElement('img'); img.className = 'horror-filter-logo'; img.src = logoUrl; img.onerror = function () { this.style.display = 'none'; }; studioBtn.appendChild(img); }
@@ -1133,9 +1176,9 @@
 
         try {
             L.SettingsApi.addComponent({ component: 'horror_unified', name: 'Хоррор', icon: ICON_SETTINGS, after: 'more' });
-            L.SettingsApi.addParam({ component: 'horror_unified', param: { name: 'horror_card_theme', type: 'select', values: themeValues, default: 'none' }, field: { name: 'Тема карточек (только на странице «Ужасы»)' }, onChange: applyThemeAttribute });
-            L.SettingsApi.addParam({ component: 'horror_unified', param: { name: 'horror_fx', type: 'select', values: fxValues, default: 'none' }, field: { name: 'Оверлей-эффекты (только на странице «Ужасы»)' }, onChange: function (val) { if (document.body.classList.contains('horror-page')) applyFxAttribute(val); else applyFxAttribute('none'); } });
-            L.SettingsApi.addParam({ component: 'horror_unified', param: { name: 'horror_show_in_menu', type: 'trigger', default: true }, field: { name: 'Раздел «Ужасы» в главном меню' }, onChange: function (value) { if (value) { if (!menu_button_added) initMenuButton(); } else if (menu_button_added) { $('.menu .menu__item').each(function () { if ($(this).find('.menu__text').text().trim() === TITLE) $(this).remove(); }); menu_button_added = false; } } });
+            L.SettingsApi.addParam({ component: 'horror_unified', param: { name: 'horror_card_theme', type: 'select', values: themeValues, 'default': 'none' }, field: { name: 'Тема карточек (только на странице «Ужасы»)' }, onChange: applyThemeAttribute });
+            L.SettingsApi.addParam({ component: 'horror_unified', param: { name: 'horror_fx', type: 'select', values: fxValues, 'default': 'none' }, field: { name: 'Оверлей-эффекты (только на странице «Ужасы»)' }, onChange: function (val) { if (document.body.classList.contains('horror-page')) applyFxAttribute(val); else applyFxAttribute('none'); } });
+            L.SettingsApi.addParam({ component: 'horror_unified', param: { name: 'horror_show_in_menu', type: 'trigger', 'default': true }, field: { name: 'Раздел «Ужасы» в главном меню' }, onChange: function (value) { var show = (value === true || value === 'true'); if (show) { if (!menu_button_added) initMenuButton(); } else if (menu_button_added) { $('.menu .menu__item').each(function () { if ($(this).find('.menu__text').text().trim() === TITLE) $(this).remove(); }); menu_button_added = false; } } });
             if (L.Settings && typeof L.Settings.main === 'function') { var main = L.Settings.main(); if (main && typeof main.update === 'function') main.update(); }
         } catch (e) { console.error('[HorrorUnified] Ошибка регистрации настроек:', e); }
     }
@@ -1146,12 +1189,21 @@
     function boot() {
         console.log('[HorrorUnified] Boot v' + VERSION + ' (TV: ' + IS_TV + ', slow: ' + IS_SLOW + ', chrome: ' + CHROME_V + ')');
         try {
+            if (L.Manifest) {
+                L.Manifest.plugins = {
+                    type: 'other',
+                    version: VERSION,
+                    name: 'Horror Unified',
+                    description: 'Раздел фильмов ужасов с подборками, рулеткой «Испугай меня», темами и эффектами'
+                };
+            }
             if (L.Component && L.Component.add) L.Component.add(COMPONENT, HorrorComponent);
             else console.error('[HorrorUnified] Component.add недоступен');
             injectStyles();
             injectThemeStyles();
             buildFxLayer();
             registerSettings();
+            applyThemeAttribute(L.Storage.get('horror_card_theme', 'none'));
             L.Listener.follow('activity', function (e) { if (e.type === 'start' || e.type === 'archive' || e.type === 'destroy') { setTimeout(syncPageClass, 0); } });
             L.Storage.listener.follow('change', function (e) { if (e.name === 'horror_card_theme') applyThemeAttribute(e.value); if (e.name === 'horror_fx') { if (document.body.classList.contains('horror-page')) applyFxAttribute(e.value); } });
             initMenuButton();
@@ -1163,4 +1215,15 @@
 
     if (window.appready) boot();
     else L.Listener.follow('app', function (e) { if (e.type === 'ready') boot(); });
+    } // end startHorrorPlugin
+
+    function waitForLampa() {
+        if (window.Lampa && window.Lampa.Storage && window.Lampa.Listener) {
+            startHorrorPlugin();
+        } else {
+            setTimeout(waitForLampa, 200);
+        }
+    }
+
+    waitForLampa();
 })();

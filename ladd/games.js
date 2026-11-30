@@ -1,10 +1,65 @@
 /**
- * Games20 — плагин Lampa с 20 мини-играми.
- * Управление: пульт (стрелки + OK), клавиатура (стрелки/WASD/Enter/Space),
- * мышь (клики по экранным кнопкам) и сенсор (свайпы + экранные кнопки).
+ * Games20 — плагин Lampa с 20 мини-играми (v2.0.0).
+ * Управление: пульт (стрелки + OK + долгое OK), клавиатура (стрелки/WASD/Enter/Space),
+ * мышь (клики по канвасу и экранным кнопкам) и сенсор (свайпы + тапы + экранные кнопки).
  */
 (function () {
     'use strict';
+
+    if (window.__lampa_games20_plugin__) return;
+    window.__lampa_games20_plugin__ = true;
+
+    var PLUGIN_VERSION = '2.0.0';
+    var RECORDS_STORAGE_KEY = 'games20_records';
+
+    // =========================================================================
+    // ХЕЛПЕРЫ ES5 И РЕКОРДЫ
+    // =========================================================================
+    function findIn(arr, pred) {
+        for (var i = 0; i < arr.length; i++) {
+            if (pred(arr[i], i)) return arr[i];
+        }
+        return null;
+    }
+
+    function hypot2(dx, dy) {
+        return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    function readRecordsMap() {
+        try {
+            if (window.Lampa && Lampa.Storage) {
+                var obj = Lampa.Storage.get(RECORDS_STORAGE_KEY, {});
+                if (typeof obj === 'string') obj = JSON.parse(obj || '{}');
+                if (obj && typeof obj === 'object') return obj;
+            }
+            var raw = localStorage.getItem(RECORDS_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : {};
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function getGameRecord(gameId) {
+        if (!gameId) return 0;
+        var map = readRecordsMap();
+        return Number(map[gameId]) || 0;
+    }
+
+    function saveGameRecord(gameId, score) {
+        if (!gameId || !score) return;
+        try {
+            var map = readRecordsMap();
+            if (score > (Number(map[gameId]) || 0)) {
+                map[gameId] = score;
+                if (window.Lampa && Lampa.Storage) {
+                    Lampa.Storage.set(RECORDS_STORAGE_KEY, map, true);
+                } else {
+                    localStorage.setItem(RECORDS_STORAGE_KEY, JSON.stringify(map));
+                }
+            }
+        } catch (e) {}
+    }
 
     // =========================================================================
     // СПРАВОЧНИК КОДОВ КНОПОК
@@ -17,6 +72,7 @@
         ENTER: [13, 29443, 117, 65385],
         BACK:  [8, 27, 461, 10009, 88],
         SPACE: [32, 179, 10252],
+        FLAG:  [70],
         W: [87], A: [65], S: [83], D: [68]
     };
 
@@ -28,6 +84,7 @@
     function BaseGame(w, h) {
         this.w = w || 640;
         this.h = h || 460;
+        this.gameId = '';
         this.score = 0;
         this.best  = 0;
         this.over  = false;
@@ -36,6 +93,7 @@
         this._last = 0;
         this._raf  = null;
         this._alive = false;
+        this._gen  = 0;
 
         this.canvas = document.createElement('canvas');
         this.canvas.width  = this.w;
@@ -44,18 +102,27 @@
         this.ctx = this.canvas.getContext('2d');
     }
 
-    BaseGame.prototype.mount    = function (container) { container.appendChild(this.canvas); };
-    BaseGame.prototype.init     = function () {};
-    BaseGame.prototype.update   = function (dt) {};
-    BaseGame.prototype.render   = function () {};
-    BaseGame.prototype.onKey    = function (code) {};
-    BaseGame.prototype.onTap    = function (x, y) {};
-    BaseGame.prototype.onSwipe  = function (dir) {
+    BaseGame.prototype.mount       = function (container) { container.appendChild(this.canvas); };
+    BaseGame.prototype.init        = function () {};
+    BaseGame.prototype.update      = function (dt) {};
+    BaseGame.prototype.render      = function () {};
+    BaseGame.prototype.onKey       = function (code) {};
+    BaseGame.prototype.onLongEnter = function () {};
+    BaseGame.prototype.onTap       = function (x, y) {};
+    BaseGame.prototype.onSwipe     = function (dir) {
         var map = { left: KEY.LEFT[0], right: KEY.RIGHT[0], up: KEY.UP[0], down: KEY.DOWN[0] };
         if (map[dir]) this.onKey(map[dir]);
     };
 
+    BaseGame.prototype.syncBest = function () {
+        if (this.score > this.best) {
+            this.best = this.score;
+            if (this.gameId) saveGameRecord(this.gameId, this.best);
+        }
+    };
+
     BaseGame.prototype.restart = function () {
+        this._gen++;
         this.score = 0;
         this.over = false;
         this.paused = false;
@@ -71,6 +138,7 @@
             var dt = Math.min(50, now - self._last);
             self._last = now;
             if (!self.paused && !self.over) self.update(dt);
+            self.syncBest();
             try { self.render(); } catch (e) {}
             self._raf = requestAnimationFrame(frame);
         }
@@ -79,6 +147,7 @@
 
     BaseGame.prototype.stopLoop = function () {
         this._alive = false;
+        this._gen++;
         if (this._raf) cancelAnimationFrame(this._raf);
     };
 
@@ -416,7 +485,7 @@
         while (true) {
             var x = Math.floor(Math.random() * this.cols);
             var y = Math.floor(Math.random() * this.rows);
-            if (!this.snake.find(function (s) { return s.x === x && s.y === y; })) {
+            if (!findIn(this.snake, function (s) { return s.x === x && s.y === y; })) {
                 this.food = { x: x, y: y };
                 return;
             }
@@ -440,7 +509,7 @@
         this.dir = this.pending;
         var head = { x: this.snake[0].x + this.dir.x, y: this.snake[0].y + this.dir.y };
         if (head.x < 0 || head.x >= this.cols || head.y < 0 || head.y >= this.rows) { this.over = true; return; }
-        if (this.snake.find(function (s) { return s.x === head.x && s.y === head.y; })) { this.over = true; return; }
+        if (findIn(this.snake, function (s) { return s.x === head.x && s.y === head.y; })) { this.over = true; return; }
         this.snake.unshift(head);
         if (head.x === this.food.x && head.y === this.food.y) {
             this.score += 10;
@@ -552,7 +621,7 @@
                 if (ox < oy) b.vx = -b.vx; else b.vy = -b.vy;
             }
         }
-        if (!this.bricks.find(function (x) { return x.alive; })) {
+        if (!findIn(this.bricks, function (x) { return x.alive; })) {
             this.score += 500; if (this.score > this.best) this.best = this.score;
             this.over = true;
         }
@@ -855,7 +924,9 @@
         if (w) { this.finish(w); return; }
         this.turn = 'O';
         var self = this;
+        var gen = this._gen;
         setTimeout(function () {
+            if (!self._alive || self._gen !== gen || self.over) return;
             var m = self.aiMove();
             if (m >= 0) self.board[m] = 'O';
             var w2 = self.winner();
@@ -864,7 +935,9 @@
         }, 300);
     };
     TicTacToe.prototype.finish = function (w) {
-        if (w === 'X') this.score = 100;
+        if (w === 'X') this.score += 100;
+        else if (w === 'draw') this.score += 20;
+        this.syncBest();
         this.over = true;
         this.result = w === 'X' ? 'Вы победили!' : w === 'O' ? 'Вы проиграли' : 'Ничья';
     };
@@ -901,62 +974,69 @@
     Simon.prototype = Object.create(BaseGame.prototype);
     Simon.prototype.constructor = Simon;
     Simon.prototype.init = function () {
+        var self = this;
+        var gen = this._gen;
         this.seq = [];
         this.userIdx = 0;
-        this.showing = false;
-        this.showIdx = 0;
-        this.timer = 0;
+        this.showing = true;
+        this.active = -1;
         this.colors = ['#f74a4a','#4af74a','#4a8cf7','#f7e74a'];
         this.addStep();
+        setTimeout(function () {
+            if (self._gen !== gen) return;
+            self.playSeq();
+        }, 400);
     };
     Simon.prototype.addStep = function () { this.seq.push(Math.floor(Math.random() * 4)); };
     Simon.prototype.playSeq = function () {
         var self = this;
+        var gen = this._gen;
         this.showing = true;
-        this.showIdx = 0;
-        this.timer = 0;
         var i = 0;
         function next() {
+            if (self._gen !== gen || self.over) return;
             if (i >= self.seq.length) { self.showing = false; self.userIdx = 0; return; }
             self.active = self.seq[i];
             setTimeout(function () {
+                if (self._gen !== gen || self.over) return;
                 self.active = -1;
                 i++;
-                setTimeout(next, 150);
-            }, 400);
+                setTimeout(next, 180);
+            }, 420);
         }
         next();
     };
     Simon.prototype.onKey = function (code) {
-        if (this.over) { if (match(code, KEY.ENTER)) this.restart(); return; }
+        if (this.over) { if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.restart(); return; }
         if (this.showing) return;
         var idx = -1;
-        if (match(code, KEY.LEFT))  idx = 0;
-        if (match(code, KEY.UP))    idx = 1;
-        if (match(code, KEY.RIGHT)) idx = 2;
-        if (match(code, KEY.DOWN))  idx = 3;
+        if (match(code, KEY.LEFT)  || match(code, KEY.A)) idx = 0;
+        if (match(code, KEY.UP)    || match(code, KEY.W)) idx = 1;
+        if (match(code, KEY.RIGHT) || match(code, KEY.D)) idx = 2;
+        if (match(code, KEY.DOWN)  || match(code, KEY.S)) idx = 3;
         if (idx < 0) return;
         this.hit(idx);
     };
     Simon.prototype.onTap = function (x, y) {
-        if (this.over || this.showing) return;
+        if (this.over) { this.restart(); return; }
+        if (this.showing) return;
         var cx = this.w / 2, cy = this.h / 2 + 20;
+        if (Math.abs(x - cx) > 110 || Math.abs(y - cy) > 110) return;
         var q = x < cx ? (y < cy ? 0 : 3) : (y < cy ? 1 : 2);
-        // mapping: left-top = 0, right-top = 1, right-bottom = 2, left-bottom = 3
-        // но у нас стрелки: left 0, up 1, right 2, down 3, поэтому переопределим
-        var map = [0, 1, 2, 3];
-        this.hit(map[q]);
+        this.hit(q);
     };
     Simon.prototype.hit = function (idx) {
         var self = this;
+        var gen = this._gen;
         this.active = idx;
-        setTimeout(function () { self.active = -1; }, 200);
+        setTimeout(function () { if (self._gen === gen) self.active = -1; }, 200);
         if (this.seq[this.userIdx] === idx) {
             this.userIdx++;
             if (this.userIdx >= this.seq.length) {
-                this.score += 10; if (this.score > this.best) this.best = this.score;
+                this.score += 10; this.syncBest();
+                this.showing = true;
                 this.addStep();
-                setTimeout(function () { self.playSeq(); }, 700);
+                setTimeout(function () { if (self._gen === gen && !self.over) self.playSeq(); }, 650);
             }
         } else {
             this.over = true;
@@ -966,6 +1046,7 @@
         this.clear();
         var cx = this.w / 2, cy = this.h / 2 + 20;
         var r = 100;
+        var arrows = ['◀', '▲', '▶', '▼'];
         var quads = [
             [cx - r, cy - r, r, r, 0],
             [cx,     cy - r, r, r, 1],
@@ -977,9 +1058,10 @@
             this.ctx.fillRect(q[0], q[1], q[2], q[3]);
             this.ctx.strokeStyle = '#000'; this.ctx.lineWidth = 4;
             this.ctx.strokeRect(q[0], q[1], q[2], q[3]);
+            this.text(arrows[q[4]], q[0] + r / 2, q[1] + r / 2 + 10, 28, 'rgba(0,0,0,0.55)', 'center');
         }, this);
         this.text('Очки: ' + this.score + '   Рекорд: ' + this.best, 16, 22, 16, '#9ad1ff');
-        this.text(this.showing ? 'Смотрите...' : 'Повторите (стрелки)', this.w/2, this.h - 20, 16, '#fff', 'center');
+        this.text(this.showing ? 'Смотрите последовательность...' : 'Повторите стрелками (◀ ▲ ▶ ▼)', this.w/2, this.h - 20, 16, '#fff', 'center');
         if (this.over) this.overlay('Игра окончена');
     };
     Simon.prototype.update = function (dt) {};
@@ -1105,6 +1187,8 @@
         this.flags = [];
         this.cursor = 0;
         this.firstClick = true;
+        this.won = false;
+        this.flagMode = false;
         for (var i = 0; i < this.cols * this.rows; i++) { this.field.push(0); this.revealed.push(false); this.flags.push(false); }
     };
     Minesweeper.prototype.placeMines = function (safe) {
@@ -1136,6 +1220,7 @@
         if (this.revealed[idx] || this.flags[idx]) return;
         this.revealed[idx] = true;
         if (this.field[idx] === -1) { this.over = true; return; }
+        this.score += 5;
         if (this.field[idx] === 0) {
             var x = idx % this.cols, y = Math.floor(idx / this.cols);
             for (var dy = -1; dy <= 1; dy++)
@@ -1147,41 +1232,66 @@
         }
         if (this.revealed.every(function (v, i) { return v || self.field[i] === -1; })) {
             this.over = true; this.won = true;
-            this.score = 100; if (this.score > this.best) this.best = this.score;
+            this.score += 100;
+            this.syncBest();
         }
+    };
+    Minesweeper.prototype.toggleFlag = function (idx) {
+        if (this.over || this.revealed[idx]) return;
+        this.flags[idx] = !this.flags[idx];
+    };
+    Minesweeper.prototype.onLongEnter = function () {
+        this.toggleFlag(this.cursor);
     };
     Minesweeper.prototype.onKey = function (code) {
-        if (this.over) { if (match(code, KEY.ENTER)) this.restart(); return; }
+        if (this.over) { if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.restart(); return; }
         var c = this.cursor % this.cols, r = Math.floor(this.cursor / this.cols);
-        if (match(code, KEY.LEFT))  c = (c + this.cols - 1) % this.cols;
-        if (match(code, KEY.RIGHT)) c = (c + 1) % this.cols;
-        if (match(code, KEY.UP))    r = (r + this.rows - 1) % this.rows;
-        if (match(code, KEY.DOWN))  r = (r + 1) % this.rows;
+        if (match(code, KEY.LEFT)  || match(code, KEY.A)) c = (c + this.cols - 1) % this.cols;
+        if (match(code, KEY.RIGHT) || match(code, KEY.D)) c = (c + 1) % this.cols;
+        if (match(code, KEY.UP)    || match(code, KEY.W)) r = (r + this.rows - 1) % this.rows;
+        if (match(code, KEY.DOWN)  || match(code, KEY.S)) r = (r + 1) % this.rows;
         this.cursor = r * this.cols + c;
-        if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) {
-            if (this.firstClick) this.placeMines(this.cursor);
-            this.reveal(this.cursor);
+        if (match(code, KEY.FLAG) || match(code, KEY.SPACE)) {
+            this.toggleFlag(this.cursor);
+            return;
         }
-        if (match(code, KEY.BACK)) { this.flags[this.cursor] = !this.flags[this.cursor]; return true; }
+        if (match(code, KEY.ENTER)) {
+            if (this.flagMode) {
+                this.toggleFlag(this.cursor);
+            } else {
+                if (this.firstClick) this.placeMines(this.cursor);
+                this.reveal(this.cursor);
+            }
+        }
     };
     Minesweeper.prototype.onTap = function (x, y) {
+        if (this.over) { this.restart(); return; }
+        // Переключатель режима флага в правом верхнем углу
+        if (x >= this.w - 135 && y <= 34) {
+            this.flagMode = !this.flagMode;
+            return;
+        }
         var cell = this.cell;
         var total = cell * this.cols;
         var ox = (this.w - total) / 2;
-        var oy = 40;
+        var oy = 46;
         var c = Math.floor((x - ox) / cell);
         var r = Math.floor((y - oy) / cell);
         if (c < 0 || c >= this.cols || r < 0 || r >= this.rows) return;
         this.cursor = r * this.cols + c;
-        if (this.firstClick) this.placeMines(this.cursor);
-        this.reveal(this.cursor);
+        if (this.flagMode) {
+            this.toggleFlag(this.cursor);
+        } else {
+            if (this.firstClick) this.placeMines(this.cursor);
+            this.reveal(this.cursor);
+        }
     };
     Minesweeper.prototype.render = function () {
         this.clear();
         var cell = this.cell;
         var total = cell * this.cols;
         var ox = (this.w - total) / 2;
-        var oy = 40;
+        var oy = 46;
         for (var y = 0; y < this.rows; y++)
             for (var x = 0; x < this.cols; x++) {
                 var idx = y * this.cols + x;
@@ -1189,10 +1299,14 @@
                 this.ctx.fillStyle = this.revealed[idx] ? (this.field[idx] === -1 ? '#b00' : '#2c3e50') : '#4a5a6a';
                 this.ctx.fillRect(px, py, cell - 2, cell - 2);
                 if (this.revealed[idx] && this.field[idx] > 0) this.text(String(this.field[idx]), px + cell/2, py + cell/2 + 7, 22, '#fff', 'center');
-                if (this.flags[idx]) this.text('⚑', px + cell/2, py + cell/2 + 8, 22, '#f5d142', 'center');
+                if (this.flags[idx] && !this.revealed[idx]) this.text('⚑', px + cell/2, py + cell/2 + 8, 22, '#f5d142', 'center');
                 if (idx === this.cursor) { this.ctx.strokeStyle = '#7ee787'; this.ctx.lineWidth = 3; this.ctx.strokeRect(px + 1.5, py + 1.5, cell - 5, cell - 5); }
             }
-        this.text('Очки: ' + this.score + '   Рекорд: ' + this.best, 16, 22, 16, '#9ad1ff');
+        this.text('Очки: ' + this.score + '   Рекорд: ' + this.best, 16, 24, 15, '#9ad1ff');
+        this.ctx.fillStyle = this.flagMode ? '#d97706' : '#2c3e50';
+        this.ctx.fillRect(this.w - 130, 6, 118, 28);
+        this.text(this.flagMode ? 'Режим: ⚑ Флаг' : 'Режим: Открыть', this.w - 71, 25, 13, '#fff', 'center');
+        this.text('Долгое OK или Пробел — поставить ⚑', this.w / 2, this.h - 14, 13, '#8b949e', 'center');
         if (this.over) this.overlay(this.won ? 'Победа!' : 'Взорвался');
     };
 
@@ -1246,8 +1360,8 @@
                 }
             }
         }
-        if (!this.enemies.find(function (e) { return e.alive; })) { this.score += 300; this.over = true; }
-        if (this.enemies.find(function (e) { return e.alive && e.y > self.h - 60; })) this.over = true;
+        if (!findIn(this.enemies, function (e) { return e.alive; })) { this.score += 300; this.over = true; }
+        if (findIn(this.enemies, function (e) { return e.alive && e.y > self.h - 60; })) this.over = true;
     };
     SpaceInvaders.prototype.render = function () {
         this.clear();
@@ -1320,7 +1434,7 @@
             var b = this.bullets[i];
             for (var j = this.asteroids.length - 1; j >= 0; j--) {
                 var a = this.asteroids[j];
-                if (Math.hypot(a.x - b.x, a.y - b.y) < a.r) {
+                if (hypot2(a.x - b.x, a.y - b.y) < a.r) {
                     this.asteroids.splice(j, 1); this.bullets.splice(i, 1);
                     this.score += 25; if (this.score > this.best) this.best = this.score;
                     if (this.asteroids.length < 6) this.spawnRock();
@@ -1330,7 +1444,7 @@
         }
         // столкновение корабля с астероидом
         for (var k = 0; k < this.asteroids.length; k++) {
-            if (Math.hypot(this.asteroids[k].x - this.ship.x, this.asteroids[k].y - this.ship.y) < this.asteroids[k].r + 8) { this.over = true; return; }
+            if (hypot2(this.asteroids[k].x - this.ship.x, this.asteroids[k].y - this.ship.y) < this.asteroids[k].r + 8) { this.over = true; return; }
         }
     };
     Asteroids.prototype.render = function () {
@@ -1400,7 +1514,7 @@
     };
     Sokoban.prototype.canMove = function (x, y) {
         if (x < 0 || x >= this.cols || y < 0 || y >= this.rows) return false;
-        if (this.walls.find(function (w) { return w.x === x && w.y === y; })) return false;
+        if (findIn(this.walls, function (w) { return w.x === x && w.y === y; })) return false;
         return true;
     };
     Sokoban.prototype.onKey = function (code) {
@@ -1413,20 +1527,26 @@
         if (!dx && !dy) return;
         var nx = this.player.x + dx, ny = this.player.y + dy;
         if (!this.canMove(nx, ny)) return;
-        var box = this.boxes.find(function (b) { return b.x === nx && b.y === ny; });
+        var box = findIn(this.boxes, function (b) { return b.x === nx && b.y === ny; });
         if (box) {
             var bx = box.x + dx, by = box.y + dy;
             if (!this.canMove(bx, by)) return;
-            if (this.boxes.find(function (b) { return b.x === bx && b.y === by; })) return;
+            if (findIn(this.boxes, function (b) { return b.x === bx && b.y === by; })) return;
             box.x = bx; box.y = by;
         }
         this.player.x = nx; this.player.y = ny;
+        var goals = this.goals;
         if (this.boxes.every(function (b) {
-            return this.goals.find(function (g) { return g.x === b.x && g.y === b.y; });
-        }, this)) {
-            this.score += 100; if (this.score > this.best) this.best = this.score;
-            if (this.level + 1 < this.levels.length) setTimeout(this.loadLevel.bind(this, this.level + 1), 300);
-            else this.over = true;
+            return !!findIn(goals, function (g) { return g.x === b.x && g.y === b.y; });
+        })) {
+            this.score += 100; this.syncBest();
+            var self = this;
+            var gen = this._gen;
+            if (this.level + 1 < this.levels.length) {
+                setTimeout(function () { if (self._gen === gen) self.loadLevel(self.level + 1); }, 300);
+            } else {
+                this.over = true;
+            }
         }
     };
     Sokoban.prototype.onSwipe = function (dir) {
@@ -1559,53 +1679,301 @@
         if (this.over) this.overlay(this.won ? 'Победа!' : 'Вас съели');
     };
 
-    // 17. FLAPPY (дубликат для 20 игр — заменим на Bricks Breaker)
-    function BricksBreaker() { Arkanoid.call(this); }
-    BricksBreaker.prototype = Object.create(Arkanoid.prototype);
+    // 17. РАЗРУШИТЕЛЬ БЛОКОВ (Ballz / Numbered Bricks Breaker)
+    function BricksBreaker() {
+        BaseGame.call(this, 480, 560);
+    }
+    BricksBreaker.prototype = Object.create(BaseGame.prototype);
     BricksBreaker.prototype.constructor = BricksBreaker;
+    BricksBreaker.prototype.init = function () {
+        this.cols = 7;
+        this.rows = 8;
+        this.cellW = 60;
+        this.cellH = 44;
+        this.ox = (this.w - this.cols * this.cellW) / 2;
+        this.oy = 48;
+        this.wave = 1;
+        this.ballCount = 1;
+        this.launchX = this.w / 2;
+        this.launchY = this.h - 36;
+        this.aimAngle = -Math.PI / 2;
+        this.firing = false;
+        this.balls = [];
+        this.toFire = 0;
+        this.fireTimer = 0;
+        this.nextLaunchX = null;
+        this.blocks = [];
+        this.orbs = [];
+        this.spawnWave();
+    };
+    BricksBreaker.prototype.spawnWave = function () {
+        var i;
+        // Сдвигаем существующие блоки и бонусы на ряд вниз
+        for (i = 0; i < this.blocks.length; i++) {
+            this.blocks[i].row++;
+            if (this.blocks[i].row >= this.rows) {
+                this.over = true;
+            }
+        }
+        for (i = this.orbs.length - 1; i >= 0; i--) {
+            this.orbs[i].row++;
+            if (this.orbs[i].row >= this.rows) this.orbs.splice(i, 1);
+        }
+        if (this.over) return;
 
-    // 18. РЕАКЦИЯ 2 — Clicker (клик по цели)
+        var usedCols = {};
+        var count = 2 + Math.floor(Math.random() * 4);
+        for (i = 0; i < count; i++) {
+            var col = Math.floor(Math.random() * this.cols);
+            if (usedCols[col]) continue;
+            usedCols[col] = true;
+            var hp = this.wave + (Math.random() < 0.25 ? this.wave : 0);
+            this.blocks.push({ col: col, row: 0, hp: hp });
+        }
+        // Бонус +1 шар
+        var freeCols = [];
+        for (var c = 0; c < this.cols; c++) if (!usedCols[c]) freeCols.push(c);
+        if (freeCols.length) {
+            var oc = freeCols[Math.floor(Math.random() * freeCols.length)];
+            this.orbs.push({ col: oc, row: 0 });
+        }
+    };
+    BricksBreaker.prototype.shoot = function () {
+        if (this.firing || this.over) return;
+        this.firing = true;
+        this.toFire = this.ballCount;
+        this.fireTimer = 0;
+        this.nextLaunchX = null;
+        this.balls = [];
+    };
+    BricksBreaker.prototype.onKey = function (code) {
+        if (this.over) { if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.restart(); return; }
+        if (this.firing) return;
+        if (match(code, KEY.LEFT)  || match(code, KEY.A)) this.aimAngle = Math.max(-Math.PI + 0.22, this.aimAngle - 0.08);
+        if (match(code, KEY.RIGHT) || match(code, KEY.D)) this.aimAngle = Math.min(-0.22, this.aimAngle + 0.08);
+        if (match(code, KEY.UP)    || match(code, KEY.W)) this.aimAngle = -Math.PI / 2;
+        if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.shoot();
+    };
+    BricksBreaker.prototype.onTap = function (x, y) {
+        if (this.over) { this.restart(); return; }
+        if (this.firing) return;
+        var dx = x - this.launchX;
+        var dy = y - this.launchY;
+        if (dy > -25) dy = -25;
+        var ang = Math.atan2(dy, dx);
+        this.aimAngle = Math.max(-Math.PI + 0.22, Math.min(-0.22, ang));
+        this.shoot();
+    };
+    BricksBreaker.prototype.update = function (dt) {
+        if (this.over || !this.firing) return;
+        if (this.toFire > 0) {
+            this.fireTimer -= dt;
+            if (this.fireTimer <= 0) {
+                this.fireTimer = 85;
+                this.toFire--;
+                var spd = 0.48;
+                this.balls.push({
+                    x: this.launchX,
+                    y: this.launchY,
+                    vx: Math.cos(this.aimAngle) * spd,
+                    vy: Math.sin(this.aimAngle) * spd,
+                    r: 6
+                });
+            }
+        }
+
+        for (var i = this.balls.length - 1; i >= 0; i--) {
+            var b = this.balls[i];
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+
+            if (b.x - b.r < this.ox) { b.x = this.ox + b.r; b.vx = Math.abs(b.vx); }
+            if (b.x + b.r > this.ox + this.cols * this.cellW) { b.x = this.ox + this.cols * this.cellW - b.r; b.vx = -Math.abs(b.vx); }
+            if (b.y - b.r < this.oy) { b.y = this.oy + b.r; b.vy = Math.abs(b.vy); }
+
+            // столкновение с блоками
+            for (var j = this.blocks.length - 1; j >= 0; j--) {
+                var blk = this.blocks[j];
+                var bx = this.ox + blk.col * this.cellW + 2;
+                var by = this.oy + blk.row * this.cellH + 2;
+                var bw = this.cellW - 4;
+                var bh = this.cellH - 4;
+                if (b.x + b.r > bx && b.x - b.r < bx + bw && b.y + b.r > by && b.y - b.r < by + bh) {
+                    var penX = Math.min(Math.abs((b.x + b.r) - bx), Math.abs((bx + bw) - (b.x - b.r)));
+                    var penY = Math.min(Math.abs((b.y + b.r) - by), Math.abs((by + bh) - (b.y - b.r)));
+                    if (penX < penY) b.vx = -b.vx;
+                    else b.vy = -b.vy;
+                    blk.hp--;
+                    this.score += 10;
+                    if (blk.hp <= 0) this.blocks.splice(j, 1);
+                    break;
+                }
+            }
+
+            // столкновение с бонусом +1 шар
+            for (var k = this.orbs.length - 1; k >= 0; k--) {
+                var o = this.orbs[k];
+                var oxp = this.ox + o.col * this.cellW + this.cellW / 2;
+                var oyp = this.oy + o.row * this.cellH + this.cellH / 2;
+                if (hypot2(b.x - oxp, b.y - oyp) < b.r + 11) {
+                    this.ballCount++;
+                    this.orbs.splice(k, 1);
+                }
+            }
+
+            if (b.y >= this.launchY) {
+                if (this.nextLaunchX === null) {
+                    this.nextLaunchX = Math.max(this.ox + 20, Math.min(this.ox + this.cols * this.cellW - 20, b.x));
+                }
+                this.balls.splice(i, 1);
+            }
+        }
+
+        if (this.toFire === 0 && this.balls.length === 0) {
+            this.firing = false;
+            if (this.nextLaunchX !== null) this.launchX = this.nextLaunchX;
+            this.wave++;
+            this.spawnWave();
+        }
+    };
+    BricksBreaker.prototype.render = function () {
+        this.clear();
+        var ctx = this.ctx;
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.ox, this.oy, this.cols * this.cellW, this.rows * this.cellH);
+
+        for (var i = 0; i < this.blocks.length; i++) {
+            var blk = this.blocks[i];
+            var bx = this.ox + blk.col * this.cellW + 3;
+            var by = this.oy + blk.row * this.cellH + 3;
+            var hue = (200 - Math.min(180, blk.hp * 12) + 360) % 360;
+            ctx.fillStyle = 'hsl(' + hue + ', 75%, 50%)';
+            ctx.fillRect(bx, by, this.cellW - 6, this.cellH - 6);
+            this.text(String(blk.hp), bx + (this.cellW - 6) / 2, by + (this.cellH - 6) / 2 + 6, 17, '#fff', 'center');
+        }
+
+        for (var k = 0; k < this.orbs.length; k++) {
+            var o = this.orbs[k];
+            var oxp = this.ox + o.col * this.cellW + this.cellW / 2;
+            var oyp = this.oy + o.row * this.cellH + this.cellH / 2;
+            ctx.strokeStyle = '#7ee787';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(oxp, oyp, 11, 0, Math.PI * 2); ctx.stroke();
+            ctx.fillStyle = '#7ee787';
+            ctx.beginPath(); ctx.arc(oxp, oyp, 5, 0, Math.PI * 2); ctx.fill();
+        }
+
+        if (!this.firing && !this.over) {
+            ctx.strokeStyle = 'rgba(126,231,135,0.55)';
+            ctx.setLineDash([6, 6]);
+            ctx.beginPath();
+            ctx.moveTo(this.launchX, this.launchY);
+            ctx.lineTo(this.launchX + Math.cos(this.aimAngle) * 140, this.launchY + Math.sin(this.aimAngle) * 140);
+            ctx.stroke();
+            ctx.setLineDash([]);
+        }
+
+        ctx.fillStyle = '#fff';
+        ctx.beginPath(); ctx.arc(this.launchX, this.launchY, 7, 0, Math.PI * 2); ctx.fill();
+        this.text('×' + this.ballCount, this.launchX, this.launchY + 20, 13, '#9ad1ff', 'center');
+
+        for (var m = 0; m < this.balls.length; m++) {
+            var b = this.balls[m];
+            ctx.fillStyle = '#f5d142';
+            ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill();
+        }
+
+        this.text('Волна: ' + this.wave + '   Очки: ' + this.score + '   Рекорд: ' + this.best, 16, 26, 15, '#9ad1ff');
+        if (this.over) this.overlay('Блоки дошли до низа!');
+    };
+
+    // 18. ТИР (с прицелом для пульта ТВ и тапом для сенсора)
     function Clicker() {
         BaseGame.call(this, 480, 480);
     }
     Clicker.prototype = Object.create(BaseGame.prototype);
     Clicker.prototype.constructor = Clicker;
     Clicker.prototype.init = function () {
-        this.timer = 15000;
+        this.timer = 25000;
         this.target = null;
         this.spawnTimer = 0;
+        this.aimX = this.w / 2;
+        this.aimY = this.h / 2;
+        this.step = 36;
+        this.spawnTarget();
+    };
+    Clicker.prototype.spawnTarget = function () {
+        this.target = {
+            x: 60 + Math.random() * (this.w - 120),
+            y: 70 + Math.random() * (this.h - 140),
+            r: 34,
+            ttl: 2600
+        };
+    };
+    Clicker.prototype.fireAt = function (x, y) {
+        if (!this.target) return;
+        var d = hypot2(this.target.x - x, this.target.y - y);
+        if (d <= this.target.r) {
+            this.score += d <= this.target.r * 0.4 ? 20 : 10;
+            this.syncBest();
+            this.target = null;
+            this.spawnTimer = 250;
+        }
     };
     Clicker.prototype.onKey = function (code) {
-        if (this.over) { if (match(code, KEY.ENTER)) this.restart(); return; }
-        if ((match(code, KEY.ENTER) || match(code, KEY.SPACE)) && this.target) {
-            this.score += 10; if (this.score > this.best) this.best = this.score;
-            this.target = null;
+        if (this.over) { if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.restart(); return; }
+        if (match(code, KEY.LEFT)  || match(code, KEY.A)) this.aimX = Math.max(20, this.aimX - this.step);
+        if (match(code, KEY.RIGHT) || match(code, KEY.D)) this.aimX = Math.min(this.w - 20, this.aimX + this.step);
+        if (match(code, KEY.UP)    || match(code, KEY.W)) this.aimY = Math.max(45, this.aimY - this.step);
+        if (match(code, KEY.DOWN)  || match(code, KEY.S)) this.aimY = Math.min(this.h - 30, this.aimY + this.step);
+        if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) {
+            this.fireAt(this.aimX, this.aimY);
         }
     };
     Clicker.prototype.onTap = function (x, y) {
-        if (this.target && Math.hypot(this.target.x - x, this.target.y - y) < this.target.r) {
-            this.score += 10; if (this.score > this.best) this.best = this.score;
-            this.target = null;
-        }
+        if (this.over) { this.restart(); return; }
+        this.aimX = x;
+        this.aimY = y;
+        this.fireAt(x, y);
     };
     Clicker.prototype.update = function (dt) {
         if (this.over) return;
         this.timer -= dt;
-        if (this.timer <= 0) { this.over = true; return; }
-        this.spawnTimer += dt;
-        if (!this.target && this.spawnTimer > 500) {
-            this.spawnTimer = 0;
-            this.target = { x: 60 + Math.random() * (this.w - 120), y: 80 + Math.random() * (this.h - 160), r: 30 };
+        if (this.timer <= 0) { this.timer = 0; this.over = true; return; }
+        if (this.target) {
+            this.target.ttl -= dt;
+            if (this.target.ttl <= 0) {
+                this.target = null;
+                this.spawnTimer = 200;
+            }
+        } else {
+            this.spawnTimer -= dt;
+            if (this.spawnTimer <= 0) this.spawnTarget();
         }
     };
     Clicker.prototype.render = function () {
         this.clear();
+        var ctx = this.ctx;
         if (this.target) {
-            this.ctx.fillStyle = '#f5d142';
-            this.ctx.beginPath(); this.ctx.arc(this.target.x, this.target.y, this.target.r, 0, Math.PI*2); this.ctx.fill();
+            ctx.fillStyle = '#e53e3e';
+            ctx.beginPath(); ctx.arc(this.target.x, this.target.y, this.target.r, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#fff';
+            ctx.beginPath(); ctx.arc(this.target.x, this.target.y, this.target.r * 0.65, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#f5d142';
+            ctx.beginPath(); ctx.arc(this.target.x, this.target.y, this.target.r * 0.32, 0, Math.PI * 2); ctx.fill();
         }
-        this.text('Очки: ' + this.score + '   Время: ' + Math.ceil(this.timer/1000) + 'с', 16, 22, 16, '#9ad1ff');
-        this.text('Жми OK на цель', this.w/2, this.h - 20, 14, '#aaa', 'center');
+        // Прицел
+        ctx.strokeStyle = '#7ee787';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(this.aimX, this.aimY, 16, 0, Math.PI * 2);
+        ctx.moveTo(this.aimX - 24, this.aimY); ctx.lineTo(this.aimX + 24, this.aimY);
+        ctx.moveTo(this.aimX, this.aimY - 24); ctx.lineTo(this.aimX, this.aimY + 24);
+        ctx.stroke();
+
+        this.text('Очки: ' + this.score + '   Время: ' + Math.ceil(this.timer / 1000) + 'с   Рекорд: ' + this.best, 16, 24, 15, '#9ad1ff');
+        this.text('Стрелки — прицел, OK / клик — выстрел', this.w / 2, this.h - 16, 14, '#aaa', 'center');
         if (this.over) this.overlay('Время вышло!');
     };
 
@@ -1620,19 +1988,26 @@
         this.current = { x: 100, w: 280, vx: 1.4 };
         this.perfect = 0;
     };
-    Stack.prototype.onKey = function (code) {
-        if (this.over) { if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.restart(); return; }
-        if (!match(code, KEY.ENTER) && !match(code, KEY.SPACE)) return;
+    Stack.prototype.dropBlock = function () {
+        if (this.over) { this.restart(); return; }
         var top = this.blocks[this.blocks.length - 1];
         var left = Math.max(top.x, this.current.x);
         var right = Math.min(top.x + top.w, this.current.x + this.current.w);
         var w = right - left;
         if (w <= 0) { this.over = true; return; }
+        var isPerfect = Math.abs(w - top.w) < 3;
+        if (isPerfect) { left = top.x; w = top.w; }
         this.blocks.push({ x: left, w: w });
-        this.score += 10 + (w === top.w ? 20 : 0);
-        if (this.score > this.best) this.best = this.score;
-        if (this.blocks.length > 20) { this.score += 200; this.over = true; return; }
-        this.current = { x: 100, w: w, vx: (Math.random() < 0.5 ? 1 : -1) * 1.4 };
+        this.score += 10 + (isPerfect ? 20 : 0);
+        this.syncBest();
+        if (this.blocks.length > 20) { this.score += 200; this.syncBest(); this.over = true; return; }
+        this.current = { x: 40, w: w, vx: (Math.random() < 0.5 ? 1 : -1) * (1.4 + this.blocks.length * 0.05) };
+    };
+    Stack.prototype.onKey = function (code) {
+        if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.dropBlock();
+    };
+    Stack.prototype.onTap = function () {
+        this.dropBlock();
     };
     Stack.prototype.update = function (dt) {
         if (this.over) return;
@@ -1654,7 +2029,7 @@
             this.ctx.fillRect(this.current.x, baseY - this.blocks.length * bh, this.current.w, bh - 2);
         }
         this.text('Очки: ' + this.score + '   Рекорд: ' + this.best, 16, 22, 16, '#9ad1ff');
-        if (this.over) this.overlay('Игра окончена');
+        if (this.over) this.overlay(this.blocks.length > 20 ? 'Башня построена!' : 'Игра окончена');
     };
 
     // 20. УГАДАЙ ЧИСЛО
@@ -1669,29 +2044,58 @@
         this.attempts = 0;
         this.hint = 'Загадано число от 1 до 100';
     };
+    GuessNumber.prototype.checkGuess = function () {
+        this.attempts++;
+        if (this.current === this.target) {
+            this.score = Math.max(10, 200 - this.attempts * 15);
+            this.syncBest();
+            this.hint = 'Угадал! Число: ' + this.target;
+            this.over = true;
+        } else if (this.current < this.target) {
+            this.hint = 'Загаданное число БОЛЬШЕ ▲';
+        } else {
+            this.hint = 'Загаданное число МЕНЬШЕ ▼';
+        }
+    };
     GuessNumber.prototype.onKey = function (code) {
-        if (this.over) { if (match(code, KEY.ENTER)) this.restart(); return; }
-        if (match(code, KEY.LEFT))  this.current = Math.max(1, this.current - 1);
-        if (match(code, KEY.RIGHT)) this.current = Math.min(100, this.current + 1);
-        if (match(code, KEY.UP))    this.current = Math.min(100, this.current + 10);
-        if (match(code, KEY.DOWN))  this.current = Math.max(1, this.current - 10);
-        if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) {
-            this.attempts++;
-            if (this.current === this.target) {
-                this.score = Math.max(10, 200 - this.attempts * 15);
-                if (this.score > this.best) this.best = this.score;
-                this.hint = 'Угадал! Число: ' + this.target;
-                this.over = true;
-            } else if (this.current < this.target) this.hint = 'Больше';
-            else this.hint = 'Меньше';
+        if (this.over) { if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.restart(); return; }
+        if (match(code, KEY.LEFT)  || match(code, KEY.A)) this.current = Math.max(1, this.current - 1);
+        if (match(code, KEY.RIGHT) || match(code, KEY.D)) this.current = Math.min(100, this.current + 1);
+        if (match(code, KEY.UP)    || match(code, KEY.W)) this.current = Math.min(100, this.current + 10);
+        if (match(code, KEY.DOWN)  || match(code, KEY.S)) this.current = Math.max(1, this.current - 10);
+        if (match(code, KEY.ENTER) || match(code, KEY.SPACE)) this.checkGuess();
+    };
+    GuessNumber.prototype.onTap = function (x, y) {
+        if (this.over) { this.restart(); return; }
+        if (y >= 415 && y <= 460) {
+            if (x >= 30 && x < 105) this.current = Math.max(1, this.current - 10);
+            else if (x >= 115 && x < 185) this.current = Math.max(1, this.current - 1);
+            else if (x >= 195 && x < 285) this.checkGuess();
+            else if (x >= 295 && x < 365) this.current = Math.min(100, this.current + 1);
+            else if (x >= 375 && x <= 450) this.current = Math.min(100, this.current + 10);
         }
     };
     GuessNumber.prototype.render = function () {
         this.clear();
-        this.text('Ваше число:', this.w/2, 140, 22, '#fff', 'center');
-        this.text(String(this.current), this.w/2, 280, 100, '#f5d142', 'center');
-        this.text('Попыток: ' + this.attempts, this.w/2, 340, 18, '#aaa', 'center');
-        this.text(this.hint, this.w/2, 400, 18, '#9ad1ff', 'center');
+        this.text('Очки: ' + this.score + '   Рекорд: ' + this.best, 16, 24, 16, '#9ad1ff');
+        this.text('Ваше число:', this.w / 2, 115, 22, '#fff', 'center');
+        this.text(String(this.current), this.w / 2, 245, 96, '#f5d142', 'center');
+        this.text('Попыток: ' + this.attempts, this.w / 2, 305, 18, '#aaa', 'center');
+        this.text(this.hint, this.w / 2, 360, 20, '#9ad1ff', 'center');
+
+        var btns = [
+            [30, 75, '-10'],
+            [115, 70, '-1'],
+            [195, 90, 'OK'],
+            [295, 70, '+1'],
+            [375, 75, '+10']
+        ];
+        for (var i = 0; i < btns.length; i++) {
+            var b = btns[i];
+            this.ctx.fillStyle = b[2] === 'OK' ? '#2b8a3e' : '#2c3e50';
+            this.ctx.fillRect(b[0], 415, b[1], 42);
+            this.text(b[2], b[0] + b[1] / 2, 442, 17, '#fff', 'center');
+        }
         if (this.over) this.overlay('Победа!');
     };
 
@@ -1729,7 +2133,17 @@
         var scroll = new Lampa.Scroll({ mask: true, over: true, scroll_by_item: true });
         var html = document.createElement('div');
         var items = [];
+        var recLabels = [];
         var last = null;
+
+        function updateRecordsUi() {
+            for (var i = 0; i < GAMES.length; i++) {
+                if (recLabels[i]) {
+                    var best = getGameRecord(GAMES[i].id);
+                    recLabels[i].textContent = best > 0 ? ('Рекорд: ' + best) : '';
+                }
+            }
+        }
 
         this.create = function () {
             var title = document.createElement('div');
@@ -1742,8 +2156,24 @@
                 var el = document.createElement('div');
                 el.className = 'selector';
                 el.style.cssText = 'display:flex;align-items:center;padding:1em 1.2em;margin:0.4em 1em;border-radius:0.8em;background:rgba(255,255,255,0.06);';
-                el.innerHTML = '<div style="font-size:1.1em">' + g.title + '</div>' +
-                               '<div style="margin-left:auto;opacity:0.5">▶</div>';
+
+                var nameEl = document.createElement('div');
+                nameEl.style.fontSize = '1.1em';
+                nameEl.textContent = g.title;
+
+                var recEl = document.createElement('div');
+                recEl.style.cssText = 'margin-left:auto;margin-right:1em;font-size:0.9em;color:#9ad1ff;opacity:0.85;';
+                var best = getGameRecord(g.id);
+                recEl.textContent = best > 0 ? ('Рекорд: ' + best) : '';
+
+                var arrowEl = document.createElement('div');
+                arrowEl.style.opacity = '0.5';
+                arrowEl.textContent = '▶';
+
+                el.appendChild(nameEl);
+                el.appendChild(recEl);
+                el.appendChild(arrowEl);
+
                 el.addEventListener('hover:focus', function () {
                     last = el;
                     scroll.update(el, true);
@@ -1757,6 +2187,7 @@
                     });
                 });
                 items.push(el);
+                recLabels.push(recEl);
                 scroll.append(el);
             });
             _this.activity.loader(false);
@@ -1764,6 +2195,7 @@
         };
 
         this.start = function () {
+            updateRecordsUi();
             Lampa.Controller.add('content', {
                 toggle: function () {
                     Lampa.Controller.collectionSet(scroll.render());
@@ -1788,27 +2220,25 @@
     // ЭКРАН ИГРЫ + HUD + УПРАВЛЕНИЕ
     // =========================================================================
     function GamePlayComponent(object) {
-        var _this = this;
         var game = null;
         var root = document.createElement('div');
         root.style.cssText = 'display:flex;flex-direction:column;align-items:center;height:100%;width:100%;background:#0b0f14;overflow:hidden;position:relative;';
         var stage = document.createElement('div');
-        stage.style.cssText = 'flex:1;display:flex;align-items:center;justify-content:center;width:100%;padding:1em;overflow:hidden;';
+        stage.style.cssText = 'flex:1;display:flex;align-items:center;justify-content:center;width:100%;padding:1em;overflow:hidden;box-sizing:border-box;';
         root.appendChild(stage);
 
         var pad = null;
         var detachKey = null;
-        var detachSwipe = null;
 
         function findGame() {
-            var def = GAMES.find(function (g) { return g.id == object.game_id; });
+            var def = findIn(GAMES, function (g) { return g.id == object.game_id; });
             return def ? def : GAMES[0];
         }
 
         function buildTouchpad() {
             pad = document.createElement('div');
             pad.className = 'game20-pad';
-            pad.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:0.4em;width:min(70vw,300px);margin:0 auto 1em;user-select:none;touch-action:none;';
+            pad.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);gap:0.4em;width:70vw;max-width:300px;margin:0 auto 1em;user-select:none;touch-action:none;';
             var defs = [
                 ['', '▲', ''],
                 ['◀', 'OK', '▶'],
@@ -1821,21 +2251,23 @@
                     b.style.cssText = 'display:flex;align-items:center;justify-content:center;font-size:1.4em;padding:0.7em;border-radius:0.6em;background:rgba(255,255,255,0.08);';
                     b.textContent = label;
                     if (label) {
-                        b.addEventListener('click', function () {
+                        var lastPadTouch = 0;
+                        var triggerBtn = function () {
                             if (label === '▲') game && game.onKey(KEY.UP[0]);
                             else if (label === '▼') game && game.onKey(KEY.DOWN[0]);
                             else if (label === '◀') game && game.onKey(KEY.LEFT[0]);
                             else if (label === '▶') game && game.onKey(KEY.RIGHT[0]);
                             else if (label === 'OK') game && game.onKey(KEY.ENTER[0]);
+                        };
+                        b.addEventListener('click', function () {
+                            if (Date.now() - lastPadTouch < 450) return;
+                            triggerBtn();
                         });
                         b.addEventListener('touchstart', function (e) {
-                            e.preventDefault();
-                            if (label === '▲') game && game.onKey(KEY.UP[0]);
-                            else if (label === '▼') game && game.onKey(KEY.DOWN[0]);
-                            else if (label === '◀') game && game.onKey(KEY.LEFT[0]);
-                            else if (label === '▶') game && game.onKey(KEY.RIGHT[0]);
-                            else if (label === 'OK') game && game.onKey(KEY.ENTER[0]);
-                        }, { passive: false });
+                            lastPadTouch = Date.now();
+                            if (e && e.preventDefault) e.preventDefault();
+                            triggerBtn();
+                        });
                     }
                     pad.appendChild(b);
                 });
@@ -1845,35 +2277,54 @@
 
         function setupGestures() {
             var start = null;
+            var lastTouchEnd = 0;
+            var canvas = game.canvas;
+
+            function toCanvasCoords(clientX, clientY) {
+                var rect = canvas.getBoundingClientRect();
+                var w = rect.width || canvas.width;
+                var h = rect.height || canvas.height;
+                return {
+                    x: (clientX - rect.left) * canvas.width / w,
+                    y: (clientY - rect.top)  * canvas.height / h
+                };
+            }
+
             function begin(x, y) { start = { x: x, y: y, t: Date.now() }; }
             function end(x, y) {
                 if (!start) return;
                 var dx = x - start.x, dy = y - start.y;
-                var dist = Math.hypot(dx, dy);
-                if (dist < 30) { game && game.onTap(x, y); return; }
+                var dist = hypot2(dx, dy);
+                start = null;
+                if (dist < 30) {
+                    var pt = toCanvasCoords(x, y);
+                    game && game.onTap(pt.x, pt.y);
+                    return;
+                }
                 var dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
                 game && game.onSwipe(dir);
-                start = null;
             }
-            var canvas = game.canvas;
+
             canvas.addEventListener('touchstart', function (e) {
-                var t = e.touches[0]; begin(t.clientX, t.clientY);
-            }, { passive: true });
+                var t = e.touches[0];
+                if (t) begin(t.clientX, t.clientY);
+            });
             canvas.addEventListener('touchend', function (e) {
-                var t = e.changedTouches[0]; end(t.clientX, t.clientY);
-            }, { passive: true });
-            // мышь (только для кликов-тапов)
+                lastTouchEnd = Date.now();
+                var t = e.changedTouches[0];
+                if (t) end(t.clientX, t.clientY);
+            });
             canvas.addEventListener('click', function (e) {
-                var rect = canvas.getBoundingClientRect();
-                game.onTap((e.clientX - rect.left) * canvas.width / rect.width,
-                           (e.clientY - rect.top)  * canvas.height / rect.height);
+                if (Date.now() - lastTouchEnd < 450) return;
+                var pt = toCanvasCoords(e.clientX, e.clientY);
+                game && game.onTap(pt.x, pt.y);
             });
         }
 
         function resizeCanvas() {
             if (!game) return;
-            var maxW = stage.clientWidth - 20;
-            var maxH = stage.clientHeight - 20;
+            var maxW = Math.max(200, stage.clientWidth - 20);
+            var maxH = Math.max(200, stage.clientHeight - 20);
             var scale = Math.min(maxW / game.w, maxH / game.h, 1.5);
             game.canvas.style.width = Math.floor(game.w * scale) + 'px';
             game.canvas.style.height = Math.floor(game.h * scale) + 'px';
@@ -1883,6 +2334,8 @@
             var def = findGame();
             var GameClass = def.C;
             game = new GameClass();
+            game.gameId = def.id;
+            game.best = getGameRecord(def.id);
             object.title = def.title;
             game.mount(stage);
             game.init();
@@ -1892,20 +2345,17 @@
             resizeCanvas();
             this.activity.loader(false);
             this.activity.toggle();
-            if (Lampa.Platform && Lampa.Platform.screen && Lampa.Platform.screen('mobile')) {
-                // на мобилках показываем пад
-            } else {
-                // на ТВ скрываем экранные кнопки, управление — пульт
+            if (!(Lampa.Platform && Lampa.Platform.screen && Lampa.Platform.screen('mobile'))) {
                 pad.style.display = 'none';
             }
         };
 
         this.start = function () {
-            var self = this;
             Lampa.Controller.add('content', {
                 invisible: true,
                 toggle: function () { Lampa.Controller.clear(); },
                 enter: function () { game && game.onKey(KEY.ENTER[0]); },
+                long:  function () { game && game.onLongEnter && game.onLongEnter(); },
                 up:    function () { game && game.onKey(KEY.UP[0]); },
                 down:  function () { game && game.onKey(KEY.DOWN[0]); },
                 left:  function () { game && game.onKey(KEY.LEFT[0]); },
@@ -1913,16 +2363,19 @@
                 back:  function () { Lampa.Activity.backward(); }
             });
             Lampa.Controller.toggle('content');
+            // Обрабатываем только доп. клавиши клавиатуры (Пробел / WASD / F),
+            // так как стрелки, OK и Back уже маршрутизируются через Lampa.Controller без дублей.
             detachKey = function (e) {
                 if (!game) return;
-                // стрелки/WASD
-                game.onKey(e.code);
-                // блокируем системные действия вроде скролла
-                if (e.code === 32 || (e.code >= 37 && e.code <= 40)) {
+                var c = e.code;
+                if (match(c, KEY.SPACE) || match(c, KEY.W) || match(c, KEY.A) || match(c, KEY.S) || match(c, KEY.D) || match(c, KEY.FLAG)) {
                     if (e.event && e.event.preventDefault) e.event.preventDefault();
+                    game.onKey(c);
                 }
             };
-            Lampa.Keypad.listener.follow('keydown', detachKey);
+            if (Lampa.Keypad && Lampa.Keypad.listener) {
+                Lampa.Keypad.listener.follow('keydown', detachKey);
+            }
             setTimeout(resizeCanvas, 50);
         };
 
@@ -1931,50 +2384,80 @@
         this.resize = function () { resizeCanvas(); };
         this.render = function (js) { return js ? root : $(root); };
         this.destroy = function () {
-            if (detachKey) Lampa.Keypad.listener.remove('keydown', detachKey);
+            if (detachKey && Lampa.Keypad && Lampa.Keypad.listener) {
+                Lampa.Keypad.listener.remove('keydown', detachKey);
+            }
             if (game) game.stopLoop();
             game = null;
-            root.remove();
+            if (root.parentNode) root.parentNode.removeChild(root);
         };
     }
 
     // =========================================================================
     // РЕГИСТРАЦИЯ В LAMPA
     // =========================================================================
+    var ICON_MENU =
+        '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor">' +
+        '<path d="M7 6h10a5 5 0 0 1 0 10h-1.5l-1.5-2h-4l-1.5 2H7a5 5 0 0 1 0-10zm1.5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/>' +
+        '</svg>';
+
+    var menuAdded = false;
+    function openGamesList() {
+        Lampa.Activity.push({
+            url: '',
+            title: 'Игры',
+            component: 'games20_list'
+        });
+    }
+
+    function tryAddMenuItem() {
+        if (menuAdded) return true;
+        if (Lampa.Menu && typeof Lampa.Menu.addButton === 'function') {
+            if (typeof $ !== 'undefined' && !$('.menu').length) return false;
+            var btn = Lampa.Menu.addButton(ICON_MENU, 'Игры', openGamesList);
+            if (btn && btn.attr) btn.attr('data-action', 'games20');
+            menuAdded = true;
+            return true;
+        }
+        return false;
+    }
+
     function startPlugin() {
-        // Регистрируем компоненты
+        if (Lampa.Manifest) {
+            Lampa.Manifest.plugins = {
+                type: 'other',
+                version: PLUGIN_VERSION,
+                name: 'Games20',
+                description: '20 аркадных мини-игр для Lampa с сохранением рекордов и управлением с пульта'
+            };
+        }
+
         Lampa.Component.add('games20_list', GamesListComponent);
         Lampa.Component.add('games20_play', GamePlayComponent);
 
-        // Добавляем в левое меню пункт "Игры"
-        var menu = document.querySelector('.menu .menu__list');
-        if (menu) {
-            var item = document.createElement('li');
-            item.className = 'menu__item selector';
-            item.setAttribute('data-action', 'games20');
-            item.innerHTML = '<div class="menu__ico"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M7 6h10a5 5 0 0 1 0 10h-1.5l-1.5-2h-4l-1.5 2H7a5 5 0 0 1 0-10zm1.5 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm7 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg></div><div class="menu__text">Игры</div>';
-            item.addEventListener('hover:enter', function () {
-                Lampa.Activity.push({
-                    url: '',
-                    title: 'Игры',
-                    component: 'games20_list'
-                });
-            });
-            // добавляем перед "Настройки"
-            var settings = menu.querySelector('[data-action="settings"]');
-            if (settings) settings.parentNode.insertBefore(item, settings);
-            else menu.appendChild(item);
+        if (!tryAddMenuItem()) {
+            var attempts = 0;
+            var timer = setInterval(function () {
+                if (tryAddMenuItem() || ++attempts >= 40) clearInterval(timer);
+            }, 300);
         }
 
-        console.log('Games20 plugin started');
+        console.log('[Games20] Плагин запущен (v' + PLUGIN_VERSION + ')');
     }
 
-    // Точка входа плагина
-    if (window.appready) {
-        startPlugin();
-    } else {
-        Lampa.Listener.follow('app', function (e) {
-            if (e.type === 'ready') startPlugin();
-        });
+    function waitForLampa() {
+        if (window.Lampa && Lampa.Component && Lampa.Listener) {
+            if (window.appready) {
+                startPlugin();
+            } else {
+                Lampa.Listener.follow('app', function (e) {
+                    if (e.type === 'ready') startPlugin();
+                });
+            }
+        } else {
+            setTimeout(waitForLampa, 200);
+        }
     }
+
+    waitForLampa();
 })();
