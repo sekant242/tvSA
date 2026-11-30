@@ -1,5 +1,5 @@
 /**
- * IPTV для Lampa (v1.0.0)
+ * IPTV для Lampa (v1.0.2)
  *
  * • Плейлисты: 12 встроенных + свои ссылки + импорт «с телефона» (через синхронизацию Lampa).
  * • Проверка каналов: мёртвые (HTTP 4xx/5xx) сразу скрываются, с защитой от ложных срабатываний.
@@ -15,7 +15,48 @@
     if (window.__lampa_iptv_plugin__) return;
     window.__lampa_iptv_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.0.1';
+    var PLUGIN_VERSION = '1.0.2';
+
+    /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
+     * чтобы DevLog мог показывать записи только этого плагина ── */
+    var LOG_PLUGIN = 'IPTV';
+    var LOG_PREFIX = '[IPTV]';
+
+    function pluginLog(level, message, data) {
+        try {
+            var registry = window.LAMPA_LOGS;
+            if (!registry) {
+                registry = [];
+                window.LAMPA_LOGS = registry;
+            }
+
+            registry.push({
+                t: Date.now(),
+                level: level,
+                plugin: LOG_PLUGIN,
+                text: String(message),
+                data: (typeof data === 'undefined') ? null : data
+            });
+
+            while (registry.length > 2000) registry.shift();
+        } catch (e) {}
+
+        try {
+            if (typeof console === 'undefined' || !console) return;
+
+            var sink = console[level] || console.log;
+            if (!sink) return;
+
+            if (typeof data === 'undefined' || data === null) sink.call(console, LOG_PREFIX + ' ' + message);
+            else sink.call(console, LOG_PREFIX + ' ' + message, data);
+        } catch (e2) {}
+    }
+
+    function logDebug(message, data) { pluginLog('debug', message, data); }
+    function logInfo(message, data) { pluginLog('info', message, data); }
+    function logWarn(message, data) { pluginLog('warn', message, data); }
+    function logError(message, data) { pluginLog('error', message, data); }
+
     var SCREEN = 'iptv_list';
     var STYLE_ID = 'lampa-iptv-styles';
     var USER_CSS_ID = 'lampa-iptv-user-css';
@@ -134,9 +175,15 @@
 
     function noty(text, time) {
         try { Lampa.Noty.show(text); } catch (e) {
-            try { console.log('[IPTV]', text); } catch (e2) {}
+            logDebug('Уведомление без Noty: ' + text);
         }
         return time;
+    }
+
+    // в журнал попадает только хост — логины/пароли из ссылок не пишем
+    function safeHost(u) {
+        var m = /^[a-z]+:\/\/([^\/?#]+)/i.exec(String(u || ''));
+        return m ? m[1] : String(u || '').slice(0, 24);
     }
 
     function esc(s) {
@@ -168,7 +215,7 @@
         function done(err, status, text) {
             if (finished) return;
             finished = true;
-            try { cb(err, status, text); } catch (e) { console.log('[IPTV] callback error', e); }
+            try { cb(err, status, text); } catch (e) { logError('Ошибка в обработчике ответа', { url: safeHost(url), error: e.message }); }
         }
 
         try {
@@ -336,11 +383,27 @@
     }
 
     function playlistText(pl, cb) {
-        if (pl.demo) return cb(null, DEMO_M3U);
+        if (pl.demo) {
+            logDebug('Плейлист «' + pl.name + '»: демонстрационный набор');
+            return cb(null, DEMO_M3U);
+        }
+
+        logDebug('Загрузка плейлиста', { name: pl.name, host: safeHost(pl.url) });
+
         httpGet(pl.url, { timeout: 20000 }, function (err, status, text) {
-            if (err) return cb(err, '');
-            if (status >= 400) return cb(new Error('HTTP ' + status), '');
-            if (!text || text.indexOf('#EXTM3U') < 0) return cb(new Error('это не M3U'), '');
+            if (err) {
+                logWarn('Плейлист не загружен: ' + pl.name, { host: safeHost(pl.url), error: err.message });
+                return cb(err, '');
+            }
+            if (status >= 400) {
+                logWarn('Плейлист вернул ошибку HTTP ' + status, { name: pl.name, host: safeHost(pl.url) });
+                return cb(new Error('HTTP ' + status), '');
+            }
+            if (!text || text.indexOf('#EXTM3U') < 0) {
+                logWarn('Ответ не похож на M3U', { name: pl.name, host: safeHost(pl.url), bytes: text ? text.length : 0 });
+                return cb(new Error('это не M3U'), '');
+            }
+            logDebug('Плейлист получен', { name: pl.name, bytes: text.length });
             cb(null, text);
         });
     }
@@ -352,6 +415,11 @@
         var channels = [];
         var left = list.length;
         var failed = [];
+
+        logInfo('Загрузка каналов', {
+            playlists: list.length,
+            names: list.map(function (p) { return p.name; }).join(', ')
+        });
 
         if (!left) return finish();
 
@@ -375,6 +443,12 @@
         function finish() {
             loadOttChannels(function (ottChannels) {
                 if (ottChannels.length) channels = channels.concat(ottChannels);
+                logInfo('Каналы загружены', {
+                    channels: channels.length,
+                    ott: ottChannels.length,
+                    failed: failed.length
+                });
+                if (failed.length) logWarn('Не загрузились плейлисты: ' + failed.join(', '));
                 cb(channels, failed);
             });
         }
@@ -383,6 +457,8 @@
     // ---- каналы OTT-провайдера (Xtream) -------------------------------------
     function loadOttChannels(cb) {
         if (!ottReady()) return cb([]);
+
+        logInfo('OTT: загрузка каналов провайдера');
 
         var cfg = ottConfig();
         var base = cfg.server + '/live/' + encodeURIComponent(cfg.user) + '/' + encodeURIComponent(cfg.pass) + '/';
@@ -393,8 +469,13 @@
                 for (var i = 0; i < cats.length; i++) names[String(cats[i].category_id)] = cats[i].category_name;
             }
 
+            if (errCats) logWarn('OTT: категории не получены', { error: errCats.message });
+
             ottApi('get_live_streams', {}, function (err, streams) {
-                if (err || !streams || !streams.length) return cb([]);
+                if (err || !streams || !streams.length) {
+                    logWarn('OTT: каналы не получены', { error: err && err.message, count: streams ? streams.length : 0 });
+                    return cb([]);
+                }
 
                 var out = [];
 
@@ -420,6 +501,7 @@
                     });
                 }
 
+                logInfo('OTT: каналы получены', { count: out.length });
                 cb(out);
             });
         });
@@ -574,9 +656,14 @@
 
         if (!total) return done(stats);
 
+        logInfo('Проверка доступности каналов', { total: total });
+
         function next() {
             if (stopped) return;
-            if (!queue.length && active === 0) return done(stats);
+            if (!queue.length && active === 0) {
+                logInfo('Проверка каналов завершена', stats);
+                return done(stats);
+            }
 
             while (active < limit && queue.length) {
                 (function (ch) {
@@ -671,10 +758,18 @@
 
         if (!url) return cb(null, {});
 
-        if (epgMemory.at && nowSec() - epgMemory.at < 1800) return cb(null, epgMemory.byId);
+        if (epgMemory.at && nowSec() - epgMemory.at < 1800) {
+            logDebug('EPG из памяти', { channels: Object.keys(epgMemory.byId || {}).length });
+            return cb(null, epgMemory.byId);
+        }
+
+        logInfo('Загрузка EPG', { host: safeHost(url) });
 
         httpGet(url, { timeout: 25000 }, function (err, status, text) {
-            if (err || status >= 400 || !text) return cb(err || new Error('HTTP ' + status), {});
+            if (err || status >= 400 || !text) {
+                logWarn('EPG не загружено', { host: safeHost(url), status: status, error: err && err.message });
+                return cb(err || new Error('HTTP ' + status), {});
+            }
 
             var ids = {};
             // какие каналы нас вообще интересуют — соберём позже, здесь берём все tvg-id из текста
@@ -685,6 +780,7 @@
             var byId = parseXmltv(text, ids);
 
             epgMemory = { at: nowSec(), byId: byId };
+            logInfo('EPG загружено', { channels: Object.keys(byId).length, bytes: text.length });
             cb(null, byId);
         });
     }
@@ -733,10 +829,23 @@
             if (Object.prototype.hasOwnProperty.call(params, k)) url += '&' + k + '=' + encodeURIComponent(params[k]);
         }
 
+        logDebug('OTT API: ' + action);
+
         httpGet(url, { timeout: 15000 }, function (err, status, text) {
-            if (err) return cb(err, null);
-            if (status >= 400) return cb(new Error('HTTP ' + status), null);
-            try { cb(null, JSON.parse(text || '{}')); } catch (e) { cb(e, null); }
+            if (err) {
+                logWarn('OTT API ошибка сети', { action: action, error: err.message });
+                return cb(err, null);
+            }
+            if (status >= 400) {
+                logWarn('OTT API HTTP ' + status, { action: action });
+                return cb(new Error('HTTP ' + status), null);
+            }
+            try {
+                cb(null, JSON.parse(text || '{}'));
+            } catch (e) {
+                logError('OTT API: ответ не JSON', { action: action, error: e.message });
+                cb(e, null);
+            }
         });
     }
 
@@ -898,14 +1007,17 @@
     function playItem(item) {
         try {
             if (Lampa.Player) {
+                logDebug('Запуск плеера', { title: item && item.title, tv: true });
                 if (typeof Lampa.Player.runas === 'function') {
                     try { Lampa.Player.runas(field('player_iptv', 'mpv')); } catch (e) {}
                 }
                 Lampa.Player.play(item);
             } else {
+                logError('Lampa.Player недоступен');
                 noty('Плеер недоступен');
             }
         } catch (e2) {
+            logError('Не удалось запустить канал', { error: e2.message });
             noty('Не удалось запустить канал');
         }
     }
@@ -913,14 +1025,26 @@
     function playChannel(ctx, chan, prog) {
         var idx = chosenSource(chan);
         var src = chan.sources[idx];
-        if (!src) return noty('Нет источника');
+        if (!src) {
+            logWarn('У канала нет источника', { channel: chan.name });
+            return noty('Нет источника');
+        }
 
         var url = prog ? buildCatchupUrl(chan, prog) : src.url;
 
         if (!url) {
+            logWarn('Архив недоступен для канала', { channel: chan.name });
             noty('Для этого канала архив не поддерживается');
             return;
         }
+
+        logInfo('Воспроизведение канала', {
+            channel: chan.name,
+            group: chan.group,
+            source: src.playlist || idx,
+            host: safeHost(url),
+            archive: prog ? fmtTime(prog.start) : null
+        });
 
         var title = chan.name + (prog ? ' · ' + fmtTime(prog.start) : '');
 
@@ -1206,6 +1330,7 @@
         }
 
         function selectGroup(index) {
+            logDebug('Выбрана категория', { index: index, name: index === 0 ? 'Все каналы' : (model[index - 1] && model[index - 1].name) });
             activeGroup = index;
             shown = pageSize;
 
@@ -1340,6 +1465,8 @@
         function onLong(chan) {
             if (!chan) return;
 
+            logInfo('Открыто меню канала', { channel: chan.name, sources: chan.sources.length, archive: archiveDays(chan) });
+
             var items = [];
             var current = chosenSource(chan);
 
@@ -1370,7 +1497,10 @@
                 }
             }
 
-            if (items.length === 1) return noty('У канала один источник');
+            if (items.length === 1) {
+                logDebug('У канала один источник и нет архива', { channel: chan.name });
+                return noty('У канала один источник');
+            }
 
             try {
                 var backCtrl = Lampa.Controller.enabled() && Lampa.Controller.enabled().name;
@@ -1379,8 +1509,10 @@
                     items: items,
                     onSelect: function (item) {
                         if (item.prog) {
+                            logInfo('Выбран архив', { channel: chan.name, at: fmtTime(item.prog.start), title: item.prog.title });
                             playChannel({ playlist: visibleChannels() }, chan, item.prog);
                         } else {
+                            logInfo('Выбран источник', { channel: chan.name, index: item.sourceIndex, title: chan.sources[item.sourceIndex].title });
                             rememberSource(chan, item.sourceIndex);
                             noty('Источник: ' + (chan.sources[item.sourceIndex].title || ''));
                             playChannel({ playlist: visibleChannels() }, chan, null);
@@ -1392,6 +1524,7 @@
                     }
                 });
             } catch (e2) {
+                logError('Не удалось открыть выбор источника', { channel: chan.name, error: e2.message });
                 noty('Не удалось открыть выбор источника');
             }
         }
@@ -1546,6 +1679,7 @@
             // не проверяем всё сразу — только первые 400 источников, остальное по требованию
             all = all.slice(0, 400);
 
+            logInfo('Старт проверки каналов', { checked: all.length });
             setStatus('Проверка каналов: 0 / ' + all.length);
             checkAbort = checkChannels(all, function (done, total) {
                 setStatus('Проверка каналов: ' + done + ' / ' + total);
@@ -1564,7 +1698,10 @@
             if (!readFlag('iptv_show_epg', true)) return;
 
             loadXmltv(function (err, byId) {
-                if (err || !byId) return;
+                if (err || !byId) {
+                    logDebug('EPG недоступно, показываем только OTT-программу');
+                    return;
+                }
                 epgById = byId;
                 updateEpgLabels();
             });
@@ -1632,6 +1769,7 @@
 
         // ---- жизненный цикл компонента --------------------------------------
         this.create = function () {
+            logInfo('Открыт экран IPTV');
             injectStyles();
 
             html.className = 'iptv-screen';
@@ -1671,6 +1809,7 @@
                 if (failed && failed.length) noty('Не загрузились: ' + failed.join(', '));
 
                 if (!channels.length) {
+                    logWarn('Каналы не загрузились — экран пуст', { failed: failed });
                     setStatus('Нет каналов');
                     grid.innerHTML = '';
                     var empty = document.createElement('div');
@@ -1684,6 +1823,12 @@
                 }
 
                 model = buildModel(channels, { merge: readFlag('iptv_merge_dupes', true) });
+
+                logInfo('Модель каналов собрана', {
+                    channels: channelCount(model),
+                    categories: model.length,
+                    sources: channels.length
+                });
 
                 setStatus('Каналов: ' + channelCount(model) + ' · категорий: ' + model.length + ' · источников: ' + channels.length);
 
@@ -1710,6 +1855,7 @@
         };
         this.render = function (js) { return js ? html : (window.$ ? $(html) : html); };
         this.destroy = function () {
+            logDebug('Экран IPTV закрыт');
             if (checkAbort) { try { checkAbort(); } catch (e) {} checkAbort = null; }
             if (html.parentNode) html.parentNode.removeChild(html);
         };
@@ -1724,6 +1870,7 @@
     // =========================================================================
     function addPlaylist(name, url, cb) {
         if (!url || !/^https?:\/\//i.test(url)) {
+            logWarn('Попытка добавить плейлист без ссылки', { name: name });
             noty('Нужна ссылка на плейлист (http…)');
             if (cb) cb(false);
             return false;
@@ -1732,6 +1879,7 @@
         var list = ensureBuiltin();
         for (var i = 0; i < list.length; i++) {
             if (list[i].url === url) {
+                logWarn('Плейлист уже есть в списке', { name: name });
                 noty('Такой плейлист уже добавлен');
                 if (cb) cb(false);
                 return false;
@@ -1745,6 +1893,7 @@
             enabled: true
         });
         setPlaylists(list);
+        logInfo('Плейлист добавлен', { name: name, host: safeHost(url), total: list.length });
         noty('Плейлист добавлен');
         if (cb) cb(true);
         return true;
@@ -1752,6 +1901,7 @@
 
     function playlistMenu() {
         var list = ensureBuiltin();
+        logInfo('Открыто меню плейлистов', { count: list.length });
 
         if (!list.length) {
             noty('Плейлистов нет — добавьте ссылку');
@@ -1784,6 +1934,7 @@
                 if (item.action === 'add') return addByUrl();
                 if (item.action === 'phone') return addFromPhone();
                 if (item.action === 'clear') {
+                    logWarn('Удалены все свои плейлисты');
                     setPlaylists(defaultPlaylists());
                     noty('Свои плейлисты удалены');
                     return;
@@ -1793,6 +1944,8 @@
                 for (var i = 0; i < current.length; i++) {
                     if (current[i].id === item.playlistId) {
                         current[i].enabled = current[i].enabled === false;
+                        logInfo('Плейлист ' + (current[i].enabled ? 'включён' : 'отключён') + ': ' + current[i].name,
+                            { host: safeHost(current[i].url) });
                         noty(current[i].enabled ? 'Включён: ' + current[i].name : 'Отключён: ' + current[i].name);
                         break;
                     }
@@ -1874,6 +2027,7 @@
                 nosave: true
             }, function (value) {
                 if (!value) return;
+                logInfo('Плейлист отправлен с телефона', { host: safeHost(value) });
                 save(K.phone, String(value).trim(), true);
                 noty('Ссылка отправлена на телевизор');
             });
@@ -1929,6 +2083,9 @@
             field: {
                 name: 'Проверять каналы при запуске',
                 description: 'Проверяет отклик потоков и сразу убирает нерабочие'
+            },
+            onChange: function (value) {
+                logInfo('Проверка каналов при запуске: ' + (value === true || value === 'true' ? 'вкл' : 'выкл'));
             }
         });
 
@@ -1938,6 +2095,9 @@
             field: {
                 name: 'Скрывать нерабочие каналы',
                 description: 'Если проверка показала ошибку — канал не показывается'
+            },
+            onChange: function (value) {
+                logInfo('Скрывать нерабочие каналы: ' + (value === true || value === 'true' ? 'вкл' : 'выкл'));
             }
         });
 
@@ -1947,6 +2107,9 @@
             field: {
                 name: 'Склеивать одинаковые каналы',
                 description: 'ТНТ HD и ТНТ станут одним каналом ТНТ с числом источников. Долгое OK — выбор источника'
+            },
+            onChange: function (value) {
+                logInfo('Склейка одинаковых каналов: ' + (value === true || value === 'true' ? 'вкл' : 'выкл'));
             }
         });
 
@@ -1962,6 +2125,9 @@
             field: {
                 name: 'Показывать «сейчас в эфире»',
                 description: 'Строка под названием канала'
+            },
+            onChange: function (value) {
+                logInfo('Программа «сейчас в эфире»: ' + (value === true || value === 'true' ? 'вкл' : 'выкл'));
             }
         });
 
@@ -1973,7 +2139,9 @@
                 description: 'Необязательно: epg.xml или epg.xml.gz-адрес. Для OTT-провайдера не нужно'
             },
             onChange: function (value) {
-                save(K.epgUrl, String(value || '').trim());
+                var url = String(value || '').trim();
+                logInfo('Ссылка на EPG изменена', { host: url ? safeHost(url) : '(пусто)' });
+                save(K.epgUrl, url);
                 epgMemory = { at: 0, byId: {} };
             }
         });
@@ -2143,12 +2311,19 @@
             pass: String(field('iptv_ott_pass', '') || '').trim()
         };
         save(K.ott, cfg);
+        logInfo('Настройки OTT сохранены', {
+            server: cfg.server ? safeHost(cfg.server) : '(пусто)',
+            user: cfg.user ? 'указан' : 'пусто',
+            pass: cfg.pass ? 'указан' : 'пусто',
+            ready: !!(cfg.server && cfg.user && cfg.pass)
+        });
     }
 
     // =========================================================================
     // ЭКРАН
     // =========================================================================
     function openIptv() {
+        logInfo('Открытие IPTV из меню/настроек');
         try {
             Lampa.Activity.push({
                 url: '',
@@ -2157,6 +2332,7 @@
                 page: 1
             });
         } catch (e) {
+            logError('Не удалось открыть IPTV', { error: e.message });
             noty('Не удалось открыть IPTV');
         }
     }
@@ -2175,6 +2351,7 @@
         );
 
         window.__iptv_menu_added__ = true;
+        logDebug('Пункт «IPTV» добавлен в главное меню');
         return true;
     }
 
@@ -2201,7 +2378,14 @@
         if (!tryAddMenu()) {
             var attempts = 0;
             var timer = setInterval(function () {
-                if (tryAddMenu() || ++attempts >= 40) clearInterval(timer);
+                if (tryAddMenu()) {
+                    clearInterval(timer);
+                    return;
+                }
+                if (++attempts >= 40) {
+                    clearInterval(timer);
+                    logWarn('Не удалось добавить «IPTV» в главное меню');
+                }
             }, 300);
         }
 
@@ -2224,7 +2408,11 @@
             });
         } catch (e2) {}
 
-        console.log('[IPTV] Плагин запущен (v' + PLUGIN_VERSION + ')');
+        logInfo('Плагин запущен', {
+            version: PLUGIN_VERSION,
+            playlists: ensureBuiltin().length,
+            ott: ottReady()
+        });
     }
 
     // публичный мини-API для других плагинов и тестов

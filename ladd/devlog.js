@@ -9,14 +9,42 @@
     if (window.__lampa_devlog_plugin__) return;
     window.__lampa_devlog_plugin__ = true;
 
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.1.0';
     var MAX_LOGS = 2000;
     var logBuffer = [];
     var errorCount = 0;
 
     var filterType = 'all'; // 'all', 'error', 'warn', 'info', 'log', 'debug'
+    var filterSource = 'all'; // 'all' или имя плагина
     var hideMeta = false;
     var catchGlobalErrors = true;
+
+    // Плагины пишут в консоль с префиксом [ИМЯ], а также в общий журнал
+    // window.LAMPA_LOGS. По префиксу/имени файла определяем источник записи.
+    var SOURCE_ALIASES = {
+        'test': 'Test',
+        'testplugin': 'Test',
+        'export': 'Export',
+        'exportfavorites': 'Export',
+        'themes': 'Themes',
+        'devlog': 'DevLog',
+        'lite': 'Lite',
+        'liteoptimizer': 'Lite',
+        'horror': 'Horror',
+        'games': 'Games',
+        'games20': 'Games',
+        'iptv': 'IPTV',
+        'wap': 'WAP',
+        'store': 'Store',
+        'lampa': 'Lampa',
+        'uncaught': 'Ошибки',
+        'unhandledrejection': 'Ошибки',
+        'ошибки': 'Ошибки'
+    };
+
+    var sourceCounts = {};
+    var sourceBtnEl = null;
+    var refreshTimer = null;
 
     var viewerContainer = null;
     var viewerPre = null;
@@ -78,6 +106,65 @@
         return String(arg);
     }
 
+    // «[IPTV] Загрузка плейлиста» -> «Загрузка плейлиста»
+    function stripTag(text) {
+        return String(text || '').replace(/^\[[^\]]{1,24}\]\s*/, '');
+    }
+
+    // Ключ для сопоставления записи из консоли и из журнала LAMPA_LOGS
+    function dedupeKey(source, text) {
+        var body = stripTag(text).replace(/\s+\{[\s\S]*$/, '');
+        return source + '|' + body;
+    }
+
+    function prettySource(tag) {
+        var key = String(tag || '').trim();
+        if (!key) return 'Lampa';
+
+        var alias = SOURCE_ALIASES[key.toLowerCase()];
+        return alias || key;
+    }
+
+    function detectSource(text, type) {
+        var body = String(text || '');
+
+        // глобальные ошибки страницы — отдельная группа
+        if (/^\[(Uncaught|UnhandledRejection)\]/.test(body)) return 'Ошибки';
+
+        var m = /^\[([A-Za-zА-Яа-яЁё0-9 _.-]{1,24})\]/.exec(body);
+        if (m) return prettySource(m[1]);
+
+        // ошибки: .../ladd/iptv.js:123 -> IPTV
+        m = /(?:ladd\/|tvSA\/)([a-z0-9_-]+)\.js/i.exec(body);
+        if (m) return prettySource(m[1]);
+
+        return type === 'error' ? 'Lampa' : 'Lampa';
+    }
+
+    function sourcesList() {
+        var out = [];
+        for (var name in sourceCounts) {
+            if (Object.prototype.hasOwnProperty.call(sourceCounts, name)) out.push(name);
+        }
+        out.sort(function (a, b) {
+            if (sourceCounts[b] !== sourceCounts[a]) return sourceCounts[b] - sourceCounts[a];
+            return a < b ? -1 : 1;
+        });
+        return out;
+    }
+
+    function sourceLabel() {
+        if (filterSource === 'all') {
+            var list = sourcesList();
+            return 'Плагин: все (' + list.length + ')';
+        }
+        return 'Плагин: ' + filterSource + ' (' + (sourceCounts[filterSource] || 0) + ')';
+    }
+
+    function updateSourceButton() {
+        if (sourceBtnEl) sourceBtnEl.textContent = sourceLabel();
+    }
+
     function updateFabBadge() {
         if (!fabBadgeEl) return;
         if (errorCount > 0) {
@@ -88,15 +175,26 @@
         }
     }
 
+    // «[IPTV] Текст» + колонка-источник «IPTV» -> «[IPTV] Текст»
+    function displayText(entry) {
+        var m = /^\[([^\]]{1,24})\]\s*/.exec(entry.text || '');
+        if (!m) return entry.text;
+        if (prettySource(m[1]) !== entry.source) return entry.text;
+        return entry.text.slice(m[0].length);
+    }
+
     function buildFormattedLogs() {
         var out = [];
         for (var i = 0; i < logBuffer.length; i++) {
             var entry = logBuffer[i];
+
             if (filterType !== 'all' && entry.type !== filterType) continue;
+            if (filterSource !== 'all' && entry.source !== filterSource) continue;
+
             if (hideMeta) {
                 out.push(entry.text);
             } else {
-                out.push('[' + entry.time + '] [' + entry.type.toUpperCase() + '] ' + entry.text);
+                out.push('[' + entry.time + '] [' + entry.type.toUpperCase() + '] [' + entry.source + '] ' + displayText(entry));
             }
         }
         return out.join('\n');
@@ -111,24 +209,96 @@
         }
     }
 
-    function addLog(type, argsLike) {
+    function addLog(type, argsLike, meta) {
         var args = Array.prototype.slice.call(argsLike);
         var parts = [];
         for (var i = 0; i < args.length; i++) {
             parts.push(formatArg(args[i]));
         }
+
         var text = parts.join(' ');
         var time = formatTime(new Date());
+        var source = (meta && meta.plugin) ? prettySource(meta.plugin) : detectSource(text, type);
+        var ms = Date.now();
 
-        logBuffer.push({ time: time, type: type, text: text });
+        logBuffer.push({ time: time, type: type, text: text, source: source, ms: ms });
         if (logBuffer.length > MAX_LOGS) logBuffer.shift();
+
+        sourceCounts[source] = (sourceCounts[source] || 0) + 1;
 
         if (type === 'error') {
             errorCount++;
             updateFabBadge();
         }
 
+        updateSourceButton();
+
         if (viewerPre) refreshViewer();
+    }
+
+    /* Записи, сделанные плагинами до загрузки DevLog (или мимо console),
+     * лежат в общем журнале window.LAMPA_LOGS — подбираем их без дублей. */
+    function importRegistryLogs() {
+        var registry = window.LAMPA_LOGS;
+        if (!registry || !registry.length) return 0;
+
+        var existing = {};
+        var i;
+
+        for (i = 0; i < logBuffer.length; i++) {
+            var ek = dedupeKey(logBuffer[i].source, logBuffer[i].text);
+            existing[ek] = (existing[ek] || 0) + 1;
+        }
+
+        var matched = {};
+        var added = 0;
+        var now = Date.now();
+
+        for (i = 0; i < registry.length; i++) {
+            var item = registry[i];
+            if (!item || typeof item.text === 'undefined') continue;
+            if (item.__devlog_seen) continue; // уже разбирали (в т.ч. поймали из консоли)
+            item.__devlog_seen = true;
+
+            var source = prettySource(item.plugin || 'Lampa');
+            var text = String(item.text);
+            var key = dedupeKey(source, text);
+
+            if (item.data !== null && typeof item.data !== 'undefined') {
+                text += ' ' + formatArg(item.data);
+            }
+
+            matched[key] = (matched[key] || 0) + 1;
+            if (matched[key] <= (existing[key] || 0)) continue; // уже поймано из консоли
+
+            var type = item.level || 'log';
+            if (type !== 'info' && type !== 'warn' && type !== 'error' && type !== 'debug' && type !== 'log') {
+                type = 'log';
+            }
+
+            logBuffer.push({
+                time: formatTime(new Date(item.t || now)),
+                type: type,
+                text: text,
+                source: source,
+                ms: item.t || now,
+                data: item.data
+            });
+
+            if (logBuffer.length > MAX_LOGS) logBuffer.shift();
+
+            sourceCounts[source] = (sourceCounts[source] || 0) + 1;
+            existing[key] = (existing[key] || 0) + 1;
+            added++;
+        }
+
+        if (added) {
+            logBuffer.sort(function (a, b) { return (a.ms || 0) - (b.ms || 0); });
+            updateSourceButton();
+            if (viewerPre) refreshViewer();
+        }
+
+        return added;
     }
 
     // Перехват console сразу при загрузке скрипта (без Proxy, совместимо с ES5)
@@ -183,6 +353,7 @@
 
     function copyAllLogs() {
         var logText = viewerPre ? viewerPre.value : buildFormattedLogs();
+        addLog('debug', ['[DevLog] Копирование журнала: ' + logText.length + ' символов, фильтр ' + filterType + '/' + filterSource]);
         if (window.Lampa && Lampa.Utils && typeof Lampa.Utils.copyTextToClipboard === 'function') {
             Lampa.Utils.copyTextToClipboard(
                 logText,
@@ -207,6 +378,7 @@
             var a = document.createElement('a');
             a.href = url;
             a.download = 'lampa-devlog-' + new Date().toISOString().slice(0, 10) + '.log';
+            addLog('info', ['[DevLog] Журнал выгружен в файл: ' + text.length + ' символов']);
             document.body.appendChild(a);
             a.click();
             setTimeout(function () {
@@ -215,6 +387,7 @@
             }, 300);
             if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Скачивание лога началось');
         } catch (e) {
+            addLog('error', ['[DevLog] Ошибка выгрузки журнала: ' + e.message]);
             if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Ошибка скачивания: ' + e.message);
         }
     }
@@ -240,6 +413,8 @@
     }
 
     function closeDevLog() {
+        if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
+        sourceBtnEl = null;
         if (!viewerContainer) return;
         if (viewerContainer.parentNode) viewerContainer.parentNode.removeChild(viewerContainer);
         viewerContainer = null;
@@ -249,6 +424,7 @@
         if (window.Lampa && Lampa.Controller) {
             Lampa.Controller.toggle(prevControllerName || 'content');
         }
+        addLog('info', ['[DevLog] Журнал закрыт: записей ' + logBuffer.length]);
     }
 
     function makeActionButton(label, extraClass, onClick) {
@@ -559,6 +735,9 @@ ScreenNav.prototype.detach = function () {
         errorCount = 0;
         updateFabBadge();
 
+        // подбираем записи плагинов, сделанные до загрузки DevLog
+        var imported = importRegistryLogs();
+
         var container = document.createElement('div');
         container.className = 'devlog-activity';
 
@@ -566,7 +745,7 @@ ScreenNav.prototype.detach = function () {
         header.className = 'devlog-header';
         var title = document.createElement('div');
         title.className = 'devlog-title';
-        title.textContent = 'Dev Log (' + logBuffer.length + ')';
+        title.textContent = 'Dev Log (' + logBuffer.length + ')' + (imported ? ' · подобрано ' + imported : '');
         header.appendChild(title);
 
         var closeBtn = makeActionButton('✖ Закрыть', 'devlog-btn--danger', closeDevLog);
@@ -580,8 +759,62 @@ ScreenNav.prototype.detach = function () {
             var idx = filterOrder.indexOf(filterType);
             filterType = filterOrder[(idx + 1) % filterOrder.length];
             filterBtn.textContent = 'Фильтр: ' + FILTER_LABELS[filterType];
+            addLog('debug', ['[DevLog] Фильтр по уровню: ' + filterType]);
             refreshViewer();
         });
+
+        function setSource(name) {
+            filterSource = name || 'all';
+            updateSourceButton();
+            refreshViewer();
+            title.textContent = 'Dev Log (' + logBuffer.length + ')' + (filterSource === 'all' ? '' : ' · ' + filterSource);
+        }
+
+        function cycleSource() {
+            var list = ['all'].concat(sourcesList());
+            var pos = list.indexOf(filterSource);
+            if (pos < 0) pos = 0;
+            setSource(list[(pos + 1) % list.length]);
+        }
+
+        // на ТВ удобнее выбрать плагин из списка, а не щёлкать по кругу
+        function pickSource() {
+            var list = ['all'].concat(sourcesList());
+
+            if (!window.Lampa || !Lampa.Select || typeof Lampa.Select.show !== 'function' || list.length <= 2) {
+                cycleSource();
+                return;
+            }
+
+            var items = [];
+            for (var i = 0; i < list.length; i++) {
+                var name = list[i];
+                var count = name === 'all' ? logBuffer.length : (sourceCounts[name] || 0);
+                items.push({
+                    title: (name === 'all' ? 'Все плагины' : name) + ' (' + count + ')',
+                    sourceName: name
+                });
+            }
+
+            try {
+                Lampa.Select.show({
+                    title: 'Чьи записи показывать',
+                    items: items,
+                    onSelect: function (item) {
+                        addLog('debug', ['[DevLog] Фильтр по плагину: ' + item.sourceName]);
+                        setSource(item.sourceName);
+                        try { Lampa.Controller.toggle('devlog_viewer'); } catch (e) {}
+                    },
+                    onBack: function () {
+                        try { Lampa.Controller.toggle('devlog_viewer'); } catch (e) {}
+                    }
+                });
+            } catch (e) {
+                cycleSource();
+            }
+        }
+
+        sourceBtnEl = makeActionButton(sourceLabel(), '', pickSource);
 
         var metaBtn = makeActionButton(hideMeta ? 'Время/тип: Скрыты' : 'Время/тип: Видны', '', function () {
             hideMeta = !hideMeta;
@@ -605,6 +838,7 @@ ScreenNav.prototype.detach = function () {
         });
 
         toolbar.appendChild(filterBtn);
+        toolbar.appendChild(sourceBtnEl);
         toolbar.appendChild(metaBtn);
         toolbar.appendChild(scrollUpBtn);
         toolbar.appendChild(scrollDownBtn);
@@ -654,6 +888,16 @@ ScreenNav.prototype.detach = function () {
         if (viewerPre) {
             viewerPre.addEventListener('click', function () { nav.focus(0, true); });
         }
+
+        if (refreshTimer) clearInterval(refreshTimer);
+        refreshTimer = setInterval(function () {
+            if (!viewerPre) { clearInterval(refreshTimer); refreshTimer = null; return; }
+            importRegistryLogs();
+            title.textContent = 'Dev Log (' + logBuffer.length + ')'
+                + (filterSource === 'all' ? '' : ' · ' + filterSource);
+        }, 1000);
+
+        addLog('info', ['[DevLog] Открыт журнал: ' + logBuffer.length + ' записей, плагинов: ' + sourcesList().length]);
     }
 
     window.DevLog = {
@@ -664,11 +908,26 @@ ScreenNav.prototype.detach = function () {
         debug: function () { addLog('debug', arguments); },
         clear: function () {
             logBuffer = [];
+            sourceCounts = {};
             errorCount = 0;
+            filterSource = 'all';
+            updateSourceButton();
             updateFabBadge();
             refreshViewer();
         },
         getLogs: function () { return logBuffer.slice(); },
+        sources: function () {
+            var out = {};
+            var list = sourcesList();
+            for (var i = 0; i < list.length; i++) out[list[i]] = sourceCounts[list[i]];
+            return out;
+        },
+        filterSource: function (name) {
+            filterSource = name || 'all';
+            updateSourceButton();
+            refreshViewer();
+        },
+        importRegistry: importRegistryLogs,
         add: function (type) {
             var rest = Array.prototype.slice.call(arguments, 1);
             addLog(type || 'log', rest);
