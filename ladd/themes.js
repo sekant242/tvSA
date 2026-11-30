@@ -17,7 +17,48 @@
     if (window.__lampa_radical_themes__) return;
     window.__lampa_radical_themes__ = true;
 
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.0.1';
+
+    /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
+     * чтобы DevLog мог показывать записи только этого плагина ── */
+    var LOG_PLUGIN = 'Themes';
+    var LOG_PREFIX = '[Themes]';
+
+    function pluginLog(level, message, data) {
+        try {
+            var registry = window.LAMPA_LOGS;
+            if (!registry) {
+                registry = [];
+                window.LAMPA_LOGS = registry;
+            }
+
+            registry.push({
+                t: Date.now(),
+                level: level,
+                plugin: LOG_PLUGIN,
+                text: String(message),
+                data: (typeof data === 'undefined') ? null : data
+            });
+
+            while (registry.length > 2000) registry.shift();
+        } catch (e) {}
+
+        try {
+            if (typeof console === 'undefined' || !console) return;
+
+            var sink = console[level] || console.log;
+            if (!sink) return;
+
+            if (typeof data === 'undefined' || data === null) sink.call(console, LOG_PREFIX + ' ' + message);
+            else sink.call(console, LOG_PREFIX + ' ' + message, data);
+        } catch (e2) {}
+    }
+
+    function logDebug(message, data) { pluginLog('debug', message, data); }
+    function logInfo(message, data) { pluginLog('info', message, data); }
+    function logWarn(message, data) { pluginLog('warn', message, data); }
+    function logError(message, data) { pluginLog('error', message, data); }
+
     var STYLE_ID = 'lampa-radical-themes';
     var ACTIVE_KEY = 'lampa_radical_theme_active';
     var VAR_PREFIX = '--rt-';
@@ -286,6 +327,9 @@
         var stored = null;
         try { stored = storageField('radical_theme', null); } catch (e) {}
         if (typeof stored === 'string' && THEMES[stored]) return stored;
+        if (typeof stored === 'string' && stored) {
+            logWarn('Неизвестная тема в настройках: «' + stored + '» — берём classic', { known: ORDER.join(',') });
+        }
         try {
             var fromLocal = localStorage.getItem(ACTIVE_KEY);
             if (fromLocal && THEMES[fromLocal]) return fromLocal;
@@ -344,7 +388,11 @@
         classes = classes.filter(function (c) { return c !== 'rt-on' && c !== 'rt-anim'; });
 
         classes.push('rt-on');
-        if (readFlag('radical_theme_anim', true)) classes.push('rt-anim');
+        var anim = readFlag('radical_theme_anim', true);
+        if (anim) classes.push('rt-anim');
+
+        if (silent) logDebug('Тема применена (тихо)', { theme: id, anim: anim });
+        else logInfo('Тема применена', { theme: id, name: THEMES[id].name, anim: anim });
         if (id !== 'classic') classes.push('theme-' + id);
         document.body.className = classes.join(' ');
 
@@ -381,6 +429,8 @@
             if (Lampa.Controller.enabled() && Lampa.Controller.enabled().name) prevController = Lampa.Controller.enabled().name;
         } catch (e) {}
 
+        logInfo('Открыт быстрый выбор темы', { current: current, themes: ORDER.length });
+
         var items = [];
         for (var i = 0; i < ORDER.length; i++) {
             var id = ORDER[i];
@@ -397,6 +447,7 @@
             title: 'Тема оформления',
             items: items,
             onSelect: function (item) {
+                logInfo('Тема выбрана из быстрого меню: ' + item.themeId);
                 applyTheme(item.themeId);
                 try { Lampa.Controller.toggle(prevController); } catch (e2) {}
             },
@@ -412,13 +463,20 @@
 
     function setHeadIcon(show) {
         if (show && !headIconEl && window.Lampa && Lampa.Head && typeof Lampa.Head.addIcon === 'function') {
-            try { headIconEl = Lampa.Head.addIcon(ICON_HEAD, openQuickThemeSelect); } catch (e) {}
+            try {
+                headIconEl = Lampa.Head.addIcon(ICON_HEAD, openQuickThemeSelect);
+                logDebug('Иконка тем добавлена в шапку');
+            } catch (e) {
+                logWarn('Не удалось добавить иконку в шапку', { error: e.message });
+            }
         }
         if (headIconEl && headIconEl.css) headIconEl.css('display', show ? '' : 'none');
     }
 
     function syncHeadIcon() {
-        setHeadIcon(readFlag('radical_theme_head_icon', false));
+        var show = readFlag('radical_theme_head_icon', false);
+        logDebug('Кнопка тем в шапке: ' + (show ? 'вкл' : 'выкл'));
+        setHeadIcon(show);
     }
 
     // =========================================================================
@@ -462,7 +520,10 @@
                 name: 'Тема',
                 description: 'Меняет вид карточек и фокуса. Применяется сразу, без перезагрузки.'
             },
-            onChange: function (value) { applyTheme(value); }
+            onChange: function (value) {
+                logInfo('Смена темы из настроек', { theme: value });
+                applyTheme(value);
+            }
         });
 
         Lampa.SettingsApi.addParam({
@@ -484,7 +545,10 @@
                 name: 'Цвет выделения',
                 description: 'Обводка выбранной карточки и свечение. «Как в теме» — цвет из выбранной темы.'
             },
-            onChange: function () { refresh(); }
+            onChange: function (value) {
+                logInfo('Изменён цвет выделения: ' + value);
+                refresh();
+            }
         });
 
         // --- радиус ---
@@ -500,7 +564,10 @@
                 name: 'Углы постеров',
                 description: 'От острых до почти круглых. На телефоне углы автоматически чуть меньше.'
             },
-            onChange: function () { refresh(); }
+            onChange: function (value) {
+                logInfo('Изменены углы постеров: ' + value);
+                refresh();
+            }
         });
 
         // --- размер ---
@@ -516,7 +583,10 @@
                 name: 'Размер постеров',
                 description: 'Подстраивается под экран: на телефоне всё равно останется читаемым.'
             },
-            onChange: function () { refresh(); }
+            onChange: function (value) {
+                logInfo('Изменён размер постеров: ' + value);
+                refresh();
+            }
         });
 
         // --- анимации ---
@@ -531,7 +601,10 @@
                 name: 'Плавные анимации',
                 description: 'Выключите на слабом ТВ или при болезненной чувствительности к движению'
             },
-            onChange: function () { refresh(); }
+            onChange: function (value) {
+                logInfo('Анимации: ' + (value === true || value === 'true' ? 'включены' : 'выключены'));
+                refresh();
+            }
         });
 
         // --- иконка в шапке ---
@@ -547,7 +620,9 @@
                 description: 'Быстрое переключение тем прямо из верхней панели'
             },
             onChange: function (value) {
-                setHeadIcon(value === true || value === 'true');
+                var show = value === true || value === 'true';
+                logInfo('Кнопка тем в шапке: ' + (show ? 'включена' : 'выключена'));
+                setHeadIcon(show);
             }
         });
 
@@ -572,6 +647,7 @@
 
                 ['accent', 'radius', 'ring', 'glow', 'title', 'size', 'gap'].forEach(function (v) { setVar(v, null); });
 
+                logWarn('Оформление сброшено к стандартной Lampa');
                 try { localStorage.removeItem(ACTIVE_KEY); } catch (e) {}
                 try { Lampa.Storage.set('radical_theme', 'classic', true); } catch (e2) {}
                 try { Lampa.Noty.show('Оформление сброшено'); } catch (e3) {}
@@ -599,8 +675,12 @@
             };
         }
 
-        injectStyles();
-        registerSettings();
+        try {
+            injectStyles();
+            registerSettings();
+        } catch (e0) {
+            logError('Ошибка регистрации настроек оформления', { error: e0.message });
+        }
 
         var onReady = function () {
             refresh();
@@ -613,10 +693,14 @@
         // смена настроек из другого плагина/экрана
         try {
             Lampa.Listener.follow('settings', function (e) {
-                if (e && e.name && e.name.indexOf('radical_theme') === 0) refresh();
+                if (e && e.name && e.name.indexOf('radical_theme') === 0) {
+                    logDebug('Настройка изменена извне: ' + e.name);
+                    refresh();
+                }
             });
         } catch (e6) {}
 
+        logInfo('Плагин запущен', { version: PLUGIN_VERSION, themes: ORDER.length, theme: getSavedTheme() });
         try { Lampa.Noty.show('Оформление: ' + ORDER.length + ' тем доступно'); } catch (e7) {}
     }
 

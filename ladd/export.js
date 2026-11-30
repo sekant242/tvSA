@@ -10,7 +10,48 @@
     if (window.__lampa_export_favorites__) return;
     window.__lampa_export_favorites__ = true;
 
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.0.1';
+
+    /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
+     * чтобы DevLog мог показывать записи только этого плагина ── */
+    var LOG_PLUGIN = 'Export';
+    var LOG_PREFIX = '[Export]';
+
+    function pluginLog(level, message, data) {
+        try {
+            var registry = window.LAMPA_LOGS;
+            if (!registry) {
+                registry = [];
+                window.LAMPA_LOGS = registry;
+            }
+
+            registry.push({
+                t: Date.now(),
+                level: level,
+                plugin: LOG_PLUGIN,
+                text: String(message),
+                data: (typeof data === 'undefined') ? null : data
+            });
+
+            while (registry.length > 2000) registry.shift();
+        } catch (e) {}
+
+        try {
+            if (typeof console === 'undefined' || !console) return;
+
+            var sink = console[level] || console.log;
+            if (!sink) return;
+
+            if (typeof data === 'undefined' || data === null) sink.call(console, LOG_PREFIX + ' ' + message);
+            else sink.call(console, LOG_PREFIX + ' ' + message, data);
+        } catch (e2) {}
+    }
+
+    function logDebug(message, data) { pluginLog('debug', message, data); }
+    function logInfo(message, data) { pluginLog('info', message, data); }
+    function logWarn(message, data) { pluginLog('warn', message, data); }
+    function logError(message, data) { pluginLog('error', message, data); }
+
 
     var ICON_HEAD =
         '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">' +
@@ -50,6 +91,7 @@
             try {
                 raw = JSON.parse(raw);
             } catch (e) {
+                logWarn('Закладки в Storage хранятся строкой и не разбираются как JSON', { error: e.message });
                 raw = {};
             }
         }
@@ -90,23 +132,37 @@
             ok = false;
         }
         document.body.removeChild(ta);
-        if (ok) onOk();
-        else onFail();
+        if (ok) {
+            logDebug('Скопировано через execCommand');
+            onOk();
+        } else {
+            logWarn('execCommand copy недоступен');
+            onFail();
+        }
     }
 
     function copyText(text) {
-        var onOk = function () { Lampa.Noty.show('Скопировано в буфер обмена'); };
-        var onFail = function () { Lampa.Noty.show('Не удалось скопировать в буфер'); };
+        var onOk = function () {
+            logInfo('JSON скопирован в буфер обмена', { bytes: text ? text.length : 0 });
+            Lampa.Noty.show('Скопировано в буфер обмена');
+        };
+        var onFail = function () {
+            logError('Не удалось скопировать JSON в буфер обмена');
+            Lampa.Noty.show('Не удалось скопировать в буфер');
+        };
 
         if (Lampa.Utils && typeof Lampa.Utils.copyTextToClipboard === 'function') {
             Lampa.Utils.copyTextToClipboard(text, onOk, function () {
+                logWarn('Lampa.Utils.copyTextToClipboard не сработал — пробуем запасной способ');
                 fallbackCopy(text, onOk, onFail);
             });
         } else if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text).then(onOk, function () {
+                logWarn('navigator.clipboard не сработал — пробуем запасной способ');
                 fallbackCopy(text, onOk, onFail);
             });
         } else {
+            logDebug('Clipboard API недоступен — только execCommand');
             fallbackCopy(text, onOk, onFail);
         }
     }
@@ -126,8 +182,14 @@
                 if (a.parentNode) a.parentNode.removeChild(a);
                 URL.revokeObjectURL(url);
             }, 300);
+            logInfo('Экспорт в файл', {
+                file: a.download,
+                bytes: json.length,
+                cards: (customData && customData.card) ? customData.card.length : undefined
+            });
             Lampa.Noty.show('Скачивание файла началось');
         } catch (e) {
+            logError('Ошибка скачивания файла', { error: e.message });
             Lampa.Noty.show('Ошибка скачивания: ' + e.message);
         }
     }
@@ -184,12 +246,14 @@
         try {
             parsed = JSON.parse(jsonText);
         } catch (e) {
+            logError('Импорт: ошибка разбора JSON', { error: e.message, bytes: jsonText ? jsonText.length : 0 });
             Lampa.Noty.show('Ошибка разбора JSON: проверьте формат данных');
             if (restoreController) Lampa.Controller.toggle(restoreController);
             return;
         }
 
         if (!parsed || typeof parsed !== 'object' || Object.prototype.toString.call(parsed) === '[object Array]') {
+            logWarn('Импорт: неверный формат JSON (ожидался объект)');
             Lampa.Noty.show('Неверный формат: ожидается JSON-объект закладок Lampa');
             if (restoreController) Lampa.Controller.toggle(restoreController);
             return;
@@ -205,6 +269,11 @@
         } catch (e2) {}
 
         var count = (nextData.card && nextData.card.length) ? nextData.card.length : 0;
+        logInfo('Импорт закладок завершён', {
+            mode: mode,
+            cards: count,
+            incoming: (parsed.card && parsed.card.length) ? parsed.card.length : 0
+        });
         Lampa.Noty.show('Импорт завершён! Карточек в базе: ' + count);
         if (restoreController) Lampa.Controller.toggle(restoreController);
     }
@@ -217,6 +286,7 @@
                 { title: 'Заменить текущие закладки полностью', mode: 'replace' }
             ],
             onSelect: function (item) {
+                logDebug('Выбран режим импорта: ' + item.mode);
                 applyImportedJson(jsonText, item.mode, prevController);
             },
             onBack: function () {
@@ -231,6 +301,7 @@
             Lampa.Controller.toggle(prevController);
             return;
         }
+        logDebug('Импорт из текста: открыто поле ввода');
         Lampa.Input.edit(
             {
                 title: 'Вставьте JSON закладок',
@@ -242,9 +313,11 @@
             function (val) {
                 var trimmed = (val || '').trim();
                 if (!trimmed) {
+                    logWarn('Импорт из текста: пустой ввод');
                     Lampa.Controller.toggle(prevController);
                     return;
                 }
+                logInfo('Импорт из текста: получено ' + trimmed.length + ' символов');
                 askImportModeAndApply(trimmed, prevController);
             }
         );
@@ -268,15 +341,18 @@
             var file = input.files && input.files[0];
             cleanup();
             if (!file) {
+                logWarn('Импорт из файла: файл не выбран');
                 Lampa.Controller.toggle(prevController);
                 return;
             }
+            logInfo('Импорт из файла', { name: file.name, size: file.size });
             var reader = new FileReader();
             reader.onload = function (ev) {
                 var content = ev.target && ev.target.result ? String(ev.target.result) : '';
                 askImportModeAndApply(content, prevController);
             };
             reader.onerror = function () {
+                logError('Импорт: файл не прочитан', { name: file.name });
                 Lampa.Noty.show('Не удалось прочитать выбранный файл');
                 Lampa.Controller.toggle(prevController);
             };
@@ -306,6 +382,7 @@
         var data = getData();
         var json = asJson(data);
         var stats = getStats(data);
+        logInfo('Открыт просмотр JSON закладок', { bytes: json.length, categories: stats.length });
 
         var statsHtml = '<div style="display:flex;flex-wrap:wrap;gap:0.5em;margin-bottom:0.8em;">';
         if (stats.length) {
@@ -396,6 +473,7 @@
             });
         }
 
+        logDebug('Открыт выбор раздела для экспорта', { categories: items.length });
         Lampa.Select.show({
             title: 'Экспорт отдельного раздела',
             items: items,
@@ -412,6 +490,7 @@
 
     function openMenu() {
         var prevController = getActiveControllerName();
+        logInfo('Открыто меню экспорта/импорта закладок');
         Lampa.Select.show({
             title: 'Экспорт и импорт закладок',
             items: [
@@ -476,6 +555,7 @@
                 },
                 onChange: function (val) {
                     var show = val === true || val === 'true';
+                    logInfo('Настройка «Иконка в верхней панели»: ' + show);
                     if (headButtonEl) {
                         headButtonEl.css('display', show ? '' : 'none');
                     }
@@ -504,7 +584,7 @@
         }
 
         registerSettings();
-        console.log('[ExportFavorites] Плагин загружен (v' + PLUGIN_VERSION + ')');
+        logInfo('Плагин запущен', { version: PLUGIN_VERSION, headIcon: !!headButtonEl });
     }
 
     function waitForLampa() {

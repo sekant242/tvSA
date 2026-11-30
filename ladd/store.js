@@ -1,5 +1,5 @@
 /**
- * Магазин плагинов tvSA для Lampa (v1.0.0)
+ * Магазин плагинов tvSA для Lampa (v1.0.1)
  *
  * Каталог моих плагинов в виде магазина приложений:
  *  • карточки с иконками, версией, категорией и описанием;
@@ -15,7 +15,48 @@
     if (window.__lampa_tvsa_store__) return;
     window.__lampa_tvsa_store__ = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.0.1';
+
+    /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
+     * чтобы DevLog мог показывать записи только этого плагина ── */
+    var LOG_PLUGIN = 'Store';
+    var LOG_PREFIX = '[Store]';
+
+    function pluginLog(level, message, data) {
+        try {
+            var registry = window.LAMPA_LOGS;
+            if (!registry) {
+                registry = [];
+                window.LAMPA_LOGS = registry;
+            }
+
+            registry.push({
+                t: Date.now(),
+                level: level,
+                plugin: LOG_PLUGIN,
+                text: String(message),
+                data: (typeof data === 'undefined') ? null : data
+            });
+
+            while (registry.length > 2000) registry.shift();
+        } catch (e) {}
+
+        try {
+            if (typeof console === 'undefined' || !console) return;
+
+            var sink = console[level] || console.log;
+            if (!sink) return;
+
+            if (typeof data === 'undefined' || data === null) sink.call(console, LOG_PREFIX + ' ' + message);
+            else sink.call(console, LOG_PREFIX + ' ' + message, data);
+        } catch (e2) {}
+    }
+
+    function logDebug(message, data) { pluginLog('debug', message, data); }
+    function logInfo(message, data) { pluginLog('info', message, data); }
+    function logWarn(message, data) { pluginLog('warn', message, data); }
+    function logError(message, data) { pluginLog('error', message, data); }
+
     var SCREEN_LIST = 'store_list';
     var SCREEN_APP = 'store_app';
     var STYLE_ID = 'lampa-store-styles';
@@ -35,7 +76,7 @@
             id: 'iptv',
             file: 'ladd/iptv.js',
             name: 'IPTV',
-            version: '1.0.1',
+            version: '1.0.2',
             author: 'tvSA',
             cat: 'Медиа',
             emoji: '📡',
@@ -63,7 +104,7 @@
             id: 'wap',
             file: 'ladd/wap.js',
             name: 'WAP-браузер',
-            version: '1.1.0',
+            version: '1.1.1',
             author: 'tvSA',
             cat: 'Медиа',
             emoji: '📟',
@@ -90,7 +131,7 @@
             id: 'games',
             file: 'ladd/games.js',
             name: 'Игры',
-            version: '2.1.0',
+            version: '2.1.1',
             author: 'tvSA',
             cat: 'Развлечения',
             emoji: '🎮',
@@ -116,7 +157,7 @@
             id: 'horror',
             file: 'ladd/horror.js',
             name: 'Ужасы',
-            version: '4.6.0',
+            version: '4.6.1',
             author: 'tvSA',
             cat: 'Развлечения',
             emoji: '🎃',
@@ -138,7 +179,7 @@
             id: 'themes',
             file: 'ladd/themes.js',
             name: 'Оформление',
-            version: '2.0.0',
+            version: '2.0.1',
             author: 'tvSA',
             cat: 'Оформление',
             emoji: '🎨',
@@ -161,7 +202,7 @@
             id: 'lite',
             file: 'ladd/lite.js',
             name: 'Оптимизатор',
-            version: '2.0.0',
+            version: '2.0.1',
             author: 'tvSA',
             cat: 'Инструменты',
             emoji: '🪶',
@@ -183,21 +224,22 @@
             id: 'devlog',
             file: 'ladd/devlog.js',
             name: 'Журнал ошибок',
-            version: '2.0.0',
+            version: '2.1.0',
             author: 'tvSA',
             cat: 'Инструменты',
             emoji: '🐞',
             color: '#ff9f43',
             flag: '__lampa_devlog_plugin__',
             tagline: 'Консоль и перехват ошибок',
-            short: 'Показывает ошибки плагинов прямо на телевизоре: фильтры, копирование, выгрузка.',
-            desc: 'Перехватывает ошибки и предупреждения страницы, складывает их в журнал с фильтрами. '
+            short: 'Показывает ошибки плагинов прямо на телевизоре: фильтры по плагину и уровню, копирование, выгрузка.',
+            desc: 'Перехватывает ошибки и предупреждения страницы и собирает записи всех плагинов tvSA в один журнал. '
+                + 'Каждая строка помечена плагином, а кнопка «Плагин: …» оставляет только его записи. '
                 + 'Удобно, когда нужно понять, почему плагин не работает, без подключения компьютера.',
             features: [
                 'Перехват ошибок и console',
-                'Фильтры по типу и времени',
+                'Метка плагина в каждой записи',
+                'Фильтр по плагину и по уровню',
                 'Копирование и выгрузка журнала',
-                'Кнопка с количеством ошибок',
                 'Собственная навигация по пульту'
             ]
         },
@@ -205,7 +247,7 @@
             id: 'export',
             file: 'ladd/export.js',
             name: 'Экспорт и импорт',
-            version: '2.0.0',
+            version: '2.0.1',
             author: 'tvSA',
             cat: 'Инструменты',
             emoji: '💾',
@@ -227,7 +269,7 @@
             id: 'test',
             file: 'ladd/test.js',
             name: 'Диагностика',
-            version: '1.1.0',
+            version: '1.1.1',
             author: 'tvSA',
             cat: 'Инструменты',
             emoji: '🧪',
@@ -292,7 +334,7 @@
     }
 
     function noty(text) {
-        try { Lampa.Noty.show(text); } catch (e) { try { console.log('[Store]', text); } catch (e2) {} }
+        try { Lampa.Noty.show(text); } catch (e) { logDebug('Уведомление без Noty: ' + text); }
     }
 
     function esc(s) {
@@ -347,18 +389,23 @@
         var url = pluginUrl(entry);
 
         if (installedEntry(entry)) {
+            logDebug('Плагин уже установлен', { id: entry.id, name: entry.name });
             noty(entry.name + ' уже установлен');
             return false;
         }
 
+        logInfo('Установка плагина', { id: entry.id, name: entry.name, url: url });
+
         try {
             if (Lampa.Plugins && typeof Lampa.Plugins.add === 'function') {
                 Lampa.Plugins.add({ url: url, status: 1 });
+                logInfo('Плагин установлен через Lampa.Plugins', { id: entry.id, total: installedCount() });
                 noty(entry.name + ' — установлено');
                 return true;
             }
+            logWarn('Lampa.Plugins недоступен — установка в обход', { id: entry.id });
         } catch (e) {
-            console.log('[Store] install error', e);
+            logError('Ошибка установки через Lampa.Plugins', { id: entry.id, error: e.message });
         }
 
         // запасной путь для сборок без Lampa.Plugins
@@ -374,6 +421,7 @@
         if (!found) list.push({ url: url, status: 1 });
 
         save('plugins', list);
+        logInfo('Плагин добавлен в список вручную', { id: entry.id, total: list.length });
         noty(entry.name + ' добавлен в список. Перезапустите Lampa');
         return true;
     }
@@ -389,18 +437,23 @@
         }
 
         if (!target) {
+            logWarn('Плагин не найден в списке Lampa', { id: entry.id, name: entry.name });
             noty('Плагин не найден в списке Lampa');
             return false;
         }
 
+        logInfo('Удаление плагина', { id: entry.id, name: entry.name });
+
         try {
             if (Lampa.Plugins && typeof Lampa.Plugins.remove === 'function') {
                 Lampa.Plugins.remove(target);
+                logInfo('Плагин удалён через Lampa.Plugins', { id: entry.id, total: installedCount() });
                 noty(entry.name + ' удалён. Перезапустите Lampa');
                 return true;
             }
+            logWarn('Lampa.Plugins.remove недоступен — правим список сами', { id: entry.id });
         } catch (e) {
-            console.log('[Store] remove error', e);
+            logError('Ошибка удаления через Lampa.Plugins', { id: entry.id, error: e.message });
         }
 
         var rest = [];
@@ -629,6 +682,7 @@
         }
 
         function setFilter(name) {
+            logDebug('Фильтр магазина: ' + name);
             filter = name;
             lastFilter = name;
             buildChips();
@@ -642,6 +696,7 @@
                     if (!value) return;
                     search = String(value).trim();
                     lastSearch = search;
+                    logInfo('Поиск в магазине: ' + search);
                     filter = 'Все';
                     buildChips();
                     buildRows();
@@ -797,6 +852,11 @@
         }
 
         this.create = function () {
+            logInfo('Открыт магазин плагинов', {
+                installed: installedCount(),
+                total: CATALOG.length,
+                filter: filter
+            });
             injectStyles();
 
             html.className = 'store-screen';
@@ -843,6 +903,7 @@
         this.stop = function () {};
         this.render = function (js) { return js ? html : (window.$ ? $(html) : html); };
         this.destroy = function () {
+            logDebug('Магазин закрыт');
             if (html.parentNode) html.parentNode.removeChild(html);
         };
 
@@ -880,7 +941,11 @@
             if (isInstalled) {
                 if (typeof entry.open === 'function') {
                     addButton('▶ Открыть', 'store-btn--primary', function () {
-                        try { entry.open(); } catch (e) { noty('Не удалось открыть'); }
+                        logInfo('Запуск плагина из магазина', { id: entry.id });
+                        try { entry.open(); } catch (e) {
+                            logError('Плагин не открылся', { id: entry.id, error: e.message });
+                            noty('Не удалось открыть');
+                        }
                     });
                 }
                 addButton('🗑 Удалить', 'store-btn--danger', function () {
@@ -930,6 +995,11 @@
         }
 
         this.create = function () {
+            logInfo('Открыта карточка плагина', {
+                id: entry.id,
+                name: entry.name,
+                installed: !!installedEntry(entry)
+            });
             injectStyles();
 
             html.className = 'store-screen store-app';
@@ -1099,7 +1169,7 @@
                 name: 'Открыть магазин',
                 description: 'Все мои плагины с описаниями — можно установить или удалить'
             },
-            onChange: function () { openStore(); }
+            onChange: function () { logInfo('Открытие магазина из настроек'); openStore(); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -1109,7 +1179,7 @@
                 name: 'Только установленные',
                 description: 'Открыть магазин с фильтром «Установленные»'
             },
-            onChange: function () { openStore('Установленные'); }
+            onChange: function () { logInfo('Открытие магазина: только установленные'); openStore('Установленные'); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -1127,6 +1197,7 @@
             },
             onChange: function (value) {
                 var on = value === true || value === 'true';
+                logInfo('Описания в списке магазина: ' + (on ? 'вкл' : 'выкл'));
                 document.body.classList.toggle('store-no-desc', !on);
             }
         });
@@ -1154,6 +1225,7 @@
             onChange: function () {
                 var names = [];
                 for (var i = 0; i < CATALOG.length; i++) if (installedEntry(CATALOG[i])) names.push(CATALOG[i].name);
+                logInfo('Проверка установленных плагинов', { count: names.length, names: names.join(', ') });
                 noty(names.length ? 'Установлено: ' + names.join(', ') : 'Пока ничего не установлено');
             }
         });
@@ -1180,6 +1252,7 @@
         );
 
         window.__tvsa_store_menu__ = true;
+        logDebug('Пункт «Магазин» добавлен в главное меню');
         return true;
     }
 
@@ -1203,11 +1276,18 @@
         if (!tryAddMenu()) {
             var attempts = 0;
             var timer = setInterval(function () {
-                if (tryAddMenu() || ++attempts >= 40) clearInterval(timer);
+                if (tryAddMenu()) {
+                    clearInterval(timer);
+                    return;
+                }
+                if (++attempts >= 40) {
+                    clearInterval(timer);
+                    logWarn('Не удалось добавить «Магазин» в главное меню');
+                }
             }, 300);
         }
 
-        console.log('[Store] Плагин запущен (v' + PLUGIN_VERSION + ')');
+        logInfo('Плагин запущен', { version: PLUGIN_VERSION, catalog: CATALOG.length, installed: installedCount() });
     }
 
     window.TvsaStore = {

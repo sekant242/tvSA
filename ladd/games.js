@@ -1,5 +1,5 @@
 /**
- * Games20 — плагин Lampa с 20 мини-играми (v2.1.0).
+ * Games20 — плагин Lampa с 20 мини-играми (v2.1.1).
  * Управление: пульт (стрелки + OK + долгое OK), клавиатура (стрелки/WASD/Enter/Space),
  * мышь (клики по канвасу и экранным кнопкам) и сенсор (свайпы + тапы + экранные кнопки).
  *
@@ -15,7 +15,48 @@
     if (window.__lampa_games20_plugin__) return;
     window.__lampa_games20_plugin__ = true;
 
-    var PLUGIN_VERSION = '2.1.0';
+    var PLUGIN_VERSION = '2.1.1';
+
+    /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
+     * чтобы DevLog мог показывать записи только этого плагина ── */
+    var LOG_PLUGIN = 'Games';
+    var LOG_PREFIX = '[Games]';
+
+    function pluginLog(level, message, data) {
+        try {
+            var registry = window.LAMPA_LOGS;
+            if (!registry) {
+                registry = [];
+                window.LAMPA_LOGS = registry;
+            }
+
+            registry.push({
+                t: Date.now(),
+                level: level,
+                plugin: LOG_PLUGIN,
+                text: String(message),
+                data: (typeof data === 'undefined') ? null : data
+            });
+
+            while (registry.length > 2000) registry.shift();
+        } catch (e) {}
+
+        try {
+            if (typeof console === 'undefined' || !console) return;
+
+            var sink = console[level] || console.log;
+            if (!sink) return;
+
+            if (typeof data === 'undefined' || data === null) sink.call(console, LOG_PREFIX + ' ' + message);
+            else sink.call(console, LOG_PREFIX + ' ' + message, data);
+        } catch (e2) {}
+    }
+
+    function logDebug(message, data) { pluginLog('debug', message, data); }
+    function logInfo(message, data) { pluginLog('info', message, data); }
+    function logWarn(message, data) { pluginLog('warn', message, data); }
+    function logError(message, data) { pluginLog('error', message, data); }
+
     var RECORDS_STORAGE_KEY = 'games20_records';
 
     // =========================================================================
@@ -42,6 +83,7 @@
             var raw = localStorage.getItem(RECORDS_STORAGE_KEY);
             return raw ? JSON.parse(raw) : {};
         } catch (e) {
+            logWarn('Рекорды не прочитаны', { error: e.message });
             return {};
         }
     }
@@ -57,6 +99,7 @@
         try {
             var map = readRecordsMap();
             if (score > (Number(map[gameId]) || 0)) {
+                logInfo('Новый рекорд игры', { game: gameId, score: score, previous: Number(map[gameId]) || 0 });
                 map[gameId] = score;
                 if (window.Lampa && Lampa.Storage) {
                     Lampa.Storage.set(RECORDS_STORAGE_KEY, map, true);
@@ -2698,6 +2741,7 @@ ScreenNav.prototype.detach = function () {
         }
 
         function openPauseMenu() {
+            logDebug('Открыто меню паузы', { game: game && game.gameId, score: game && Math.floor(game.score || 0) });
             showPause(true);
 
             try {
@@ -2712,9 +2756,9 @@ ScreenNav.prototype.detach = function () {
                     title: 'Пауза',
                     items: items,
                     onSelect: function (item) {
-                        if (item.action === 'resume') { showPause(false); try { Lampa.Controller.toggle('content'); } catch (e) {} }
-                        if (item.action === 'restart') { restartGame(); try { Lampa.Controller.toggle('content'); } catch (e) {} }
-                        if (item.action === 'exit') { try { Lampa.Controller.toggle('content'); } catch (e) {} Lampa.Activity.backward(); }
+                        if (item.action === 'resume') { logDebug('Пауза: продолжить'); showPause(false); try { Lampa.Controller.toggle('content'); } catch (e) {} }
+                        if (item.action === 'restart') { logInfo('Игра перезапущена', { game: game && game.gameId }); restartGame(); try { Lampa.Controller.toggle('content'); } catch (e) {} }
+                        if (item.action === 'exit') { logInfo('Выход из игры', { game: game && game.gameId, score: game && Math.floor(game.score || 0) }); try { Lampa.Controller.toggle('content'); } catch (e) {} Lampa.Activity.backward(); }
                         if (item.action === 'none') { try { Lampa.Controller.toggle('content'); } catch (e) {} }
                     },
                     onBack: function () {
@@ -2831,6 +2875,7 @@ ScreenNav.prototype.detach = function () {
 
         this.create = function () {
             var def = findGame();
+            logInfo('Игра запущена', { game: def.id, title: def.title, best: getGameRecord(def.id) });
             var GameClass = def.C;
             game = new GameClass();
             game.gameId = def.id;
@@ -2842,6 +2887,7 @@ ScreenNav.prototype.detach = function () {
             game.mount(stage);
             game.init();
             game.startLoop();
+            logDebug('Игровой цикл запущен', { game: def.id, best: game.best });
             buildTouchpad();
             setupGestures();
             resizeCanvas();
@@ -2908,6 +2954,7 @@ ScreenNav.prototype.detach = function () {
         this.resize = function () { resizeCanvas(); };
         this.render = function (js) { return js ? root : $(root); };
         this.destroy = function () {
+            if (game) logInfo('Игра закрыта', { game: game.gameId, score: Math.floor(game.score || 0), best: game.best });
             if (detachKey && Lampa.Keypad && Lampa.Keypad.listener) {
                 Lampa.Keypad.listener.remove('keydown', detachKey);
             }
@@ -2928,6 +2975,7 @@ ScreenNav.prototype.detach = function () {
 
     var menuAdded = false;
     function openGamesList() {
+        logInfo('Открыт список игр', { games: GAMES.length });
         Lampa.Activity.push({
             url: '',
             title: 'Игры',
@@ -2942,6 +2990,7 @@ ScreenNav.prototype.detach = function () {
             var btn = Lampa.Menu.addButton(ICON_MENU, 'Игры', openGamesList);
             if (btn && btn.attr) btn.attr('data-action', 'games20');
             menuAdded = true;
+            logDebug('Раздел «Игры» добавлен в главное меню');
             return true;
         }
         return false;
@@ -2964,7 +3013,7 @@ ScreenNav.prototype.detach = function () {
             component: 'games20',
             param: { name: 'games20_open', type: 'button' },
             field: { name: 'Открыть список игр', description: '20 игр: от Тетриса до Сапёра' },
-            onChange: function () { openGamesList(); }
+            onChange: function () { logInfo('Открытие игр из настроек'); openGamesList(); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -2981,10 +3030,13 @@ ScreenNav.prototype.detach = function () {
             param: { name: 'games20_reset_records', type: 'button' },
             field: { name: 'Сбросить рекорды', description: 'Лучшие результаты будут удалены' },
             onChange: function () {
+                logWarn('Сброс всех рекордов игр');
                 try {
                     if (Lampa.Storage) Lampa.Storage.set(RECORDS_STORAGE_KEY, {}, true);
                     else localStorage.removeItem(RECORDS_STORAGE_KEY);
-                } catch (e) {}
+                } catch (e) {
+                    logError('Не удалось сбросить рекорды', { error: e.message });
+                }
                 try { Lampa.Noty.show('Рекорды сброшены'); } catch (e2) {}
             }
         });
@@ -3009,11 +3061,18 @@ ScreenNav.prototype.detach = function () {
         if (!tryAddMenuItem()) {
             var attempts = 0;
             var timer = setInterval(function () {
-                if (tryAddMenuItem() || ++attempts >= 40) clearInterval(timer);
+                if (tryAddMenuItem()) {
+                    clearInterval(timer);
+                    return;
+                }
+                if (++attempts >= 40) {
+                    clearInterval(timer);
+                    logWarn('Не удалось добавить «Игры» в главное меню');
+                }
             }, 300);
         }
 
-        console.log('[Games20] Плагин запущен (v' + PLUGIN_VERSION + ')');
+        logInfo('Плагин запущен', { version: PLUGIN_VERSION, games: GAMES.length, records: Object.keys(readRecordsMap()).length });
     }
 
     function waitForLampa() {

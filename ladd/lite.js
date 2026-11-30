@@ -10,7 +10,48 @@
     if (window.__lampa_lite_optimizer__) return;
     window.__lampa_lite_optimizer__ = true;
 
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.0.1';
+
+    /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
+     * чтобы DevLog мог показывать записи только этого плагина ── */
+    var LOG_PLUGIN = 'Lite';
+    var LOG_PREFIX = '[Lite]';
+
+    function pluginLog(level, message, data) {
+        try {
+            var registry = window.LAMPA_LOGS;
+            if (!registry) {
+                registry = [];
+                window.LAMPA_LOGS = registry;
+            }
+
+            registry.push({
+                t: Date.now(),
+                level: level,
+                plugin: LOG_PLUGIN,
+                text: String(message),
+                data: (typeof data === 'undefined') ? null : data
+            });
+
+            while (registry.length > 2000) registry.shift();
+        } catch (e) {}
+
+        try {
+            if (typeof console === 'undefined' || !console) return;
+
+            var sink = console[level] || console.log;
+            if (!sink) return;
+
+            if (typeof data === 'undefined' || data === null) sink.call(console, LOG_PREFIX + ' ' + message);
+            else sink.call(console, LOG_PREFIX + ' ' + message, data);
+        } catch (e2) {}
+    }
+
+    function logDebug(message, data) { pluginLog('debug', message, data); }
+    function logInfo(message, data) { pluginLog('info', message, data); }
+    function logWarn(message, data) { pluginLog('warn', message, data); }
+    function logError(message, data) { pluginLog('error', message, data); }
+
     var STYLE_ID = 'lampa-lite-optimizer-styles';
     var CACHE_NAME = 'lampa-lite-posters-v1';
     var MAX_CACHE_ITEMS = 150;
@@ -279,9 +320,12 @@
             if (cb) cb(false);
             return;
         }
+        logInfo('Очистка кеша постеров');
         window.caches['delete'](CACHE_NAME).then(function (deleted) {
+            logInfo('Кеш постеров удалён: ' + (deleted ? 'да' : 'нечего удалять'));
             if (cb) cb(deleted);
-        })['catch'](function () {
+        })['catch'](function (err) {
+            logError('Не удалось удалить кеш постеров', { error: err && err.message });
             if (cb) cb(false);
         });
     }
@@ -295,6 +339,14 @@
         if (document.body) {
             document.body.classList.add('lite-opt-active');
         }
+
+        logInfo('Включение режима экономии', {
+            noAnim: noAnim,
+            noBackdrop: noBackdrop,
+            lazyImg: lazyImg,
+            cachePosters: cachePosters,
+            silent: !!silent
+        });
 
         applyCssLayer(noAnim, noBackdrop);
         applyNativeLampaFlags(noAnim, noBackdrop);
@@ -314,6 +366,7 @@
     }
 
     function disableOptimizations(silent) {
+        logInfo('Отключение режима экономии', { silent: !!silent });
         if (document.body) {
             document.body.classList.remove('lite-opt-active');
         }
@@ -343,8 +396,15 @@
     function openDiagnosticsModal() {
         var prevController = (Lampa.Controller.enabled() && Lampa.Controller.enabled().name) ? Lampa.Controller.enabled().name : 'content';
         var info = detectDeviceInfo();
+        logInfo('Открыта диагностика Lite', { weak: info.isWeak, platform: info.platform, tv: info.isTv });
 
         function renderWithCacheCount(cacheCount) {
+            logDebug('Диагностика устройства', {
+                cache: cacheCount,
+                cores: info.cores,
+                memory: info.memory,
+                chrome: info.chromeVersion
+            });
             var lines = [
                 ['Статус режима экономии', isActive ? 'АКТИВЕН' : 'ВЫКЛЮЧЕН'],
                 ['Автоопределение устройства', info.isWeak ? 'Слабое устройство (рекомендуется Lite)' : 'Обычное / мощное устройство'],
@@ -372,7 +432,8 @@
                     {
                         name: 'Очистить кеш постеров',
                         onSelect: function () {
-                            clearPosterCache(function () {
+                            clearPosterCache(function (ok) {
+                                if (!ok) logWarn('Кеш постеров не очищен (Cache API недоступен)');
                                 Lampa.Noty.show('Кеш постеров очищен');
                             });
                         }
@@ -431,7 +492,8 @@
                 name: 'Режим работы',
                 description: 'Автоматически включает облегчённый интерфейс на старых Smart TV и слабых приставках'
             },
-            onChange: function () {
+            onChange: function (value) {
+                logInfo('Режим работы Lite: ' + value);
                 refreshState(false);
             }
         });
@@ -443,7 +505,8 @@
                 name: 'Отключить анимации и переходы',
                 description: 'Убирает плавные трансформации карточек и CSS-анимации для мгновенного отклика пульта'
             },
-            onChange: function () {
+            onChange: function (value) {
+                logInfo('Анимации Lite: ' + String(value));
                 if (shouldBeActive()) enableOptimizations(true);
             }
         });
@@ -455,7 +518,8 @@
                 name: 'Отключить фоны, блюр, тени и маски',
                 description: 'Снимает основную нагрузку с видеочипа на телевизорах и приставках'
             },
-            onChange: function () {
+            onChange: function (value) {
+                logInfo('Фоны и блюр Lite: ' + String(value));
                 if (shouldBeActive()) enableOptimizations(true);
             }
         });
@@ -467,7 +531,8 @@
                 name: 'Ленивая подгрузка изображений',
                 description: 'Добавляет loading="lazy" и decoding="async" ко всем постерам'
             },
-            onChange: function () {
+            onChange: function (value) {
+                logInfo('Ленивые постеры: ' + String(value));
                 if (shouldBeActive()) enableOptimizations(true);
             }
         });
@@ -479,7 +544,8 @@
                 name: 'Кеширование постеров (Cache API)',
                 description: 'Сохраняет до ' + MAX_CACHE_ITEMS + ' последних постеров локально при повторном просмотре'
             },
-            onChange: function () {
+            onChange: function (value) {
+                logInfo('Кеш постеров: ' + String(value));
                 if (shouldBeActive()) enableOptimizations(true);
             }
         });
@@ -492,6 +558,7 @@
                 description: 'Показать характеристики ТВ/браузера и очистить кеш постеров'
             },
             onChange: function () {
+                logInfo('Открыта диагностика из настроек');
                 openDiagnosticsModal();
             }
         });
@@ -518,7 +585,11 @@
 
         registerSettings();
         refreshState(false);
-        console.log('[LiteOptimizer] Готов (v' + PLUGIN_VERSION + ', active=' + isActive + ')');
+        logInfo('Плагин запущен', {
+            version: PLUGIN_VERSION,
+            active: isActive,
+            weak: detectDeviceInfo().isWeak
+        });
     }
 
     function waitForLampa() {

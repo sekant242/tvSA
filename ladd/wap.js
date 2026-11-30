@@ -1,5 +1,5 @@
 /**
- * WAP-браузер для Lampa (v1.0.0)
+ * WAP-браузер для Lampa (v1.1.1)
  *
  * • Каталог сайтов, которые живут без картинок и скриптов: текстовые новости,
  *   DuckDuckGo Lite, Википедия, погода, Hacker News и легенды WAP.
@@ -15,7 +15,48 @@
     if (window.__lampa_wap_plugin__) return;
     window.__lampa_wap_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.1.0';
+    var PLUGIN_VERSION = '1.1.1';
+
+    /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
+     * чтобы DevLog мог показывать записи только этого плагина ── */
+    var LOG_PLUGIN = 'WAP';
+    var LOG_PREFIX = '[WAP]';
+
+    function pluginLog(level, message, data) {
+        try {
+            var registry = window.LAMPA_LOGS;
+            if (!registry) {
+                registry = [];
+                window.LAMPA_LOGS = registry;
+            }
+
+            registry.push({
+                t: Date.now(),
+                level: level,
+                plugin: LOG_PLUGIN,
+                text: String(message),
+                data: (typeof data === 'undefined') ? null : data
+            });
+
+            while (registry.length > 2000) registry.shift();
+        } catch (e) {}
+
+        try {
+            if (typeof console === 'undefined' || !console) return;
+
+            var sink = console[level] || console.log;
+            if (!sink) return;
+
+            if (typeof data === 'undefined' || data === null) sink.call(console, LOG_PREFIX + ' ' + message);
+            else sink.call(console, LOG_PREFIX + ' ' + message, data);
+        } catch (e2) {}
+    }
+
+    function logDebug(message, data) { pluginLog('debug', message, data); }
+    function logInfo(message, data) { pluginLog('info', message, data); }
+    function logWarn(message, data) { pluginLog('warn', message, data); }
+    function logError(message, data) { pluginLog('error', message, data); }
+
     var SCREEN_HOME = 'wap_home';
     var SCREEN_PAGE = 'wap_page';
     var STYLE_ID = 'lampa-wap-styles';
@@ -98,7 +139,7 @@
     }
 
     function noty(text) {
-        try { Lampa.Noty.show(text); } catch (e) { try { console.log('[WAP]', text); } catch (e2) {} }
+        try { Lampa.Noty.show(text); } catch (e) { logDebug('Уведомление без Noty: ' + text); }
     }
 
     function esc(s) {
@@ -131,12 +172,14 @@
             if (list[i].url === site.url) {
                 list.splice(i, 1);
                 saveBookmarks(list);
+                logInfo('Закладка удалена', { name: site.name, host: hostOf(site.url), total: list.length });
                 noty('Удалено из закладок');
                 return false;
             }
         }
         list.push({ url: site.url, name: site.name || hostOf(site.url) });
         saveBookmarks(list);
+        logInfo('Закладка добавлена', { name: site.name, host: hostOf(site.url), total: list.length });
         noty('В закладках');
         return true;
     }
@@ -278,7 +321,7 @@
         function done(err, status, text) {
             if (finished) return;
             finished = true;
-            try { cb(err, status, text); } catch (e) { console.log('[WAP] cb', e); }
+            try { cb(err, status, text); } catch (e) { logError('Ошибка в обработчике ответа WAP', { host: hostOf(url), error: e.message }); }
         }
 
         try {
@@ -852,6 +895,7 @@
         }
 
         this.create = function () {
+            logInfo('Открыт главный экран WAP', { tab: tab });
             injectStyles();
 
             html.className = 'wap-screen';
@@ -955,7 +999,12 @@
     // ОТКРЫТИЕ САЙТА
     // =========================================================================
     function openSite(site, forcedMode) {
-        if (!site || !site.url) return;
+        if (!site || !site.url) {
+            logWarn('openSite вызван без адреса');
+            return;
+        }
+
+        logInfo('Открытие сайта', { name: site.name || hostOf(site.url), host: hostOf(site.url) });
 
         countVisit(site.url);
 
@@ -985,6 +1034,7 @@
             }
         }
 
+        logDebug('Режим отображения: ' + m);
         try {
             Lampa.Activity.push({
                 url: site.url,
@@ -995,6 +1045,7 @@
                 page: 1
             });
         } catch (e2) {
+            logError('Не удалось открыть сайт', { host: hostOf(site.url), error: e2.message });
             noty('Не удалось открыть');
         }
     }
@@ -1051,6 +1102,7 @@
         function back() {
             if (history.length) {
                 var prev = history.pop();
+                logDebug('Возврат в истории', { to: hostOf(prev.url), left: history.length - 1 });
                 pageUrl = prev.url;
                 pageTitle = prev.title;
                 render();
@@ -1060,17 +1112,20 @@
         }
 
         function reload() {
+            logDebug('Перезагрузка страницы', { host: hostOf(pageUrl) });
             render(true);
         }
 
         function switchMode() {
             currentMode = currentMode === 'text' ? 'frame' : 'text';
+            logInfo('Режим страницы: ' + (currentMode === 'frame' ? 'встроенное окно' : 'текст'));
             buildBar();
             render(true);
         }
 
         function goTo(link) {
             if (!link || !link.url) return;
+            logInfo('Переход по ссылке', { title: link.title || hostOf(link.url), host: hostOf(link.url) });
             history.push({ url: pageUrl, title: pageTitle });
             pageUrl = link.url;
             pageTitle = link.title || hostOf(link.url);
@@ -1091,12 +1146,29 @@
                 var id = queue[index];
                 var label = id === 'custom' ? 'свой прокси' : (PROXIES[id] ? PROXIES[id].name : id);
                 var target = buildProxyUrl(id, url);
+                var started = Date.now();
+
+                logDebug('Загрузка через ' + label, { host: hostOf(url) });
 
                 httpGet(target, { timeout: 12000 }, function (err, status, text) {
                     if (!err && status && status < 400 && text) {
                         if (PROXIES[id]) proxyMemory = id;
+                        logInfo('Страница получена', {
+                            host: hostOf(url),
+                            via: label,
+                            status: status,
+                            bytes: text.length,
+                            ms: Date.now() - started
+                        });
                         return ok(text, label);
                     }
+
+                    logWarn('Загрузка не удалась через ' + label, {
+                        host: hostOf(url),
+                        status: status,
+                        error: err && err.message,
+                        ms: Date.now() - started
+                    });
 
                     tried.push(label + (err ? ' (нет ответа)' : ' (' + status + ')'));
                     attempt(index + 1);
@@ -1115,6 +1187,7 @@
             var target = pageUrl;
 
             function fail(errText) {
+                logWarn('Страница не получена ни одним способом — показана подсказка', { host: hostOf(pageUrl), details: errText });
                 loading = false;
                 textBox.innerHTML = '';
 
@@ -1224,6 +1297,14 @@
                 nav = new IndexNav(items, 1);
                 if (items.length) nav.focus(0, true);
 
+                logInfo('Страница разобрана', {
+                    host: hostOf(pageUrl),
+                    title: pageTitle,
+                    blocks: parsed.blocks.length,
+                    links: links.length,
+                    shown: linkShown
+                });
+
                 window.__wap_links__ = linkAt;
             }
 
@@ -1247,6 +1328,7 @@
             }
 
             frameEl.src = pageUrl;
+            logInfo('Встроенное окно', { host: hostOf(pageUrl) });
             bodyBox.appendChild(frameEl);
             setSub(hostOf(pageUrl) + ' · встроенное окно · если пусто — сайт запрещает встраивание, нажмите «📄 Текст»');
         }
@@ -1382,6 +1464,7 @@
         }
 
         this.create = function () {
+            logInfo('Открыт экран страницы WAP', { host: hostOf(url), mode: startMode });
             injectStyles();
             html.className = 'wap-screen';
 
@@ -1458,7 +1541,7 @@
             component: 'wap',
             param: { name: 'wap_open', type: 'button' },
             field: { name: 'Открыть WAP-браузер', description: 'Каталог лёгких сайтов, закладки и поиск' },
-            onChange: function () { openWap(); }
+            onChange: function () { logInfo('Открытие WAP из настроек'); openWap(); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -1503,6 +1586,9 @@
             field: {
                 name: 'Как получать страницы',
                 description: 'Сайты не отдают текст напрямую (CORS). «Авто» сам подберёт рабочий прокси'
+            },
+            onChange: function (value) {
+                logInfo('Способ получения страниц: ' + value);
             }
         });
 
@@ -1512,6 +1598,9 @@
             field: {
                 name: 'Свой прокси',
                 description: 'Нужен только для пункта «Свой прокси». Вставьте адрес или шаблон с {url}'
+            },
+            onChange: function (value) {
+                logInfo('Свой прокси: ' + (String(value || '').trim() ? hostOf(String(value).trim()) : '(пусто)'));
             }
         });
 
@@ -1522,7 +1611,7 @@
                 name: 'Проверить подключение',
                 description: 'Откроет тестовую страницу и покажет, какой способ сработал'
             },
-            onChange: function () { testConnection(); }
+            onChange: function () { logInfo('Запущена проверка подключения WAP'); testConnection(); }
         });
 
         Lampa.SettingsApi.addParam({
@@ -1545,6 +1634,7 @@
             param: { name: 'wap_clear', type: 'button' },
             field: { name: 'Очистить историю и закладки', description: 'Вернуть браузер в исходное состояние' },
             onChange: function () {
+                logWarn('Очищены история и закладки WAP');
                 save(K.bookmarks, []);
                 save(K.visits, {});
                 noty('История и закладки очищены');
@@ -1557,10 +1647,12 @@
         var tried = [];
         var queue = proxyQueue();
 
+        logInfo('Проверка подключения', { queue: queue.join(' → ') });
         noty('Проверяю подключение…');
 
         function attempt(index) {
             if (index >= queue.length) {
+                logError('Проверка подключения: ни один способ не сработал', { tried: tried });
                 noty('Не получилось: ' + tried.join(', ') + '. Проверьте интернет или смените прокси');
                 return;
             }
@@ -1571,9 +1663,11 @@
             httpGet(buildProxyUrl(id, url), { timeout: 10000 }, function (err, status, text) {
                 if (!err && status && status < 400 && text) {
                     if (PROXIES[id]) proxyMemory = id;
+                    logInfo('Проверка подключения: работает ' + label, { status: status, bytes: text.length });
                     noty('Работает: ' + label);
                     return;
                 }
+                logWarn('Проверка подключения: не сработал ' + label, { status: status, error: err && err.message });
                 tried.push(label);
                 attempt(index + 1);
             });
@@ -1583,6 +1677,7 @@
     }
 
     function openWap(tab) {
+        logInfo('Открытие WAP-браузера', { tab: tab || field(K.start, 'catalog') });
         try {
             Lampa.Activity.push({
                 url: '',
@@ -1592,6 +1687,7 @@
                 page: 1
             });
         } catch (e) {
+            logError('Не удалось открыть WAP-браузер', { error: e.message });
             noty('Не удалось открыть WAP-браузер');
         }
     }
@@ -1610,6 +1706,7 @@
         );
 
         window.__wap_menu_added__ = true;
+        logDebug('Пункт «Браузер» добавлен в главное меню');
         return true;
     }
 
@@ -1635,11 +1732,23 @@
         if (!tryAddMenu()) {
             var attempts = 0;
             var timer = setInterval(function () {
-                if (tryAddMenu() || ++attempts >= 40) clearInterval(timer);
+                if (tryAddMenu()) {
+                    clearInterval(timer);
+                    return;
+                }
+                if (++attempts >= 40) {
+                    clearInterval(timer);
+                    logWarn('Не удалось добавить «Браузер» в главное меню');
+                }
             }, 300);
         }
 
-        console.log('[WAP] Плагин запущен (v' + PLUGIN_VERSION + ')');
+        logInfo('Плагин запущен', {
+            version: PLUGIN_VERSION,
+            mode: mode(),
+            proxy: proxyMode(),
+            bookmarks: bookmarks().length
+        });
     }
 
     window.WAP = {
