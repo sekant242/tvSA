@@ -1,5 +1,5 @@
 /**
- * Телефон / Планшет + WAP-браузер для Lampa (v2.1.0)
+ * Телефон / Планшет + WAP-браузер для Lampa (v2.1.1)
  *
  * • Автоопределение устройства при открытии: на вертикальных экранах
  *   открывается вертикальный смартфон, на горизонтальных (ТВ, монитор, планшет) —
@@ -17,7 +17,7 @@
     if (window.__lampa_wap_plugin__) return;
     window.__lampa_wap_plugin__ = true;
 
-    var PLUGIN_VERSION = '2.1.0';
+    var PLUGIN_VERSION = '2.1.1';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -170,90 +170,9 @@
     ];
 
     // =========================================================================
-    // КАТАЛОГ ЖИВЫХ СТАРЫХ WAP-САЙТОВ (ИГРЫ, КАРТИНКИ, ПОРТАЛЫ И ЗЕРКАЛА)
+    // КАТАЛОГ ЖИВЫХ СТАРЫХ WAP-САЙТОВ (КАРТИНКИ, ПОРТАЛЫ, ПОИСК И ЗЕРКАЛА)
     // =========================================================================
     var CATALOG = [
-        // ── Игры (Java / J2ME / Symbian / WAP) ──
-        {
-            url: 'https://oldfag.top/downloads/',
-            mirrors: ['https://oldfag.top/'],
-            name: 'Oldfag — Java-игры',
-            cat: 'Игры',
-            emoji: '🕹',
-            note: '8500+ Java и Symbian игр со скриншотами'
-        },
-        {
-            url: 'https://sefan.ru/loads/?l=games&new&lan=ru&style=2',
-            mirrors: ['https://sefan.ru/loads.php?lan=ru&style=2', 'https://sefan.ru/'],
-            name: 'Sefan.RU — Java-игры',
-            cat: 'Игры',
-            emoji: '🎮',
-            note: '7000+ Java-игр по экранам (с 2007)'
-        },
-        {
-            url: 'http://dedomil.net/games/',
-            mirrors: ['http://dedomil.net/games/top/page/1', 'http://dedomil.net/games/latest'],
-            name: 'Dedomil — Архив игр',
-            cat: 'Игры',
-            emoji: '👾',
-            note: 'легендарный архив JAR/JAD с 2003 года'
-        },
-        {
-            url: 'https://mobile.phoneky.com/games/',
-            mirrors: ['https://phoneky.com/games/'],
-            name: 'Phoneky — Java-игры',
-            cat: 'Игры',
-            emoji: '📱',
-            note: 'каталог J2ME-игр с превью и рейтингом'
-        },
-        {
-            url: 'https://series40.kiev.ua/',
-            mirrors: ['https://series40.kiev.ua/java_games/'],
-            name: 'Series40 — Игры Nokia',
-            cat: 'Игры',
-            emoji: '📟',
-            note: 'Java-игры 240×320, 128×160 и темы Nokia'
-        },
-        {
-            url: 'https://www.mobiles24.co/downloads/free-mobile-games',
-            mirrors: ['https://www.mobiles24.co/'],
-            name: 'Mobiles24 — Java-игры',
-            cat: 'Игры',
-            emoji: '🎲',
-            note: '20 000+ классических игр с 2006 года'
-        },
-        {
-            url: 'https://andrew-lviv.net/downloads2/ru_java-games_games.php',
-            mirrors: ['https://andrew-lviv.net/ru/', 'https://andrew-lviv.net/'],
-            name: 'Andrew-Lviv — Игры',
-            cat: 'Игры',
-            emoji: '⚔️',
-            note: '28 000+ Java-игр по жанрам (с 2007)'
-        },
-        {
-            url: 'https://seclub.org/main/games/',
-            mirrors: ['https://seclub.org/'],
-            name: 'SEclub — Онлайн-игры',
-            cat: 'Игры',
-            emoji: '🛡',
-            note: 'WAP-игры портала Sony Ericsson с 2003'
-        },
-        {
-            url: 'https://www.java-ware.net/',
-            name: 'Java-Ware — Игры и JAR',
-            cat: 'Игры',
-            emoji: '☕',
-            note: 'Java-игры, Opera Mini и JAR-программы'
-        },
-        {
-            url: 'https://waptrick.com/en/game/',
-            mirrors: ['https://waptrick.com/', 'https://waptrick.one/', 'https://waptrick.net/'],
-            name: 'Waptrick — Игры',
-            cat: 'Игры',
-            emoji: '🎯',
-            note: 'классический WAP-каталог игр (зеркала)'
-        },
-
         // ── Картинки, обои и GIF-анимации ──
         {
             url: 'https://sefan.ru/loads/?l=oboi&lan=ru&style=2',
@@ -273,7 +192,6 @@
         },
         {
             url: 'https://phoneky.com/wallpapers/',
-            mirrors: ['https://mobile.phoneky.com/games/'],
             name: 'Phoneky — Обои',
             cat: 'Картинки',
             emoji: '🎨',
@@ -322,11 +240,12 @@
 
         // ── Легендарные WAP-порталы и каталоги (с зеркалами) ──
         {
-            url: 'https://spaces.im/',
-            name: 'Spaces (spaces.im)',
+            url: 'https://world84.spcs.bio/',
+            mirrors: ['https://spaces.im/'],
+            name: 'Spaces (world84.spcs.bio)',
             cat: 'Порталы',
             emoji: '🌌',
-            note: 'зеркало Spaces.ru — обменник, фото, игры'
+            note: 'актуальное зеркало Spaces.ru — обменник, фото, музыка'
         },
         {
             url: 'https://m.sasisa.cc/',
@@ -342,22 +261,14 @@
             name: 'AnWap (my.anwap.love)',
             cat: 'Порталы',
             emoji: '🎬',
-            note: 'зеркало AnWap — загрузки, игры, фото'
+            note: 'зеркало AnWap — загрузки, музыка, фото'
         },
         {
             url: 'https://seclub.org/',
-            mirrors: ['https://seclub.org/main/games/'],
             name: 'SEclub.org',
             cat: 'Порталы',
             emoji: '💬',
-            note: 'легенда Sony Ericsson: чат, форум, игры'
-        },
-        {
-            url: 'https://dimonvideo.ru/',
-            name: 'DimonVideo',
-            cat: 'Порталы',
-            emoji: '📼',
-            note: 'мобильные игры, программы и обменник'
+            note: 'легенда Sony Ericsson: чат, форум, разделы'
         },
         {
             url: 'https://video.2yxa.mobi/',
@@ -378,7 +289,7 @@
             name: 'aNNiMON',
             cat: 'Порталы',
             emoji: '💻',
-            note: 'старое сообщество мобильной Java'
+            note: 'старое мобильное сообщество и архив'
         },
 
         // ── Поиск ──
@@ -399,10 +310,23 @@
     ];
 
     var STARTER_BOOKMARKS = [
-        'https://oldfag.top/downloads/',
+        'https://world84.spcs.bio/',
         'https://sefan.ru/loads/?l=oboi&lan=ru&style=2',
-        'https://spaces.im/',
-        'https://m.sasisa.cc/'
+        'https://sefan.ru/loads/?l=anim&lan=ru&style=2',
+        'https://phoneky.com/wallpapers/',
+        'https://www.mobiles24.co/downloads/wallpapers',
+        'https://andrew-lviv.net/downloads2/ru_pictures_index.php',
+        'https://series40.kiev.ua/pic/',
+        'https://f.sasisa.cc/foto/',
+        'https://waptrick.com/en/photos_wallpapers/',
+        'https://m.sasisa.cc/',
+        'https://my.anwap.love/',
+        'https://seclub.org/',
+        'https://video.2yxa.mobi/',
+        'https://mobtop.com/',
+        'https://annimon.com/',
+        'http://frogfind.com/',
+        'https://lite.duckduckgo.com/lite/'
     ];
 
     // =========================================================================
@@ -789,6 +713,15 @@
 
     function bookmarks() {
         var list = store(K.bookmarks, null);
+        if (list === null) {
+            var seed = [];
+            for (var s = 0; s < STARTER_BOOKMARKS.length; s++) {
+                var site = findCatalogSite(STARTER_BOOKMARKS[s]);
+                if (site) seed.push(normalizeBookmark(site));
+            }
+            saveBookmarks(seed);
+            return seed;
+        }
         if (!list || !list.length) return [];
         var out = [];
         for (var i = 0; i < list.length; i++) {
@@ -3306,7 +3239,6 @@
             if (tabName === 'search') return [];
 
             var catMap = {
-                games: 'Игры',
                 pics: 'Картинки',
                 portals: 'Порталы'
             };
@@ -3324,7 +3256,6 @@
             var markCount = bookmarks().length;
             var defs = [
                 { id: 'catalog', label: '🌐 Все' },
-                { id: 'games', label: '🎮 Игры' },
                 { id: 'pics', label: '🖼 Картинки' },
                 { id: 'portals', label: '📡 Порталы' },
                 { id: 'marks', label: '⭐ Закладки' + (markCount ? (' (' + markCount + ')') : '') },
@@ -4449,7 +4380,7 @@
         Lampa.SettingsApi.addParam({
             component: 'wap',
             param: { name: 'wap_open', type: 'button' },
-            field: { name: 'Открыть WAP-браузер напрямую', description: '28 живых WAP-сайтов с играми, картинками, зеркалами и закладками' },
+            field: { name: 'Открыть WAP-браузер напрямую', description: '17 живых WAP-сайтов (картинки, порталы, поиск), зеркала и закладки' },
             onChange: function () { logInfo('Открытие WAP из настроек'); openWapBrowser(); }
         });
 
