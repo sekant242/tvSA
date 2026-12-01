@@ -1,5 +1,5 @@
 /**
- * IPTV для Lampa (v1.1.1)
+ * IPTV для Lampa (v1.1.2)
  *
  * • Без встроенных каналов: по умолчанию один плейлист Dimonovich FREE TV, остальные добавляются ссылкой.
  * • Проверка каналов: мёртвые (HTTP 4xx/5xx) сразу скрываются, с защитой от ложных срабатываний.
@@ -7,7 +7,8 @@
  *   справа от названия — число источников (ТНТ ⁷), долгое нажатие OK — выбор источника.
  * • Программа передач: несколько источников XMLTV (в том числе .xml.gz) и OTT-EPG (Xtream Codes),
  *   подбор программы по tvg-id и по названию канала, кнопка «Обновить EPG»,
- *   загрузка напрямую и через CORS-прокси с автоподбором + проверка «Проверить EPG».
+ *   загрузка напрямую и через CORS-прокси с автоподбором + проверка «Проверить EPG»,
+ *   свой прокси в настройках и запасное чтение ответа там, где нет arraybuffer.
  * • Архив: поддержка catchup (append/default/shift/flussonic/xc) + выбор передачи.
  * • Внешний вид: размер карточек, логотипы, программа, цвет, свои CSS — простыми словами в настройках.
  */
@@ -17,7 +18,7 @@
     if (window.__lampa_iptv_plugin__) return;
     window.__lampa_iptv_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.1.1';
+    var PLUGIN_VERSION = '1.1.2';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -70,6 +71,7 @@
         epgList: 'iptv_epg_list',
         epgMeta: 'iptv_epg_meta',
         epgProxy: 'iptv_epg_proxy_memo',
+        epgProxyCustom: 'iptv_epg_proxy_custom',
         epgUrl: 'iptv_epg_url',       // старый одиночный адрес EPG — переносим в список
         dead: 'iptv_dead',
         phone: 'iptv_phone_url',
@@ -174,8 +176,21 @@
     // HTTP (с точкой подмены для тестов/офлайна)
     // =========================================================================
     // В ответе приходит 4-й аргумент — байты (для .xml.gz). Обычные вызовы его игнорируют.
+    /**
+     * Бинарный режим.
+     *
+     * Не все телевизоры умеют responseType = 'arraybuffer': запрос падает с
+     * ошибкой сети, хотя тот же адрес обычным текстом читается. Поэтому при
+     * отказе тот же ответ перечитывается «по байту на символ»
+     * (overrideMimeType 'text/plain; charset=x-user-defined') — так gzip
+     * распаковывается и на старых прошивках. Рабочий режим запоминается,
+     * чтобы не делать двойной запрос каждый раз.
+     */
+    var binaryMode = 'unknown'; // 'unknown' | 'arraybuffer' | 'text'
+
     function httpGet(url, opts, cb) {
         opts = opts || {};
+
         if (typeof window.__iptv_loader__ === 'function') {
             var once = function (err, status, text, bytes) {
                 if (once.done) return;
@@ -188,38 +203,79 @@
             try { return window.__iptv_loader__(url, opts, once); } catch (e) { once(e, 0, ''); return null; }
         }
 
+        var binary = !!opts.binary || opts.responseType === 'arraybuffer';
+
+        if (!binary) {
+            return request(url, opts, opts.responseType ? 'typed' : 'text', cb);
+        }
+
+        if (binaryMode === 'text') {
+            return request(url, opts, 'raw', function (err, status, text, bytes) {
+                if (!err && status < 400 && bytes && bytes.length) return cb(err, status, text, bytes);
+                request(url, opts, 'buffer', cb);
+            });
+        }
+
+        request(url, opts, 'buffer', function (err, status, text, bytes) {
+            if (!err && status < 400 && bytes && bytes.length) {
+                binaryMode = 'arraybuffer';
+                return cb(null, status, text, bytes);
+            }
+
+            // сервер ответил (пусть и ошибкой) — режим чтения тут ни при чём
+            if (!err && status >= 400) return cb(null, status, text, bytes);
+
+            request(url, opts, 'raw', function (err2, status2, text2, bytes2) {
+                if (!err2 && status2 < 400 && bytes2 && bytes2.length && binaryMode !== 'text') {
+                    binaryMode = 'text';
+                    logInfo('EPG: arraybuffer на устройстве не работает — читаем ответы построчно');
+                }
+                cb(err2, status2, text2, bytes2);
+            });
+        });
+    }
+
+    // mode: 'text' — обычная строка, 'typed' — свой responseType,
+    //       'buffer' — arraybuffer, 'raw' — байты в строке (x-user-defined)
+    function request(url, opts, mode, cb) {
         var xhr = new XMLHttpRequest();
         var finished = false;
-        var binary = !!opts.binary || opts.responseType === 'arraybuffer';
-        var arrayBufferOk = false;
 
         function done(err, status, text, bytes) {
             if (finished) return;
             finished = true;
-            try { cb(err, status, text, bytes); } catch (e) { logError('Ошибка в обработчике ответа', { url: safeHost(url), error: e.message }); }
+            try { cb(err, status, text, bytes); } catch (e) {
+                logError('Ошибка в обработчике ответа', { url: safeHost(url), error: e.message });
+            }
         }
 
         try {
             xhr.open(opts.method || 'GET', url, true);
             if (opts.timeout) xhr.timeout = opts.timeout;
-            if (binary) {
-                try { xhr.responseType = 'arraybuffer'; arrayBufferOk = true; } catch (e) {
-                    // старые Smart TV: читаем как «сырые» байты в строке
-                    try { xhr.overrideMimeType('text/plain; charset=x-user-defined'); } catch (e2) {}
-                }
-            } else if (opts.responseType) {
-                xhr.responseType = opts.responseType;
+
+            if (mode === 'buffer') {
+                try { xhr.responseType = 'arraybuffer'; } catch (e) { mode = 'raw'; }
             }
+
+            if (mode === 'raw') {
+                try { xhr.overrideMimeType('text/plain; charset=x-user-defined'); } catch (e2) {}
+            }
+
+            if (mode === 'typed') {
+                try { xhr.responseType = opts.responseType; } catch (e3) {}
+            }
+
             if (opts.range) xhr.setRequestHeader('Range', opts.range);
+
             if (opts.headers) {
                 for (var h in opts.headers) {
                     if (Object.prototype.hasOwnProperty.call(opts.headers, h)) {
-                        try { xhr.setRequestHeader(h, opts.headers[h]); } catch (e) {}
+                        try { xhr.setRequestHeader(h, opts.headers[h]); } catch (e4) {}
                     }
                 }
             }
-        } catch (e2) {
-            return cb(e2, 0, '');
+        } catch (e5) {
+            return cb(e5, 0, '');
         }
 
         if (typeof opts.onProgress === 'function') {
@@ -231,47 +287,52 @@
         }
 
         xhr.onload = function () {
+            var status = 0;
             var text = '';
-            try { text = (binary || opts.responseType === 'arraybuffer') ? '' : (xhr.responseText || ''); } catch (e) {}
-            var bytes = binary ? responseBytes(xhr, arrayBufferOk, text) : null;
-            if (binary && !arrayBufferOk) {
-                try { text = ''; } catch (e) {}
+            var bytes = null;
+
+            try { status = xhr.status; } catch (e) {}
+
+            if (mode === 'buffer' || mode === 'raw') {
+                bytes = responseBytes(xhr);
+                if (bytes && !bytes.length) bytes = null;
+            } else {
+                try { text = xhr.responseText || ''; } catch (e2) {}
             }
-            done(null, xhr.status, text, bytes);
+
+            if (!bytes && !text) { try { text = xhr.responseText || ''; } catch (e3) {} }
+
+            done(null, status, text, bytes);
         };
         xhr.onerror = function () { done(new Error('network'), 0, ''); };
         xhr.ontimeout = function () { done(new Error('timeout'), 0, ''); };
         xhr.onabort = function () { done(new Error('abort'), 0, ''); };
 
-        try { xhr.send(); } catch (e3) { done(e3, 0, ''); }
+        try { xhr.send(); } catch (e6) { done(e6, 0, ''); }
 
         return xhr;
     }
 
-    // Байты из ответа: arraybuffer, либо строка «x-user-defined» (по байту на символ)
-    function responseBytes(xhr, arrayBufferOk, text) {
+    // Байты из ответа: ArrayBuffer или строка «по байту на символ»
+    function responseBytes(xhr) {
         var raw = null;
 
         try { raw = xhr.response; } catch (e) {}
-        if (raw && typeof raw !== 'string' && typeof raw.byteLength === 'number') {
-            return new Uint8Array(raw);
-        }
-        if (raw && typeof raw !== 'string' && typeof raw.length === 'number') {
-            try { return new Uint8Array(raw); } catch (e2) {}
-        }
 
-        var source = '';
-        if (arrayBufferOk) {
-            try { source = xhr.responseText || ''; } catch (e3) {}
-        } else {
-            source = text || '';
-            if (!source) { try { source = xhr.responseText || ''; } catch (e4) {} }
+        if (raw && typeof raw !== 'string') {
+            if (typeof raw.byteLength === 'number' && raw.byteLength) return new Uint8Array(raw);
+            if (typeof raw.length === 'number' && raw.length) {
+                try { return new Uint8Array(raw); } catch (e2) {}
+            }
+            return null;
         }
 
-        if (!source) return null;
+        var text = typeof raw === 'string' ? raw : '';
+        if (!text) { try { text = xhr.responseText || ''; } catch (e3) {} }
+        if (!text) return null;
 
-        var out = new Uint8Array(source.length);
-        for (var i = 0; i < source.length; i++) out[i] = source.charCodeAt(i) & 0xff;
+        var out = new Uint8Array(text.length);
+        for (var i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff;
         return out;
     }
 
@@ -663,17 +724,51 @@
             name: 'CodeTabs',
             build: function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
         },
+        corseu: {
+            name: 'cors.eu.org',
+            build: function (u) { return 'https://cors.eu.org/' + u; }
+        },
         corsproxy: {
             name: 'corsproxy.io',
             build: function (u) { return 'https://corsproxy.io/?url=' + encodeURIComponent(u); }
+        },
+        custom: {
+            name: 'Свой прокси',
+            build: function (u) { return buildCustomProxy(u); }
         }
     };
 
-    var EPG_PROXY_ORDER = ['direct', 'allorigins', 'codetabs', 'corsproxy'];
+    // Свой прокси: адрес или шаблон с {url}. Нужен, когда публичные не подходят
+    function customProxyPrefix() {
+        var value = store(K.epgProxyCustom, '');
+        value = String(value === null || typeof value === 'undefined' ? '' : value).trim();
+        return /^https?:\/\//i.test(value) ? value : '';
+    }
+
+    function buildCustomProxy(url) {
+        var prefix = customProxyPrefix();
+        if (!prefix) return url;
+        if (prefix.indexOf('{url}') >= 0) return prefix.split('{url}').join(encodeURIComponent(url));
+        return prefix.replace(/\/+$/, '') + '/' + url;
+    }
+
+    var EPG_PROXY_ORDER = ['direct', 'allorigins', 'codetabs', 'corseu', 'corsproxy'];
+
+    // Таймауты. Файл программы большой, но ждать по 4 минуты на каждый способ
+    // нельзя: полный перебор источников раньше растягивался на 9 минут.
+    var EPG_DIRECT_TIMEOUT = 40000;
+    var EPG_PROXY_TIMEOUT = 35000;
+    var EPG_SOURCE_BUDGET = 100000;  // сколько отводится на один источник
+    var EPG_RUN_BUDGET = 150000;     // сколько на всю загрузку
+    var EPG_MAX_SOURCES = 4;
+
+    var epgDeadProxy = {};   // 401/403: прокси требует ключ — больше не дёргаем
+    var epgSlowProxy = {};   // не успел в этом запуске (таймаут, 408, 504)
 
     function epgProxyMode() {
         var value = String(store('iptv_epg_proxy', 'auto') || 'auto');
         if (value === 'auto') return 'auto';
+        if (value === 'custom' && !customProxyPrefix()) return 'auto';
         return EPG_PROXIES[value] ? value : 'auto';
     }
 
@@ -684,25 +779,24 @@
 
         var queue = [];
         var memo = store(K.epgProxy, null) || {};
+        var known = memo.proxy && EPG_PROXIES[memo.proxy] ? memo.proxy : null;
 
-        if (memo.url === url && memo.proxy && EPG_PROXIES[memo.proxy]) queue.push(memo.proxy);
+        // свой прокси — сразу первым: человек его указал не просто так
+        if (customProxyPrefix()) queue.push('custom');
+        if (known && queue.indexOf(known) < 0) queue.push(known);
 
         for (var i = 0; i < EPG_PROXY_ORDER.length; i++) {
-            if (queue.indexOf(EPG_PROXY_ORDER[i]) < 0) queue.push(EPG_PROXY_ORDER[i]);
+            var id = EPG_PROXY_ORDER[i];
+            if (queue.indexOf(id) >= 0) continue;
+            if (epgDeadProxy[id]) continue;
+            if (epgSlowProxy[id] && id !== known) continue;
+            queue.push(id);
         }
 
         return queue;
     }
 
     function rememberEpgProxy(url, proxy) {
-        var memo = store(K.epgProxy, null) || {};
-
-        // напрямую — это вариант по умолчанию, помнить его незачем
-        if (proxy === 'direct' && memo.url !== url) {
-            save(K.epgProxy, { url: url, proxy: 'direct', at: nowSec() });
-            return;
-        }
-
         save(K.epgProxy, { url: url, proxy: proxy, at: nowSec() });
     }
 
@@ -716,8 +810,10 @@
         return 'пустой ответ';
     }
 
-    // Загрузка с перебором способов (по умолчанию — бинарная).
-    // cb(err, bytes, info) — info: { via, viaName, status, bytes, attempts, text }
+    /**
+     * Загрузка с перебором способов (по умолчанию — бинарная).
+     * cb(err, bytes, info) — info: { via, viaName, status, bytes, attempts, text }
+     */
     function epgFetch(url, opts, cb) {
         opts = opts || {};
 
@@ -726,6 +822,8 @@
         var attempts = [];
         var finished = false;
         var binary = opts.binary !== false;
+        var started = Date.now();
+        var budget = opts.budget || EPG_SOURCE_BUDGET;
 
         function done(err, bytes, info) {
             if (finished) return;
@@ -733,22 +831,32 @@
             cb(err, bytes, info);
         }
 
-        function next() {
-            if (index >= queue.length) {
-                var parts = [];
-                for (var a = 0; a < attempts.length; a++) {
-                    parts.push(EPG_PROXIES[attempts[a].via].name + ': ' + attempts[a].reason);
-                }
-                return done(new Error('не удалось скачать (' + parts.join(', ') + ')'), null, { attempts: attempts });
+        function finishError(extra) {
+            var parts = [];
+
+            for (var a = 0; a < attempts.length; a++) {
+                parts.push(EPG_PROXIES[attempts[a].via].name + ': ' + attempts[a].reason);
             }
+
+            if (extra) parts.push(extra);
+            if (!parts.length) parts.push('нет доступных способов');
+
+            done(new Error('не удалось скачать (' + parts.join(', ') + ')'), null, { attempts: attempts });
+        }
+
+        function next() {
+            if (index >= queue.length) return finishError();
+
+            if (Date.now() - started > budget) return finishError('лимит времени на источник');
 
             var id = queue[index++];
             var target = EPG_PROXIES[id].build(url);
+            var timeout = opts.timeout || (id === 'direct' ? EPG_DIRECT_TIMEOUT : EPG_PROXY_TIMEOUT);
 
             logDebug('EPG: попытка загрузки', { via: EPG_PROXIES[id].name, host: safeHost(url) });
 
             httpGet(target, {
-                timeout: opts.timeout || 240000,
+                timeout: timeout,
                 binary: binary,
                 onProgress: opts.onProgress
             }, function (err, status, text, bytes) {
@@ -769,7 +877,22 @@
                 }
 
                 var reason = httpFailReason(err, status);
+
                 attempts.push({ via: id, reason: reason });
+
+                // прокси просит ключ — больше не пробуем его ни для одного источника
+                if (status === 401 || status === 403) {
+                    if (!epgDeadProxy[id]) {
+                        epgDeadProxy[id] = true;
+                        logWarn('EPG: способ отключён — закрыт доступ', { via: EPG_PROXIES[id].name, status: status });
+                    }
+                }
+
+                // не успел: в этом запуске больше не тратим на него время
+                if ((err && err.message === 'timeout') || status === 408 || status === 504) {
+                    epgSlowProxy[id] = true;
+                }
+
                 logWarn('EPG: способ не сработал — ' + EPG_PROXIES[id].name, { reason: reason });
 
                 next();
@@ -1624,7 +1747,9 @@
      * 2) если содержимое не разобралось — тот же источник читаем как текст
      *    (сервер или прокси мог отдать уже распакованный XML).
      */
-    function fetchXmltv(url, cb, onProgress) {
+    function fetchXmltv(url, cb, onProgress, opts) {
+        opts = opts || {};
+
         var finished = false;
 
         function once(err, res, info) {
@@ -1637,7 +1762,7 @@
             return collectXmltv(bytes, text);
         }
 
-        epgFetch(url, { timeout: 240000, onProgress: onProgress }, function (err, bytes, info) {
+        epgFetch(url, { onProgress: onProgress, budget: opts.budget }, function (err, bytes, info) {
             if (err) return once(err, null, info);
 
             if (bytes && bytes.length > 128 * 1024 * 1024) {
@@ -1651,7 +1776,7 @@
             } catch (e) {
                 logWarn('EPG: ответ не разобрался, пробуем как текст', { error: e.message });
 
-                return epgFetch(url, { timeout: 240000, binary: false }, function (err2, bytes2, info2) {
+                return epgFetch(url, { binary: false, budget: 45000 }, function (err2, bytes2, info2) {
                     if (err2) return once(new Error(e.message), null, info);
 
                     var res2;
@@ -1714,17 +1839,65 @@
         return byName;
     }
 
+    var epgLoad = null; // один запуск на всех: экран и настройки просят одновременно
+
+    function epgSourceKey(url) {
+        return String(url || '').toLowerCase()
+            .replace(/^https?:\/\//, '')
+            .replace(/\/+$/, '');
+    }
+
+    // один и тот же адрес приходит и из настроек, и из url-tvg плейлиста
+    function limitEpgSources(sources) {
+        var seen = {};
+        var out = [];
+
+        for (var i = 0; i < sources.length && out.length < EPG_MAX_SOURCES; i++) {
+            var key = epgSourceKey(sources[i].url);
+            if (!key || seen[key]) continue;
+            seen[key] = true;
+            out.push(sources[i]);
+        }
+
+        if (out.length < sources.length) {
+            logInfo('EPG: источников ' + sources.length + ', берём ' + out.length + ' — без повторов и не больше ' + EPG_MAX_SOURCES);
+        }
+
+        return out;
+    }
+
     function loadXmltv(opts, cb) {
         if (typeof opts === 'function') { cb = opts; opts = {}; }
         opts = opts || {};
+        cb = cb || function () {};
 
-        var sources = epgSources();
+        // Загрузка уже идёт — не качаем второй раз то же самое, ждём результат
+        if (epgLoad) {
+            logDebug('EPG: загрузка уже идёт, ждём её', { waiters: epgLoad.cbs.length });
+            epgLoad.cbs.push(cb);
+            return;
+        }
+
+        epgLoad = { cbs: [cb] };
+
+        function respond(err, res) {
+            var cbs = epgLoad ? epgLoad.cbs : [];
+            epgLoad = null;
+
+            for (var i = 0; i < cbs.length; i++) {
+                try { cbs[i](err, res); } catch (e) {
+                    logError('Ошибка в обработчике EPG', { error: e.message });
+                }
+            }
+        }
+
+        var sources = limitEpgSources(epgSources());
         var sig = epgSignature(sources);
 
         if (!sources.length) {
             epgState = { at: 0, byId: {}, byName: {}, sig: '', sources: 0, loaded: 0, epoch: epgState.epoch + 1 };
             logDebug('EPG: источников нет');
-            return cb(null, epgState);
+            return respond(null, epgState);
         }
 
         if (!opts.force && epgState.at && epgState.sig === sig && (nowSec() - epgState.at) < EPG_TTL) {
@@ -1732,7 +1905,7 @@
                 channels: countKeys(epgState.byId),
                 age: nowSec() - epgState.at
             });
-            return cb(null, epgState);
+            return respond(null, epgState);
         }
 
         logInfo('Загрузка EPG', {
@@ -1747,14 +1920,23 @@
         var doneCount = 0;
         var failedNames = [];
         var failedReasons = [];
+        var runStarted = Date.now();
+        var runBudget = opts.budget || EPG_RUN_BUDGET;
+        var finished = false;
+        var watchdog = null;
 
         function finish() {
+            if (finished) return;
+            finished = true;
+
+            if (watchdog) { clearTimeout(watchdog); watchdog = null; }
+
             // ни один источник не ответил, а программа уже есть — оставляем прежнюю
             if (!stats.ok && countKeys(epgState.byId)) {
                 logWarn('EPG: источники недоступны, оставлена прошлая программа', {
                     channels: countKeys(epgState.byId)
                 });
-                return cb(new Error('источники EPG не загрузились'), epgState);
+                return respond(new Error('источники EPG не загрузились'), epgState);
             }
 
             var byId = target.byId;
@@ -1793,13 +1975,29 @@
 
             if (!stats.ok) {
                 var reason = failedReasons.length ? failedReasons[0] : 'источники EPG не загрузились';
-                return cb(new Error(reason), epgState);
+                return respond(new Error(reason), epgState);
             }
 
-            cb(null, epgState);
+            respond(null, epgState);
+        }
+
+        function skipRest(reason) {
+            while (index < sources.length) {
+                var src = sources[index++];
+                stats.failed++;
+                doneCount++;
+                failedNames.push(src.name);
+                failedReasons.push(reason);
+                logWarn('EPG: источник пропущен (' + reason + '): ' + src.name, { host: safeHost(src.url) });
+            }
         }
 
         function pump() {
+            if (index < sources.length && (Date.now() - runStarted) > runBudget) skipRest('лимит времени');
+
+            // всё пропущено по лимиту времени — завершаемся, не дожидаясь ответов
+            if (!active && index >= sources.length) return finish();
+
             while (active < 2 && index < sources.length) {
                 (function (src) {
                     active++;
@@ -1839,10 +2037,21 @@
 
                         if (doneCount >= sources.length) finish();
                         else pump();
-                    }, progress);
+                    }, progress, { budget: Math.min(EPG_SOURCE_BUDGET, Math.max(20000, runBudget - (Date.now() - runStarted))) });
                 })(sources[index++]);
             }
         }
+
+        // Страховка: даже если запрос «завис» и не вернул ни ответа, ни таймаута,
+        // загрузка всё равно завершится и отдаст то, что успела собрать
+        watchdog = setTimeout(function () {
+            watchdog = null;
+            logWarn('EPG: загрузка не уложилась в лимит времени — завершаем с тем, что есть', {
+                seconds: Math.round(runBudget / 1000)
+            });
+            skipRest('лимит времени');
+            finish();
+        }, runBudget + 2000);
 
         pump();
     }
@@ -3522,7 +3731,11 @@
         noty('Проверяем EPG…');
         logInfo('EPG: диагностика', { host: safeHost(url) });
 
-        var order = ['direct', 'allorigins', 'codetabs', 'corsproxy'];
+        // проверяем всё, независимо от выбранного способа
+        var order = [];
+        if (customProxyPrefix()) order.push('custom');
+        for (var o = 0; o < EPG_PROXY_ORDER.length; o++) order.push(EPG_PROXY_ORDER[o]);
+
         var index = 0;
         var results = [];
         var started = Date.now();
@@ -3533,7 +3746,9 @@
             var id = order[index++];
             var t0 = Date.now();
 
-            httpGet(EPG_PROXIES[id].build(url), { timeout: 45000, binary: true }, function (err, status, text, bytes) {
+            var timeout = id === 'direct' ? EPG_DIRECT_TIMEOUT : EPG_PROXY_TIMEOUT;
+
+            httpGet(EPG_PROXIES[id].build(url), { timeout: timeout, binary: true }, function (err, status, text, bytes) {
                 var ms = Date.now() - t0;
                 var ok = !err && status < 400 && bytes && bytes.length;
                 var detail;
@@ -3563,10 +3778,15 @@
             var working = null;
             for (var j = 0; j < results.length; j++) if (results[j].ok && !working) working = results[j];
 
+            if (binaryMode === 'text') {
+                lines.push('Устройство не умеет arraybuffer — ответы читаются построчно (это нормально).');
+            }
+
             if (working) {
                 lines.push('Рабочий способ: <b>' + working.name + '</b> — он и будет использоваться.');
             } else {
-                lines.push('Ни один способ не сработал: проверьте адрес EPG и интернет.');
+                lines.push('Ни один способ не сработал. Проверьте адрес EPG и интернет, '
+                    + 'а если сеть закрыта — впишите свой прокси в «Свой прокси для EPG».');
             }
 
             logInfo('EPG: диагностика завершена', {
@@ -3803,7 +4023,9 @@
                     direct: 'Только напрямую',
                     allorigins: 'AllOrigins',
                     codetabs: 'CodeTabs',
-                    corsproxy: 'corsproxy.io'
+                    corseu: 'cors.eu.org',
+                    corsproxy: 'corsproxy.io',
+                    custom: 'Свой прокси (поле ниже)'
                 },
                 'default': 'auto'
             },
@@ -3813,6 +4035,21 @@
             },
             onChange: function (value) {
                 logInfo('Способ загрузки EPG: ' + value);
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'iptv',
+            param: {
+                name: 'iptv_epg_proxy_custom',
+                type: 'input',
+                values: '',
+                placeholder: 'https://proxy.example.com/?url={url}',
+                'default': ''
+            },
+            field: {
+                name: 'Свой прокси для EPG',
+                description: 'Адрес прокси или шаблон с {url}. Если задан, пробуется первым'
             }
         });
 
