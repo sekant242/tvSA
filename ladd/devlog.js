@@ -40,7 +40,6 @@
         'horror': 'Horror',
         'games': 'Games',
         'games20': 'Games',
-        'wap': 'WAP',
         'store': 'Store',
         'lampa': 'Lampa',
         'uncaught': 'Ошибки',
