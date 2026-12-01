@@ -3006,7 +3006,7 @@ ScreenNav.prototype.detach = function () {
                 + '<rect x="3" y="11" width="33" height="18" rx="9" stroke="white" stroke-width="3"/>'
                 + '<circle cx="13" cy="20" r="2.6" fill="white"/><circle cx="26" cy="20" r="2.6" fill="white"/>'
                 + '</svg>',
-            after: 'iptv'
+            after: 'interface'
         });
 
         Lampa.SettingsApi.addParam({
