@@ -2788,12 +2788,7 @@
             if (themeId === 'pipboy_3000') { buildPipboyShell(root); return; }
 
             if (themeId === 'app_spotify') { buildRadioBarShell(root, '🟢 SPOTIFY', true); return; }
-            if (themeId === 'winamp_classic') {
-                setShellFlags(false, false);
-                WinampWorkspace.attach();
-                return;
-            }
-            if (themeId === 'winamp_gold' || themeId === 'winamp_alien' ||
+            if (themeId === 'winamp_classic' || themeId === 'winamp_gold' || themeId === 'winamp_alien' ||
                 themeId === 'cassette_walkman' || themeId === 'ipod_2004' || themeId === 'synth_mpc' || themeId === 'synthwave_84') {
                 buildRadioBarShell(root, THEMES[themeId].name, false);
                 return;
@@ -2911,7 +2906,7 @@
             win98StartOpen = false;
             if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
             closeExamineModal();
-            WinampWorkspace.detach();
+            CanvasStage.detach();
             if (rootEl) rootEl.innerHTML = '';
             setShellFlags(false, false);
         }
@@ -2935,35 +2930,83 @@
     })();
 
     // =========================================================================
-    // ПОЛНОЭКРАННЫЙ ИНТЕРФЕЙС WINAMP (Плеер + Эквалайзер-Радио + Плейлист)
+    // CANVAS STAGE — ПОЛНОЭКРАННЫЙ ХОЛСТ «ЧИСТЫЙ ЛИСТ» ДЛЯ ВСЕХ 50 ТЕМ
     // =========================================================================
-    var WinampWorkspace = (function () {
-        var wsEl = null;
+    var CanvasStage = (function () {
+        var canvas = null;
+        var ctx = null;
         var restoreBtn = null;
         var active = false;
         var minimized = false;
-        var repeatOn = true;
-        var paused = false;
+        var rafId = null;
         var observer = null;
-        var eqTimer = null;
         var syncTimer = null;
-        var catIndex = 0;
-        var filmIndex = 0;
-        var categories = [];
-        var menuSources = [];
-        var eqBands = [68, 76, 62, 48, 54, 65, 74, 80, 72, 66];
-        var eqOpen = true;
-        var plOpen = true;
         var keysBound = false;
 
-        var ui = {};
+        var catIndex = 0;
+        var filmIndex = 0;
+        var scrollPos = 0;
+        var repeatOn = true;
+        var paused = false;
+        var win98Start = false;
+        var pipAmber = false;
+        var examineOpen = false;
+        var eqBands = [0.68, 0.78, 0.62, 0.46, 0.54, 0.65, 0.74, 0.82, 0.72, 0.64];
+        var peakDots = [];
+        for (var p = 0; p < 18; p++) peakDots.push(0.2);
 
-        function el(tag, cls, text) {
-            var n = document.createElement(tag);
-            if (cls) n.className = cls;
-            if (typeof text !== 'undefined' && text !== null) n.textContent = text;
-            return n;
+        var categories = [];
+        var menuSources = [];
+        var hitZones = [];
+        var hoveredId = '';
+        var mouseX = 0.5;
+        var mouseY = 0.5;
+        var mousePx = -999;
+        var mousePy = -999;
+        var lastTick = 0;
+        var tSec = 0;
+
+        /* ── Кэш постеров и текстур ── */
+        var imgCache = {};
+        var imgOrder = [];
+        function getImg(url) {
+            if (!url) return null;
+            if (imgCache[url]) return imgCache[url];
+            var entry = { img: null, ready: false, failed: false };
+            imgCache[url] = entry;
+            imgOrder.push(url);
+            if (imgOrder.length > 90) {
+                var old = imgOrder.shift();
+                delete imgCache[old];
+            }
+            try {
+                var im = new Image();
+                im.onload = function () { entry.ready = true; };
+                im.onerror = function () { entry.failed = true; };
+                im.src = url;
+                entry.img = im;
+            } catch (e) { entry.failed = true; }
+            return entry;
         }
+
+        /* ── Карта архитектур для всех 50 тем ── */
+        var ARCH_MAP = {
+            winamp_classic: 'winamp', winamp_gold: 'winamp', winamp_alien: 'winamp',
+            silent_hill: 'silent_hill',
+            pipboy_3000: 'pipboy', crt_trinitron: 'pipboy',
+            matrix_terminal: 'cyber', cyber_netrunner: 'cyber', synthwave_84: 'cyber', portal_aperture: 'cyber', blueprint_cad: 'cyber',
+            deep_abyss: 'radar', nasa_mission: 'radar', lcars_trek: 'radar',
+            polaroid_studio: 'tabletop', tarot_arcana: 'tabletop', manga_ink: 'tabletop', vintage_newspaper: 'tabletop',
+            gameboy_dmg: 'hardware', ipod_2004: 'hardware', cassette_walkman: 'hardware', vhs_club: 'hardware', synth_mpc: 'hardware', app_spotify: 'hardware',
+            app_win98: 'desktop', app_macos_aqua: 'desktop', app_discord: 'desktop', app_telegram: 'desktop',
+            app_netflix: 'stream', app_youtube: 'stream', app_steam: 'stream', app_ps5: 'stream', app_switch: 'stream', app_appletv: 'stream', app_tiktok: 'stream'
+        };
+
+        function getArch(themeId) {
+            return ARCH_MAP[themeId] || 'craft';
+        }
+
+        function pad2(n) { return n < 10 ? ('0' + n) : String(n); }
 
         function setClass(node, cls, on) {
             if (!node || !node.classList) return;
@@ -2971,10 +3014,8 @@
             else node.classList.remove(cls);
         }
 
-        function pad2(n) { return n < 10 ? ('0' + n) : String(n); }
-
         function isCatalogScreen() {
-            if (!document.body || getSavedTheme() !== 'winamp_classic') return false;
+            if (!document.body) return false;
             if (!readFlag('radical_theme_shells', true)) return false;
             if (document.querySelector('.wrap__content .full-start, .wrap__content .full-start-new, .wrap__content .rt-gal, .player, .settings')) return false;
             if (document.querySelector('.modal, .selectbox')) return false;
@@ -3020,14 +3061,14 @@
                 var catName = tNode ? String(tNode.textContent || '').trim() : ('Категория ' + (i + 1));
                 var list = [];
                 for (var j = 0; j < cards.length; j++) list.push(readCardData(cards[j], j));
-                cats.push({ name: catName, films: list, lineEl: lines[i] });
+                cats.push({ name: catName, films: list });
             }
             if (!cats.length) {
                 var flat = document.querySelectorAll('.wrap__content .card');
                 if (flat.length) {
                     var fl = [];
                     for (var k = 0; k < flat.length; k++) fl.push(readCardData(flat[k], k));
-                    cats.push({ name: 'Плейлист фильмов', films: fl, lineEl: null });
+                    cats.push({ name: 'Каталог', films: fl });
                 }
             }
             categories = cats;
@@ -3044,12 +3085,9 @@
             menuSources = srcs;
         }
 
-        function getActiveCategory() {
-            return categories[catIndex] || null;
-        }
-
-        function getSelectedFilm() {
-            var cat = getActiveCategory();
+        function getCat() { return categories[catIndex] || null; }
+        function getFilm() {
+            var cat = getCat();
             if (!cat || !cat.films.length) return null;
             if (filmIndex >= cat.films.length) filmIndex = 0;
             if (filmIndex < 0) filmIndex = 0;
@@ -3061,27 +3099,57 @@
             var all = document.querySelectorAll('.wrap__content .card.focus');
             for (var i = 0; i < all.length; i++) all[i].classList.remove('focus');
             film.el.classList.add('focus');
-            try {
-                if (typeof $ !== 'undefined') $(film.el).trigger('hover:focus');
-            } catch (e) {}
+            try { if (typeof $ !== 'undefined') $(film.el).trigger('hover:focus'); } catch (e) {}
             FocusTracker.scan();
         }
 
         function activateFilm(film) {
             if (!film || !film.el) return;
-            SoundEngine.play('select', 'winamp_classic');
+            SoundEngine.play('select', getSavedTheme());
             syncFocusToCard(film);
             try {
-                if (typeof $ !== 'undefined') {
-                    $(film.el).trigger('hover:enter');
-                    return;
-                }
+                if (typeof $ !== 'undefined') { $(film.el).trigger('hover:enter'); return; }
             } catch (e) {}
             try { film.el.click(); } catch (e2) {}
         }
 
+        function selectFilm(idx, shouldOpen) {
+            var cat = getCat();
+            if (!cat || !cat.films.length) return;
+            var n = cat.films.length;
+            if (idx < 0) idx = repeatOn ? (n - 1) : 0;
+            if (idx >= n) idx = repeatOn ? 0 : (n - 1);
+            filmIndex = idx;
+            paused = false;
+            SoundEngine.play('focus', getSavedTheme());
+            var f = getFilm();
+            syncFocusToCard(f);
+            if (shouldOpen && f) activateFilm(f);
+            else drawOnce();
+        }
+
+        function stepCategory(delta) {
+            if (categories.length > 1) {
+                catIndex = (catIndex + delta + categories.length) % categories.length;
+                filmIndex = 0;
+                scrollPos = 0;
+                SoundEngine.play('select', getSavedTheme());
+                syncFocusToCard(getFilm());
+                drawOnce();
+                return;
+            }
+            if (menuSources.length > 1) {
+                var cur = 0;
+                for (var i = 0; i < menuSources.length; i++) {
+                    if (menuSources[i].el.classList.contains('active') || menuSources[i].el.classList.contains('focus')) { cur = i; break; }
+                }
+                var nxt = (cur + delta + menuSources.length) % menuSources.length;
+                try { menuSources[nxt].el.click(); } catch (e) {}
+            }
+        }
+
         function triggerLampa(act) {
-            SoundEngine.play('select', 'winamp_classic');
+            SoundEngine.play('select', getSavedTheme());
             try {
                 if (act === 'gallery') { openGallery(); return; }
                 if (act === 'menu') {
@@ -3093,490 +3161,1310 @@
                     if (window.Lampa && Lampa.Search && typeof Lampa.Search.open === 'function') { Lampa.Search.open(); return; }
                     var sb = document.querySelector('.head__action.open--search, .head__action[data-action="search"]');
                     if (sb) sb.click();
+                    return;
+                }
+                if (act === 'minimize') {
+                    minimized = true;
+                    updateVisibility();
                 }
             } catch (e) {}
         }
 
-        function selectFilm(idx, shouldOpen) {
-            var cat = getActiveCategory();
-            if (!cat || !cat.films.length) return;
-            var n = cat.films.length;
-            if (idx < 0) idx = repeatOn ? (n - 1) : 0;
-            if (idx >= n) idx = repeatOn ? 0 : (n - 1);
-            filmIndex = idx;
-            paused = false;
-            SoundEngine.play('focus', 'winamp_classic');
-            var film = getSelectedFilm();
-            syncFocusToCard(film);
-            renderPlayerState();
-            renderPlaylistRows();
-            if (shouldOpen && film) activateFilm(film);
+        /* ── Геометрия, хиты и примитивы рисования ── */
+        function addHit(id, x, y, w, h, fn, isCircle) {
+            hitZones.push({ id: id, x: x, y: y, w: w, h: h, fn: fn, circle: !!isCircle });
         }
 
-        function stepCategory(delta) {
-            if (categories.length > 1) {
-                catIndex = (catIndex + delta + categories.length) % categories.length;
-                filmIndex = 0;
-                SoundEngine.play('select', 'winamp_classic');
-                renderCategories();
-                renderPlaylistRows();
-                selectFilm(0, false);
-                return;
-            }
-            if (menuSources.length > 1) {
-                var curIdx = 0;
-                for (var i = 0; i < menuSources.length; i++) {
-                    if (menuSources[i].el.classList.contains('active') || menuSources[i].el.classList.contains('focus')) { curIdx = i; break; }
+        function findHit(px, py) {
+            for (var i = hitZones.length - 1; i >= 0; i--) {
+                var hz = hitZones[i];
+                if (hz.circle) {
+                    var dx = px - hz.x, dy = py - hz.y;
+                    if (dx * dx + dy * dy <= hz.w * hz.w) return hz;
+                } else {
+                    if (px >= hz.x && px <= hz.x + hz.w && py >= hz.y && py <= hz.y + hz.h) return hz;
                 }
-                var nextIdx = (curIdx + delta + menuSources.length) % menuSources.length;
-                try { menuSources[nextIdx].el.click(); } catch (e) {}
             }
+            return null;
         }
 
-        function renderPlayerState() {
-            if (!ui.marquee) return;
-            var cat = getActiveCategory();
-            var film = getSelectedFilm();
-            var total = cat ? cat.films.length : 0;
+        function rrect(x, y, w, h, r) {
+            var rad = Math.min(r || 0, w / 2, h / 2);
+            ctx.beginPath();
+            ctx.moveTo(x + rad, y);
+            ctx.lineTo(x + w - rad, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+            ctx.lineTo(x + w, y + h - rad);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+            ctx.lineTo(x + rad, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+            ctx.lineTo(x, y + rad);
+            ctx.quadraticCurveTo(x, y, x + rad, y);
+            ctx.closePath();
+        }
 
-            if (film) {
-                var meta = [];
-                if (film.year) meta.push(film.year);
-                if (film.vote) meta.push('★ ' + film.vote);
-                ui.marquee.textContent = pad2(filmIndex + 1) + '. ' + film.title + (meta.length ? (' [' + meta.join(' · ') + ']') : '') + '  ***  ' + (cat ? cat.name : '');
-                if (ui.timer) ui.timer.textContent = paused ? '--:--' : (pad2(filmIndex + 1) + ':' + pad2(total));
-                if (ui.poster) {
-                    if (film.img) { ui.poster.src = film.img; ui.poster.style.display = 'block'; }
-                    else ui.poster.style.display = 'none';
-                }
-                if (ui.seek) {
-                    ui.seek.max = Math.max(0, total - 1);
-                    ui.seek.value = filmIndex;
-                }
+        function bevel(x, y, w, h, fill, light, dark, pressed) {
+            ctx.fillStyle = fill;
+            ctx.fillRect(x, y, w, h);
+            ctx.strokeStyle = pressed ? dark : light;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x, y + h); ctx.lineTo(x, y); ctx.lineTo(x + w, y);
+            ctx.stroke();
+            ctx.strokeStyle = pressed ? light : dark;
+            ctx.beginPath();
+            ctx.moveTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.lineTo(x, y + h);
+            ctx.stroke();
+        }
+
+        function textFit(txt, x, y, maxW, font, color, align) {
+            ctx.save();
+            if (font) ctx.font = font;
+            ctx.fillStyle = color || '#fff';
+            ctx.textAlign = align || 'left';
+            ctx.textBaseline = 'middle';
+            var s = String(txt || '');
+            if (maxW > 0 && ctx.measureText) {
+                while (s.length > 3 && ctx.measureText(s).width > maxW) s = s.slice(0, -1);
+                if (s !== String(txt || '') && s.length > 3) s = s.slice(0, -2) + '…';
+            }
+            ctx.fillText(s, x, y);
+            ctx.restore();
+        }
+
+        function drawPoster(url, x, y, w, h, radius, accent) {
+            ctx.save();
+            rrect(x, y, w, h, radius || 4);
+            ctx.clip();
+            var entry = getImg(url);
+            if (entry && entry.ready && entry.img) {
+                try {
+                    var iw = entry.img.naturalWidth || w;
+                    var ih = entry.img.naturalHeight || h;
+                    var sc = Math.max(w / iw, h / ih);
+                    var dw = iw * sc, dh = ih * sc;
+                    ctx.drawImage(entry.img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+                } catch (e) {}
             } else {
-                ui.marquee.textContent = 'WINAMP 2.91 // NO FILMS LOADED';
-                if (ui.timer) ui.timer.textContent = '00:00';
-                if (ui.poster) ui.poster.style.display = 'none';
+                var grd = ctx.createLinearGradient(x, y, x + w, y + h);
+                grd.addColorStop(0, '#141923');
+                grd.addColorStop(1, '#263042');
+                ctx.fillStyle = grd;
+                ctx.fillRect(x, y, w, h);
+                ctx.fillStyle = hexToRgba(accent || '#ffffff', 0.4);
+                ctx.font = 'bold ' + Math.max(12, Math.round(w * 0.25)) + 'px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('🎬', x + w / 2, y + h / 2);
             }
-
-            if (ui.catBadge) ui.catBadge.textContent = cat ? ('[' + cat.name + ' · ' + total + ']') : '[EMPTY]';
-            if (ui.plCount) ui.plCount.textContent = pad2(filmIndex + 1) + ' / ' + pad2(total);
-            if (ui.repBtn) setClass(ui.repBtn, 'is-on', repeatOn);
-            if (ui.eqToggle) setClass(ui.eqToggle, 'is-on', eqOpen);
-            if (ui.plToggle) setClass(ui.plToggle, 'is-on', plOpen);
-            if (ui.eqWin) ui.eqWin.style.display = eqOpen ? 'flex' : 'none';
-            if (ui.plWin) ui.plWin.style.display = plOpen ? 'flex' : 'none';
-
-            renderRadioState();
+            ctx.restore();
         }
 
-        function renderRadioState() {
-            if (!ui.eqPower) return;
-            var on = RadioPlayer.isPlaying();
+        function drawSysStrip(w, accent, textCol, bgCol, y) {
+            var topY = y || 10;
+            var btns = [
+                { id: 'sys_menu', lbl: '☰ Меню', act: 'menu' },
+                { id: 'sys_search', lbl: '🔍 Поиск', act: 'search' },
+                { id: 'sys_gal', lbl: '🎨 50 Тем', act: 'gallery' },
+                { id: 'sys_min', lbl: '📺 Lampa', act: 'minimize' }
+            ];
+            var bw = 78, bh = 26, gap = 6;
+            var sx = w - 14 - btns.length * (bw + gap) + gap;
+            for (var i = 0; i < btns.length; i++) {
+                (function (b, bx) {
+                    var hov = hoveredId === b.id;
+                    rrect(bx, topY, bw, bh, 6);
+                    ctx.fillStyle = hov ? accent : (bgCol || 'rgba(10,14,22,0.78)');
+                    ctx.fill();
+                    ctx.strokeStyle = accent;
+                    ctx.lineWidth = 1;
+                    ctx.stroke();
+                    textFit(b.lbl, bx + bw / 2, topY + bh / 2, bw - 8, 'bold 11px sans-serif', hov ? '#000' : (textCol || '#fff'), 'center');
+                    addHit(b.id, bx, topY, bw, bh, function () { triggerLampa(b.act); });
+                })(btns[i], sx + i * (bw + gap));
+            }
+        }
+
+        function drawCatStrip(x, y, w, h, accent, bgCol, textCol) {
+            var btnW = 28;
+            rrect(x, y, btnW, h, 4);
+            ctx.fillStyle = hoveredId === 'cat_prev' ? accent : bgCol;
+            ctx.fill();
+            ctx.strokeStyle = accent; ctx.stroke();
+            textFit('⏮', x + btnW / 2, y + h / 2, 24, 'bold 12px sans-serif', hoveredId === 'cat_prev' ? '#000' : textCol, 'center');
+            addHit('cat_prev', x, y, btnW, h, function () { stepCategory(-1); });
+
+            var rx = x + w - btnW;
+            rrect(rx, y, btnW, h, 4);
+            ctx.fillStyle = hoveredId === 'cat_next' ? accent : bgCol;
+            ctx.fill();
+            ctx.strokeStyle = accent; ctx.stroke();
+            textFit('⏭', rx + btnW / 2, y + h / 2, 24, 'bold 12px sans-serif', hoveredId === 'cat_next' ? '#000' : textCol, 'center');
+            addHit('cat_next', rx, y, btnW, h, function () { stepCategory(1); });
+
+            var cx = x + btnW + 6;
+            var cw = w - btnW * 2 - 12;
+            var cat = getCat();
+            var label = cat ? (cat.name + '  (' + (filmIndex + 1) + '/' + cat.films.length + ')') : 'Категория';
+            rrect(cx, y, cw, h, 4);
+            ctx.fillStyle = bgCol; ctx.fill();
+            ctx.strokeStyle = hexToRgba(accent, 0.5); ctx.stroke();
+            textFit(label, cx + cw / 2, y + h / 2, cw - 12, 'bold 12px monospace', accent, 'center');
+        }
+
+        function drawBtn(id, x, y, w, h, label, bg, fg, border) {
+            var hov = hoveredId === id;
+            rrect(x, y, w, h, 5);
+            ctx.fillStyle = hov ? (border || '#fff') : (bg || 'rgba(255,255,255,0.12)');
+            ctx.fill();
+            ctx.strokeStyle = border || 'rgba(255,255,255,0.35)';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+            textFit(label, x + w / 2, y + h / 2, w - 8, 'bold 12px sans-serif', hov ? '#000' : (fg || '#fff'), 'center');
+            return id;
+        }
+
+        /* =====================================================================
+           1. WINAMP 2.91 (Main Player + Equalizer Radio + Playlist w/ Posters)
+           ===================================================================== */
+        function renderWinamp(w, h, orient, themeId, t) {
+            var pal = themeId === 'winamp_gold'
+                ? { win: '#3d3017', bar: '#7a5a18', lcd: '#120c04', fg: '#ffd56b', hi: '#ffeaa0', sel: '#7c5308', light: '#b38b36', dark: '#171106' }
+                : (themeId === 'winamp_alien'
+                    ? { win: '#1b2621', bar: '#184f39', lcd: '#030d09', fg: '#39ff9c', hi: '#c7ffe3', sel: '#0b5c39', light: '#479470', dark: '#060c09' }
+                    : { win: '#282d3a', bar: '#1e3a7a', lcd: '#040a06', fg: '#00ff55', hi: '#ffd25a', sel: '#0b2b8a', light: '#7b859d', dark: '#0d1016' });
+
+            // Milkdrop subtle plasma background
+            var bgGrd = ctx.createRadialGradient(w * 0.3, h * 0.3, 40, w * 0.5, h * 0.5, Math.max(w, h));
+            bgGrd.addColorStop(0, hexToRgba(pal.bar, 0.36));
+            bgGrd.addColorStop(1, '#07090e');
+            ctx.fillStyle = bgGrd;
+            ctx.fillRect(0, 0, w, h);
+
+            var pad = 12;
+            var vert = orient === 'v' || w < 780;
+            var leftW = vert ? (w - pad * 2) : Math.min(490, Math.max(360, Math.round(w * 0.44)));
+            var mainH = vert ? 210 : Math.min(265, Math.round(h * 0.45));
+            var eqH = vert ? 185 : (h - pad * 3 - mainH);
+            var plX = vert ? pad : (pad * 2 + leftW);
+            var plY = vert ? (pad * 3 + mainH + eqH) : pad;
+            var plW = vert ? (w - pad * 2) : (w - plX - pad);
+            var plH = vert ? Math.max(180, h - plY - pad) : (h - pad * 2);
+
+            function drawTitleBar(wx, wy, ww, title, badge) {
+                var barG = ctx.createLinearGradient(wx, wy, wx + ww, wy);
+                barG.addColorStop(0, pal.bar);
+                barG.addColorStop(1, pal.win);
+                ctx.fillStyle = barG;
+                ctx.fillRect(wx + 2, wy + 2, ww - 4, 22);
+                textFit(title, wx + 10, wy + 13, 210, 'bold 11px Tahoma,monospace', pal.hi, 'left');
+                ctx.strokeStyle = hexToRgba(pal.hi, 0.45);
+                for (var l = 0; l < 3; l++) {
+                    ctx.beginPath();
+                    ctx.moveTo(wx + 195, wy + 8 + l * 4);
+                    ctx.lineTo(wx + ww - (badge ? 160 : 85), wy + 8 + l * 4);
+                    ctx.stroke();
+                }
+                if (badge) textFit(badge, wx + ww - 12, wy + 13, 145, 'bold 10px monospace', pal.fg, 'right');
+            }
+
+            /* ── WINDOW 1: WINAMP MAIN ── */
+            var mx = pad, my = pad;
+            bevel(mx, my, leftW, mainH, pal.win, pal.light, pal.dark);
+            drawTitleBar(mx, my, leftW, '⚡ WINAMP 2.91', null);
+            var mSys = [
+                { id: 'wa_menu', lbl: '☰', act: 'menu' },
+                { id: 'wa_gal', lbl: '🎨', act: 'gallery' },
+                { id: 'wa_min', lbl: '—', act: 'minimize' }
+            ];
+            for (var ms = 0; ms < mSys.length; ms++) {
+                (function (b, bx) {
+                    bevel(bx, my + 4, 20, 17, hoveredId === b.id ? pal.fg : pal.win, pal.light, pal.dark);
+                    textFit(b.lbl, bx + 10, my + 12, 18, 'bold 11px sans-serif', hoveredId === b.id ? '#000' : '#fff', 'center');
+                    addHit(b.id, bx, my + 4, 20, 17, function () { triggerLampa(b.act); });
+                })(mSys[ms], mx + leftW - 72 + ms * 22);
+            }
+
+            var cat = getCat();
+            var film = getFilm();
+            var totalFilms = cat ? cat.films.length : 0;
+
+            // LCD left: Clock + Spectrum
+            var lx = mx + 10, ly = my + 32, lw = 128, lh = 94;
+            bevel(lx, ly, lw, lh, pal.lcd, pal.dark, pal.light, true);
+            textFit(paused ? '⏸ PAUSED' : '▶ PLAYING', lx + 8, ly + 13, 110, 'bold 10px monospace', pal.fg, 'left');
+            textFit(paused ? '--:--' : (pad2(filmIndex + 1) + ':' + pad2(totalFilms)), lx + 8, ly + 35, 112, 'bold 26px Consolas,monospace', pal.fg, 'left');
+            var radioOn = RadioPlayer.isPlaying();
+            for (var sb = 0; sb < 18; sb++) {
+                var targetH = radioOn ? (0.28 + Math.abs(Math.sin(tSec * 7 + sb * 0.7)) * 0.68) : (paused ? 0.08 : (0.14 + Math.abs(Math.sin(tSec * 2.5 + sb * 0.5)) * 0.28));
+                if (targetH > peakDots[sb]) peakDots[sb] = targetH;
+                else peakDots[sb] = Math.max(0.08, peakDots[sb] - 0.015);
+                var bx = lx + 7 + sb * 6.3, bh = Math.round(targetH * 36), by = ly + lh - 6;
+                var spG = ctx.createLinearGradient(0, by - 36, 0, by);
+                spG.addColorStop(0, '#ff3b30'); spG.addColorStop(0.4, '#ffd25a'); spG.addColorStop(1, pal.fg);
+                ctx.fillStyle = spG;
+                ctx.fillRect(bx, by - bh, 4.5, bh);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(bx, by - Math.round(peakDots[sb] * 36) - 2, 4.5, 2);
+            }
+
+            // LCD right: Mini Poster + Scrolling Marquee + Pills
+            var rx = lx + lw + 8, rw = leftW - lw - 28;
+            bevel(rx, ly, rw, 50, pal.lcd, pal.dark, pal.light, true);
+            if (film && film.img) drawPoster(film.img, rx + 5, ly + 5, 28, 40, 2, pal.fg);
+            var mqText = film ? (pad2(filmIndex + 1) + '. ' + film.title + (film.vote ? ' [★' + film.vote + ']' : '')) : 'NO MOVIES';
+            textFit(mqText, rx + (film && film.img ? 40 : 8), ly + 17, rw - 46, 'bold 12px Consolas,monospace', pal.fg, 'left');
+            textFit(cat ? ('CAT: ' + cat.name) : '', rx + (film && film.img ? 40 : 8), ly + 36, rw - 46, '10px monospace', pal.hi, 'left');
+
+            // Bitrate pills
+            var pills = ['128 kbps', '44 kHz', 'STEREO'];
+            for (var pi = 0; pi < pills.length; pi++) {
+                var px = rx + pi * 58;
+                bevel(px, ly + 56, 54, 16, pal.lcd, pal.dark, pal.light, true);
+                textFit(pills[pi], px + 27, ly + 64, 50, 'bold 9px monospace', pi === 2 ? pal.hi : pal.fg, 'center');
+            }
+
+            // Sliders: VOL & FILM SEEK
+            var sly = ly + 77;
+            var volW = Math.round(rw * 0.42);
+            textFit('VOL', rx, sly + 8, 26, 'bold 9px monospace', '#cfd6e6', 'left');
+            bevel(rx + 26, sly + 3, volW - 28, 10, pal.lcd, pal.dark, pal.light, true);
+            var vRatio = RadioPlayer.getVolume();
+            bevel(rx + 26 + vRatio * (volW - 38), sly + 1, 10, 14, pal.fg, pal.light, pal.dark);
+            addHit('wa_vol', rx + 26, sly, volW - 28, 16, function (px, py, hz) {
+                RadioPlayer.setVolume(Math.max(0, Math.min(1, (px - hz.x) / hz.w)));
+            });
+
+            var skX = rx + volW + 6, skW = rw - volW - 6;
+            textFit('FILM', skX, sly + 8, 30, 'bold 9px monospace', '#cfd6e6', 'left');
+            bevel(skX + 30, sly + 3, skW - 32, 10, pal.lcd, pal.dark, pal.light, true);
+            var fRatio = totalFilms > 1 ? (filmIndex / (totalFilms - 1)) : 0;
+            bevel(skX + 30 + fRatio * (skW - 42), sly + 1, 12, 14, pal.hi, pal.light, pal.dark);
+            addHit('wa_seek', skX + 30, sly, skW - 32, 16, function (px, py, hz) {
+                if (totalFilms > 1) selectFilm(Math.round(((px - hz.x) / hz.w) * (totalFilms - 1)), false);
+            });
+
+            // Transport Deck
+            var dy = my + mainH - 44;
+            var deck = [
+                { id: 'wa_pcat', lbl: '⏮', fn: function () { stepCategory(-1); } },
+                { id: 'wa_prev', lbl: '⏪', fn: function () { selectFilm(filmIndex - 1, false); } },
+                { id: 'wa_play', lbl: '▶ PLAY', w: 62, hi: true, fn: function () { activateFilm(getFilm()); } },
+                { id: 'wa_pause', lbl: '⏸', fn: function () { paused = !paused; if (RadioPlayer.isPlaying()) RadioPlayer.stop(); } },
+                { id: 'wa_stop', lbl: '■', fn: function () { RadioPlayer.stop(); selectFilm(0, false); } },
+                { id: 'wa_next', lbl: '⏩', fn: function () { selectFilm(filmIndex + 1, false); } },
+                { id: 'wa_ncat', lbl: '⏭', fn: function () { stepCategory(1); } },
+                { id: 'wa_ejec', lbl: '⏏', fn: function () { triggerLampa('search'); } },
+                { id: 'wa_shuf', lbl: 'SHUF', w: 40, fn: function () { if (totalFilms) selectFilm(Math.floor(Math.random() * totalFilms), false); } },
+                { id: 'wa_rep', lbl: 'REP', w: 36, on: repeatOn, fn: function () { repeatOn = !repeatOn; } }
+            ];
+            var curX = mx + 10;
+            var stdW = Math.max(24, Math.floor((leftW - 20 - 138 - 9 * 3) / 7));
+            for (var dk = 0; dk < deck.length; dk++) {
+                (function (b, bx, bw) {
+                    var hov = hoveredId === b.id;
+                    bevel(bx, dy, bw, 30, b.hi ? '#15592c' : (hov ? pal.bar : pal.win), pal.light, pal.dark, b.on);
+                    textFit(b.lbl, bx + bw / 2, dy + 15, bw - 4, 'bold 11px sans-serif', (b.hi || b.on || hov) ? pal.fg : '#fff', 'center');
+                    addHit(b.id, bx, dy, bw, 30, b.fn);
+                })(deck[dk], curX, deck[dk].w || stdW);
+                curX += (deck[dk].w || stdW) + 3;
+            }
+
+            /* ── WINDOW 2: EQUALIZER + LIVE RADIO ── */
+            var ex = pad, ey = pad * 2 + mainH;
+            bevel(ex, ey, leftW, eqH, pal.win, pal.light, pal.dark);
+            drawTitleBar(ex, ey, leftW, 'WINAMP EQUALIZER · RADIO', radioOn ? '● ON AIR' : '○ OFF');
+
             var st = RadioPlayer.currentStation();
-            setClass(ui.eqPower, 'is-on', on);
-            ui.eqPower.textContent = on ? 'ON' : 'OFF';
-            if (ui.eqStation) {
-                ui.eqStation.textContent = on ? ('📻 ON AIR: ' + st.name + ' (' + st.genre + ')') : ('📻 RADIO OFF · ' + st.name);
-            }
-            if (ui.stBtns) {
-                var curI = RadioPlayer.getStationIndex();
-                for (var i = 0; i < ui.stBtns.length; i++) {
-                    setClass(ui.stBtns[i], 'is-on', i === curI && on);
-                }
-            }
-        }
+            var rY = ey + 30;
+            bevel(ex + 10, rY, 46, 24, radioOn ? '#0c4a22' : pal.win, pal.light, pal.dark, radioOn);
+            textFit(radioOn ? 'ON' : 'OFF', ex + 33, rY + 12, 40, 'bold 11px monospace', radioOn ? pal.fg : '#ff6b6b', 'center');
+            addHit('eq_pwr', ex + 10, rY, 46, 24, function () { SoundEngine.play('select', themeId); RadioPlayer.toggle(); });
 
-        function renderCategories() {
-            if (!ui.catTabs) return;
-            ui.catTabs.innerHTML = '';
-            for (var i = 0; i < categories.length; i++) {
-                (function (idx, cat) {
-                    var b = el('button', 'rt-wa-cat' + (idx === catIndex ? ' is-on' : ''), cat.name + ' (' + cat.films.length + ')');
-                    b.type = 'button';
-                    b.addEventListener('click', function () {
-                        catIndex = idx;
-                        filmIndex = 0;
-                        SoundEngine.play('select', 'winamp_classic');
-                        renderCategories();
-                        renderPlaylistRows();
-                        selectFilm(0, false);
-                    });
-                    ui.catTabs.appendChild(b);
-                })(i, categories[i]);
-            }
-            if (ui.srcTabs) {
-                ui.srcTabs.innerHTML = '';
-                var maxSrc = Math.min(menuSources.length, 7);
-                for (var m = 0; m < maxSrc; m++) {
-                    (function (src) {
-                        var sb = el('button', 'rt-wa-src' + (src.el.classList.contains('active') ? ' is-on' : ''), src.label);
-                        sb.type = 'button';
-                        sb.addEventListener('click', function () {
-                            SoundEngine.play('select', 'winamp_classic');
-                            try { src.el.click(); } catch (e) {}
-                            setTimeout(refreshWorkspace, 250);
-                        });
-                        ui.srcTabs.appendChild(sb);
-                    })(menuSources[m]);
-                }
-            }
-        }
+            bevel(ex + 60, rY, 26, 24, pal.win, pal.light, pal.dark);
+            textFit('◄', ex + 73, rY + 12, 20, 'bold 11px sans-serif', '#fff', 'center');
+            addHit('eq_prev', ex + 60, rY, 26, 24, function () { RadioPlayer.prev(); if (!RadioPlayer.isPlaying()) RadioPlayer.play(RadioPlayer.getStationIndex()); });
 
-        function renderPlaylistRows() {
-            if (!ui.plList) return;
-            ui.plList.innerHTML = '';
-            var cat = getActiveCategory();
-            if (!cat || !cat.films.length) {
-                ui.plList.appendChild(el('div', 'rt-wa-empty', 'Список пуст — выберите категорию или нажмите + ПОИСК'));
-                return;
-            }
-            for (var i = 0; i < cat.films.length; i++) {
-                (function (idx, film) {
-                    var row = el('div', 'rt-wa-row' + (idx === filmIndex ? ' is-selected' : ''));
-                    var num = el('span', 'rt-wa-row__num', pad2(idx + 1) + '.');
+            bevel(ex + 89, rY, 26, 24, pal.win, pal.light, pal.dark);
+            textFit('►', ex + 102, rY + 12, 20, 'bold 11px sans-serif', '#fff', 'center');
+            addHit('eq_next', ex + 89, rY, 26, 24, function () { RadioPlayer.next(); if (!RadioPlayer.isPlaying()) RadioPlayer.play(RadioPlayer.getStationIndex()); });
 
-                    var thumbWrap = el('span', 'rt-wa-row__thumb');
-                    if (film.img) {
-                        var img = document.createElement('img');
-                        img.src = film.img;
-                        img.alt = '';
-                        thumbWrap.appendChild(img);
-                    } else {
-                        thumbWrap.textContent = '🎬';
-                    }
+            bevel(ex + 120, rY, leftW - 130, 24, pal.lcd, pal.dark, pal.light, true);
+            textFit('📻 ' + st.name + ' (' + st.genre + ')', ex + 126, rY + 12, leftW - 142, 'bold 11px monospace', pal.fg, 'left');
 
-                    var title = el('span', 'rt-wa-row__title', film.title);
-                    var info = el('span', 'rt-wa-row__meta', (film.year ? (film.year + ' ') : '') + (film.vote ? ('★' + film.vote) : ''));
-
-                    var playRowBtn = el('button', 'rt-wa-row__play', '▶');
-                    playRowBtn.type = 'button';
-                    playRowBtn.title = 'Открыть карточку фильма';
-                    playRowBtn.addEventListener('click', function (ev) {
-                        ev.stopPropagation();
-                        selectFilm(idx, true);
-                    });
-
-                    row.appendChild(num);
-                    row.appendChild(thumbWrap);
-                    row.appendChild(title);
-                    row.appendChild(info);
-                    row.appendChild(playRowBtn);
-
-                    row.addEventListener('click', function () {
-                        if (idx === filmIndex) activateFilm(film);
-                        else selectFilm(idx, false);
-                    });
-                    row.addEventListener('dblclick', function () {
-                        selectFilm(idx, true);
-                    });
-
-                    ui.plList.appendChild(row);
-                    if (idx === filmIndex) {
-                        try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {}
-                    }
-                })(i, cat.films[i]);
-            }
-        }
-
-        function startEqAnimation() {
-            if (eqTimer) clearInterval(eqTimer);
-            if (isWeakDevice() || !readFlag('radical_theme_anim', true)) return;
-            eqTimer = setInterval(function () {
-                if (!active || minimized || !ui.specBars) return;
-                var radioOn = RadioPlayer.isPlaying();
-                for (var i = 0; i < ui.specBars.length; i++) {
-                    var h = radioOn ? (24 + Math.floor(Math.random() * 76)) : (paused ? 8 : (12 + Math.floor(Math.random() * 34)));
-                    ui.specBars[i].style.height = h + '%';
-                }
-                if (ui.eqLedBars) {
-                    for (var j = 0; j < ui.eqLedBars.length; j++) {
-                        var lv = radioOn ? Math.max(15, Math.min(98, eqBands[j] + Math.floor(Math.random() * 28 - 14))) : eqBands[j];
-                        ui.eqLedBars[j].style.height = lv + '%';
-                    }
-                }
-            }, 150);
-        }
-
-        function buildDOM() {
-            if (wsEl && wsEl.parentNode) return wsEl;
-            wsEl = el('div', 'rt-wa-ws');
-            wsEl.id = 'rt-winamp-ws';
-
-            var leftCol = el('div', 'rt-wa-col-left');
-            var rightCol = el('div', 'rt-wa-col-right');
-
-            /* ── WINDOW 1: MAIN WINAMP PLAYER ── */
-            var mainWin = el('div', 'rt-wa-win rt-wa-main');
-            var mHdr = el('div', 'rt-wa-titlebar');
-            mHdr.appendChild(el('span', 'rt-wa-titlebar__logo', '⚡ WINAMP'));
-            mHdr.appendChild(el('span', 'rt-wa-titlebar__lines'));
-            var mBtns = el('div', 'rt-wa-winbtns');
-            var minBtn = el('button', 'rt-wa-wbtn', '—');
-            minBtn.type = 'button';
-            minBtn.title = 'Свернуть в обычный вид Lampa';
-            minBtn.addEventListener('click', function () {
-                minimized = true;
-                updateVisibility();
-            });
-            var skinsTopBtn = el('button', 'rt-wa-wbtn', '🎨');
-            skinsTopBtn.type = 'button';
-            skinsTopBtn.title = '50 Тем';
-            skinsTopBtn.addEventListener('click', function () { triggerLampa('gallery'); });
-            mBtns.appendChild(skinsTopBtn);
-            mBtns.appendChild(minBtn);
-            mHdr.appendChild(mBtns);
-
-            var mainBody = el('div', 'rt-wa-main__body');
-            var lcdRow = el('div', 'rt-wa-lcd-row');
-
-            var lcdLeft = el('div', 'rt-wa-lcd-left');
-            var lcdStatus = el('div', 'rt-wa-lcd-status', '▶ KINEMA');
-            ui.timer = el('div', 'rt-wa-lcd-timer', '01:20');
-            var spec = el('div', 'rt-wa-spec');
-            ui.specBars = [];
-            for (var b = 0; b < 14; b++) {
-                var bar = el('i', 'rt-wa-spec__bar');
-                spec.appendChild(bar);
-                ui.specBars.push(bar);
-            }
-            lcdLeft.appendChild(lcdStatus);
-            lcdLeft.appendChild(ui.timer);
-            lcdLeft.appendChild(spec);
-
-            var lcdRight = el('div', 'rt-wa-lcd-right');
-            var marqueeWrap = el('div', 'rt-wa-marquee-wrap');
-            ui.poster = document.createElement('img');
-            ui.poster.className = 'rt-wa-lcd-poster';
-            ui.poster.alt = '';
-            ui.marquee = el('div', 'rt-wa-marquee', 'WINAMP 2.91');
-            marqueeWrap.appendChild(ui.poster);
-            marqueeWrap.appendChild(ui.marquee);
-
-            var kbpsRow = el('div', 'rt-wa-kbps');
-            kbpsRow.appendChild(el('span', 'rt-wa-pill', '128 kbps'));
-            kbpsRow.appendChild(el('span', 'rt-wa-pill', '44 kHz'));
-            kbpsRow.appendChild(el('span', 'rt-wa-pill rt-wa-pill--hi', 'STEREO'));
-            ui.eqToggle = el('button', 'rt-wa-mini-toggle is-on', 'EQ');
-            ui.eqToggle.type = 'button';
-            ui.eqToggle.addEventListener('click', function () { eqOpen = !eqOpen; renderPlayerState(); });
-            ui.plToggle = el('button', 'rt-wa-mini-toggle is-on', 'PL');
-            ui.plToggle.type = 'button';
-            ui.plToggle.addEventListener('click', function () { plOpen = !plOpen; renderPlayerState(); });
-            kbpsRow.appendChild(ui.eqToggle);
-            kbpsRow.appendChild(ui.plToggle);
-
-            var slidersRow = el('div', 'rt-wa-sliders');
-            var volWrap = el('label', 'rt-wa-slider-lbl', 'VOL ');
-            var volInput = document.createElement('input');
-            volInput.type = 'range';
-            volInput.min = '0';
-            volInput.max = '100';
-            volInput.value = String(Math.round(RadioPlayer.getVolume() * 100));
-            volInput.className = 'rt-wa-range';
-            volInput.addEventListener('input', function () { RadioPlayer.setVolume(Number(volInput.value) / 100); });
-            volWrap.appendChild(volInput);
-
-            var seekWrap = el('label', 'rt-wa-slider-lbl rt-wa-slider-lbl--seek', 'FILM ');
-            ui.seek = document.createElement('input');
-            ui.seek.type = 'range';
-            ui.seek.min = '0';
-            ui.seek.max = '0';
-            ui.seek.value = '0';
-            ui.seek.className = 'rt-wa-range';
-            ui.seek.addEventListener('input', function () { selectFilm(parseInt(ui.seek.value, 10) || 0, false); });
-            seekWrap.appendChild(ui.seek);
-            slidersRow.appendChild(volWrap);
-            slidersRow.appendChild(seekWrap);
-
-            lcdRight.appendChild(marqueeWrap);
-            lcdRight.appendChild(kbpsRow);
-            lcdRight.appendChild(slidersRow);
-
-            lcdRow.appendChild(lcdLeft);
-            lcdRow.appendChild(lcdRight);
-
-            /* Transport Deck: Prev Cat | Rewind Film | PLAY | Pause | FF Film | Next Cat | Stop | Search + Shuffle/Repeat */
-            var deck = el('div', 'rt-wa-deck');
-            function addDeckBtn(lbl, title, cls, fn) {
-                var bt = el('button', 'rt-wa-btn ' + (cls || ''), lbl);
-                bt.type = 'button';
-                bt.title = title;
-                bt.addEventListener('click', fn);
-                deck.appendChild(bt);
-                return bt;
-            }
-            addDeckBtn('⏮', 'Предыдущая категория', '', function () { stepCategory(-1); });
-            addDeckBtn('⏪', 'Перемотка назад (предыдущий фильм)', '', function () { selectFilm(filmIndex - 1, false); });
-            addDeckBtn('▶', 'Play — открыть карточку фильма', 'rt-wa-btn--play', function () { activateFilm(getSelectedFilm()); });
-            addDeckBtn('⏸', 'Пауза (Радио / Плеер)', '', function () {
-                paused = !paused;
-                if (RadioPlayer.isPlaying()) RadioPlayer.stop();
-                renderPlayerState();
-            });
-            addDeckBtn('■', 'Стоп (в начало списка и стоп радио)', '', function () {
-                RadioPlayer.stop();
-                selectFilm(0, false);
-            });
-            addDeckBtn('⏩', 'Перемотка вперёд (следующий фильм)', '', function () { selectFilm(filmIndex + 1, false); });
-            addDeckBtn('⏭', 'Следующая песня (смена категории)', '', function () { stepCategory(1); });
-            addDeckBtn('⏏', 'Открыть поиск фильмов', '', function () { triggerLampa('search'); });
-
-            var shufBtn = addDeckBtn('SHUF', 'Случайный фильм', 'rt-wa-btn--wide', function () {
-                var cat = getActiveCategory();
-                if (cat && cat.films.length) selectFilm(Math.floor(Math.random() * cat.films.length), false);
-            });
-            ui.repBtn = addDeckBtn('REP', 'Повтор плейлиста', 'rt-wa-btn--wide is-on', function () {
-                repeatOn = !repeatOn;
-                renderPlayerState();
-            });
-            void shufBtn;
-
-            mainBody.appendChild(lcdRow);
-            mainBody.appendChild(deck);
-            mainWin.appendChild(mHdr);
-            mainWin.appendChild(mainBody);
-
-            /* ── WINDOW 2: WINAMP EQUALIZER (RADIO DECK) ── */
-            var eqWin = el('div', 'rt-wa-win rt-wa-eq');
-            ui.eqWin = eqWin;
-            var eHdr = el('div', 'rt-wa-titlebar');
-            eHdr.appendChild(el('span', 'rt-wa-titlebar__logo', 'WINAMP EQUALIZER · RADIO'));
-            eHdr.appendChild(el('span', 'rt-wa-titlebar__lines'));
-            eqWin.appendChild(eHdr);
-
-            var eqBody = el('div', 'rt-wa-eq__body');
-            var eqTop = el('div', 'rt-wa-eq__top');
-            ui.eqPower = el('button', 'rt-wa-toggle', 'OFF');
-            ui.eqPower.type = 'button';
-            ui.eqPower.title = 'Включить / выключить радио';
-            ui.eqPower.addEventListener('click', function () {
-                SoundEngine.play('select', 'winamp_classic');
-                RadioPlayer.toggle();
-                renderRadioState();
-            });
-
-            var stPrev = el('button', 'rt-wa-btn', '◄');
-            stPrev.type = 'button';
-            stPrev.title = 'Предыдущая радиостанция';
-            stPrev.addEventListener('click', function () {
-                SoundEngine.play('select', 'winamp_classic');
-                RadioPlayer.prev();
-                if (!RadioPlayer.isPlaying()) RadioPlayer.play(RadioPlayer.getStationIndex());
-                renderRadioState();
-            });
-
-            var stNext = el('button', 'rt-wa-btn', '►');
-            stNext.type = 'button';
-            stNext.title = 'Следующая радиостанция';
-            stNext.addEventListener('click', function () {
-                SoundEngine.play('select', 'winamp_classic');
-                RadioPlayer.next();
-                if (!RadioPlayer.isPlaying()) RadioPlayer.play(RadioPlayer.getStationIndex());
-                renderRadioState();
-            });
-
-            ui.eqStation = el('div', 'rt-wa-eq__station', '📻 RADIO OFF');
-            eqTop.appendChild(ui.eqPower);
-            eqTop.appendChild(stPrev);
-            eqTop.appendChild(stNext);
-            eqTop.appendChild(ui.eqStation);
-
-            var stList = el('div', 'rt-wa-stations');
+            // Station preset chips
             var stations = RadioPlayer.getStations();
-            ui.stBtns = [];
-            for (var s = 0; s < stations.length; s++) {
-                (function (sIdx, st) {
-                    var sb = el('button', 'rt-wa-st-btn', st.name.replace('SomaFM ', ''));
-                    sb.type = 'button';
-                    sb.addEventListener('click', function () {
-                        SoundEngine.play('select', 'winamp_classic');
-                        RadioPlayer.play(sIdx);
-                        renderRadioState();
-                    });
-                    stList.appendChild(sb);
-                    ui.stBtns.push(sb);
-                })(s, stations[s]);
+            var stY = rY + 29, stW = Math.floor((leftW - 20 - (stations.length - 1) * 4) / stations.length);
+            for (var si = 0; si < stations.length; si++) {
+                (function (sIdx, sObj, sx) {
+                    var onSt = radioOn && RadioPlayer.getStationIndex() === sIdx;
+                    bevel(sx, stY, stW, 19, onSt ? '#0d4a22' : pal.win, pal.light, pal.dark, onSt);
+                    textFit(sObj.name.replace('SomaFM ', ''), sx + stW / 2, stY + 9.5, stW - 4, '9px monospace', onSt ? pal.fg : '#cfd6e6', 'center');
+                    addHit('eq_st_' + sIdx, sx, stY, stW, 19, function () { RadioPlayer.play(sIdx); });
+                })(si, stations[si], ex + 10 + si * (stW + 4));
             }
 
-            var bandsRow = el('div', 'rt-wa-eq__bands');
+            // 10-band EQ meters
+            var bandY = stY + 24, bandH = Math.max(46, eqH - (bandY - ey) - 10);
+            bevel(ex + 10, bandY, leftW - 20, bandH, pal.lcd, pal.dark, pal.light, true);
             var FREQS = ['60', '170', '310', '600', '1K', '3K', '6K', '12K', '14K', '16K'];
-            ui.eqLedBars = [];
-            for (var f = 0; f < FREQS.length; f++) {
-                (function (bIdx, freq) {
-                    var col = el('div', 'rt-wa-eq__col');
-                    var meter = el('div', 'rt-wa-eq__meter');
-                    var fill = el('div', 'rt-wa-eq__fill');
-                    fill.style.height = eqBands[bIdx] + '%';
-                    meter.appendChild(fill);
-                    meter.addEventListener('click', function (ev) {
-                        var rect = meter.getBoundingClientRect();
-                        if (rect && rect.height) {
-                            var pct = Math.round(((rect.bottom - ev.clientY) / rect.height) * 100);
-                            eqBands[bIdx] = Math.max(10, Math.min(98, pct));
-                            fill.style.height = eqBands[bIdx] + '%';
-                            SoundEngine.play('focus', 'winamp_classic');
-                        }
+            var colW = (leftW - 36) / 10;
+            for (var fb = 0; fb < 10; fb++) {
+                (function (bIdx, fx) {
+                    var lv = radioOn ? Math.max(0.15, Math.min(0.98, eqBands[bIdx] + Math.sin(tSec * 6 + bIdx * 1.1) * 0.18)) : eqBands[bIdx];
+                    var mh = bandH - 22, fillH = Math.round(lv * mh);
+                    ctx.fillStyle = '#111a14';
+                    ctx.fillRect(fx + 5, bandY + 6, colW - 10, mh);
+                    var bG = ctx.createLinearGradient(0, bandY + 6, 0, bandY + 6 + mh);
+                    bG.addColorStop(0, '#ff3b30'); bG.addColorStop(0.4, '#ffd25a'); bG.addColorStop(1, pal.fg);
+                    ctx.fillStyle = bG;
+                    ctx.fillRect(fx + 5, bandY + 6 + mh - fillH, colW - 10, fillH);
+                    textFit(FREQS[bIdx], fx + colW / 2, bandY + bandH - 8, colW, '9px monospace', '#8cb398', 'center');
+                    addHit('eq_b_' + bIdx, fx, bandY + 4, colW, mh + 4, function (px, py, hz) {
+                        eqBands[bIdx] = Math.max(0.1, Math.min(0.98, 1 - (py - hz.y) / hz.h));
                     });
-                    col.appendChild(meter);
-                    col.appendChild(el('span', 'rt-wa-eq__freq', freq));
-                    bandsRow.appendChild(col);
-                    ui.eqLedBars.push(fill);
-                })(f, FREQS[f]);
+                })(fb, ex + 18 + fb * colW);
             }
-
-            eqBody.appendChild(eqTop);
-            eqBody.appendChild(stList);
-            eqBody.appendChild(bandsRow);
-            eqWin.appendChild(eqBody);
-
-            leftCol.appendChild(mainWin);
-            leftCol.appendChild(eqWin);
 
             /* ── WINDOW 3: WINAMP PLAYLIST (MOVIES WITH MINI POSTERS) ── */
-            var plWin = el('div', 'rt-wa-win rt-wa-pl');
-            ui.plWin = plWin;
-            var pHdr = el('div', 'rt-wa-titlebar');
-            pHdr.appendChild(el('span', 'rt-wa-titlebar__logo', 'WINAMP PLAYLIST'));
-            pHdr.appendChild(el('span', 'rt-wa-titlebar__lines'));
-            ui.catBadge = el('span', 'rt-wa-titlebar__badge', '[PLAYLIST]');
-            pHdr.appendChild(ui.catBadge);
+            bevel(plX, plY, plW, plH, pal.win, pal.light, pal.dark);
+            drawTitleBar(plX, plY, plW, 'WINAMP PLAYLIST EDITOR', cat ? ('[' + cat.name + ']') : '');
 
-            ui.srcTabs = el('div', 'rt-wa-srctabs');
-            ui.catTabs = el('div', 'rt-wa-cattabs');
-            ui.plList = el('div', 'rt-wa-pl__list');
-
-            var plFoot = el('div', 'rt-wa-pl__foot');
-            function addPlBtn(lbl, fn) {
-                var b = el('button', 'rt-wa-btn', lbl);
-                b.type = 'button';
-                b.addEventListener('click', fn);
-                plFoot.appendChild(b);
-                return b;
+            // Category Tabs
+            var ctY = plY + 28, tabX = plX + 10;
+            for (var ci = 0; ci < categories.length; ci++) {
+                (function (cIdx, cObj) {
+                    var tw = Math.min(150, Math.max(80, cObj.name.length * 7.5 + 30));
+                    if (tabX + tw > plX + plW - 10) return;
+                    var onC = cIdx === catIndex;
+                    bevel(tabX, ctY, tw, 22, onC ? pal.sel : pal.win, pal.light, pal.dark, onC);
+                    textFit(cObj.name + ' (' + cObj.films.length + ')', tabX + tw / 2, ctY + 11, tw - 8, 'bold 10px sans-serif', onC ? '#fff' : '#cfd6e6', 'center');
+                    addHit('pl_cat_' + cIdx, tabX, ctY, tw, 22, function () { catIndex = cIdx; filmIndex = 0; scrollPos = 0; syncFocusToCard(getFilm()); });
+                    tabX += tw + 4;
+                })(ci, categories[ci]);
             }
-            addPlBtn('+ ПОИСК', function () { triggerLampa('search'); });
-            addPlBtn('◀ КАТ', function () { stepCategory(-1); });
-            addPlBtn('КАТ ▶', function () { stepCategory(1); });
-            addPlBtn('☰ МЕНЮ', function () { triggerLampa('menu'); });
-            addPlBtn('🎨 50 ТЕМ', function () { triggerLampa('gallery'); });
-            addPlBtn('📺 СВЕРНУТЬ', function () { minimized = true; updateVisibility(); });
-            ui.plCount = el('span', 'rt-wa-pl__count', '01 / 01');
-            plFoot.appendChild(ui.plCount);
 
-            plWin.appendChild(pHdr);
-            plWin.appendChild(ui.srcTabs);
-            plWin.appendChild(ui.catTabs);
-            plWin.appendChild(ui.plList);
-            plWin.appendChild(plFoot);
+            // Movie Rows with Miniature Posters
+            var listX = plX + 10, listY = ctY + 28, listW = plW - 20, listH = plH - (listY - plY) - 42;
+            bevel(listX, listY, listW, listH, pal.lcd, pal.dark, pal.light, true);
+            var rowH = 52;
+            var films = cat ? cat.films : [];
+            var maxVisible = Math.max(1, Math.floor(listH / rowH));
+            var maxScroll = Math.max(0, films.length - maxVisible);
+            if (filmIndex < scrollPos) scrollPos = filmIndex;
+            if (filmIndex >= scrollPos + maxVisible) scrollPos = filmIndex - maxVisible + 1;
+            scrollPos = Math.max(0, Math.min(maxScroll, scrollPos));
 
-            rightCol.appendChild(plWin);
+            ctx.save();
+            rrect(listX + 2, listY + 2, listW - 4, listH - 4, 2);
+            ctx.clip();
+            for (var ri = scrollPos; ri < Math.min(films.length, scrollPos + maxVisible + 1); ri++) {
+                (function (fIdx, fObj) {
+                    var ry = listY + 4 + (fIdx - scrollPos) * rowH;
+                    var isSel = fIdx === filmIndex;
+                    var rowId = 'pl_row_' + fIdx;
+                    if (isSel || hoveredId === rowId) {
+                        ctx.fillStyle = isSel ? pal.sel : hexToRgba(pal.fg, 0.14);
+                        ctx.fillRect(listX + 4, ry, listW - 8, rowH - 3);
+                    }
+                    textFit(pad2(fIdx + 1) + '.', listX + 12, ry + rowH / 2 - 1, 28, 'bold 12px monospace', isSel ? '#fff' : pal.fg, 'left');
+                    drawPoster(fObj.img, listX + 42, ry + 4, 30, rowH - 11, 2, pal.fg);
+                    textFit(fObj.title, listX + 82, ry + rowH / 2 - 1, listW - 200, 'bold 13px sans-serif', isSel ? '#fff' : pal.fg, 'left');
+                    var metaStr = (fObj.year ? fObj.year + ' ' : '') + (fObj.vote ? ('★' + fObj.vote) : '');
+                    textFit(metaStr, listX + listW - 64, ry + rowH / 2 - 1, 66, 'bold 11px monospace', pal.hi, 'right');
 
-            wsEl.appendChild(leftCol);
-            wsEl.appendChild(rightCol);
-            document.body.appendChild(wsEl);
+                    var pbX = listX + listW - 50;
+                    bevel(pbX, ry + 11, 38, 26, hoveredId === ('pl_go_' + fIdx) ? pal.fg : '#144d26', pal.light, pal.dark);
+                    textFit('▶', pbX + 19, ry + 24, 30, 'bold 12px sans-serif', hoveredId === ('pl_go_' + fIdx) ? '#000' : pal.fg, 'center');
+                    addHit('pl_go_' + fIdx, pbX, ry + 11, 38, 26, function () { selectFilm(fIdx, true); });
+                    addHit(rowId, listX + 4, ry, listW - 58, rowH - 3, function () {
+                        if (fIdx === filmIndex) activateFilm(fObj);
+                        else selectFilm(fIdx, false);
+                    });
+                })(ri, films[ri]);
+            }
+            ctx.restore();
 
-            restoreBtn = el('button', 'rt-wa-restore', '🎧 WINAMP ПЛЕЕР');
+            // Playlist footer
+            var fy = plY + plH - 32;
+            var fBtns = [
+                { id: 'pl_srch', lbl: '+ ПОИСК', fn: function () { triggerLampa('search'); } },
+                { id: 'pl_cp', lbl: '◀ КАТ', fn: function () { stepCategory(-1); } },
+                { id: 'pl_cn', lbl: 'КАТ ▶', fn: function () { stepCategory(1); } },
+                { id: 'pl_menu', lbl: '☰ МЕНЮ', fn: function () { triggerLampa('menu'); } },
+                { id: 'pl_gal', lbl: '🎨 50 ТЕМ', fn: function () { triggerLampa('gallery'); } }
+            ];
+            var fbx = plX + 10;
+            for (var fb2 = 0; fb2 < fBtns.length; fb2++) {
+                (function (b, bx) {
+                    bevel(bx, fy, 74, 24, hoveredId === b.id ? pal.bar : pal.win, pal.light, pal.dark);
+                    textFit(b.lbl, bx + 37, fy + 12, 68, 'bold 10px sans-serif', '#fff', 'center');
+                    addHit(b.id, bx, fy, 74, 24, b.fn);
+                })(fBtns[fb2], fbx);
+                fbx += 78;
+            }
+            bevel(plX + plW - 86, fy, 76, 24, pal.lcd, pal.dark, pal.light, true);
+            textFit(pad2(filmIndex + 1) + ' / ' + pad2(totalFilms), plX + plW - 48, fy + 12, 70, 'bold 11px monospace', pal.fg, 'center');
+        }
+
+        /* =====================================================================
+           2. SILENT HILL — FOGGY FLASHLIGHT INVENTORY ROOM
+           ===================================================================== */
+        function renderSilentHill(w, h) {
+            ctx.fillStyle = '#070606';
+            ctx.fillRect(0, 0, w, h);
+
+            // Drifting volumetric fog patches
+            for (var f = 0; f < 6; f++) {
+                var fx = ((tSec * (14 + f * 4) + f * 230) % (w + 400)) - 200;
+                var fy = h * (0.18 + (f % 3) * 0.25);
+                var fg = ctx.createRadialGradient(fx, fy, 10, fx, fy, 260);
+                fg.addColorStop(0, 'rgba(130, 122, 114, 0.11)');
+                fg.addColorStop(1, 'rgba(0,0,0,0)');
+                ctx.fillStyle = fg;
+                ctx.fillRect(0, 0, w, h);
+            }
+
+            // Flashlight cone following mouse or focused film
+            var spotX = mousePx > 0 ? mousePx : w * 0.5;
+            var spotY = mousePy > 0 ? mousePy : h * 0.42;
+            var fl = ctx.createRadialGradient(spotX, spotY, 20, spotX, spotY, Math.max(w, h) * 0.42);
+            fl.addColorStop(0, 'rgba(255, 224, 175, 0.24)');
+            fl.addColorStop(0.45, 'rgba(170, 95, 50, 0.10)');
+            fl.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = fl;
+            ctx.fillRect(0, 0, w, h);
+
+            // Top rusted bar + ECG heartbeat monitor
+            ctx.fillStyle = 'rgba(22, 14, 12, 0.88)';
+            ctx.fillRect(0, 0, w, 52);
+            ctx.strokeStyle = '#6b3226'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0, 52); ctx.lineTo(w, 52); ctx.stroke();
+            textFit('SILENT HILL // INVENTORY & RADIO', 18, 26, 300, 'bold 14px Georgia,serif', '#d8a68a', 'left');
+
+            // ECG line
+            var ecgX = Math.min(w - 480, 320), ecgW = 140;
+            if (ecgW > 80 && w > 820) {
+                ctx.strokeStyle = '#3eff7b'; ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                for (var ex = 0; ex < ecgW; ex += 3) {
+                    var ph = ((ex + tSec * 90) % 60) / 60;
+                    var amp = (ph > 0.42 && ph < 0.48) ? -14 : ((ph >= 0.48 && ph < 0.54) ? 10 : ((ph > 0.6 && ph < 0.68) ? -5 : 0));
+                    if (ex === 0) ctx.moveTo(ecgX + ex, 26 + amp);
+                    else ctx.lineTo(ecgX + ex, 26 + amp);
+                }
+                ctx.stroke();
+            }
+
+            drawSysStrip(w, '#b85c3a', '#f2dcd0', 'rgba(26,16,14,0.88)', 13);
+            drawCatStrip(18, 62, Math.min(360, w - 36), 28, '#c86a42', 'rgba(22,14,12,0.88)', '#f2dcd0');
+
+            var cat = getCat();
+            var film = getFilm();
+            var films = cat ? cat.films : [];
+
+            // Central Spotlight Item Examine Stage
+            var midY = 104, stageH = Math.max(210, h - 270);
+            if (film) {
+                var pw = Math.min(210, Math.round(stageH * 0.62)), ph = Math.round(pw * 1.45);
+                var px = Math.round(w * 0.5 - pw - 20);
+                if (w < 680) px = Math.round((w - pw) / 2);
+                var py = midY + Math.max(10, Math.round((stageH - ph) / 2));
+
+                ctx.save();
+                ctx.translate(px + pw / 2, py + ph / 2);
+                ctx.rotate(-0.025);
+                ctx.fillStyle = 'rgba(0,0,0,0.75)';
+                ctx.fillRect(-pw / 2 - 8, -ph / 2 - 8, pw + 16, ph + 16);
+                drawPoster(film.img, -pw / 2, -ph / 2, pw, ph, 2, '#c86a42');
+                ctx.strokeStyle = '#9c4d32'; ctx.lineWidth = 3;
+                ctx.strokeRect(-pw / 2, -ph / 2, pw, ph);
+                ctx.restore();
+
+                var ix = w < 680 ? 20 : (px + pw + 36);
+                var iw = w < 680 ? (w - 40) : Math.min(390, w - ix - 20);
+                var iy = w < 680 ? (py + ph + 14) : (py + 12);
+                rrect(ix, iy, iw, 175, 4);
+                ctx.fillStyle = 'rgba(18, 12, 11, 0.85)'; ctx.fill();
+                ctx.strokeStyle = '#7c3d2a'; ctx.lineWidth = 1.5; ctx.stroke();
+
+                textFit('ITEM #' + pad2(filmIndex + 1), ix + 14, iy + 22, iw - 28, 'bold 11px monospace', '#c86a42', 'left');
+                textFit(film.title, ix + 14, iy + 48, iw - 28, 'bold 18px Georgia,serif', '#f5e4d7', 'left');
+                textFit((film.year ? ('YEAR: ' + film.year + '   ') : '') + (film.vote ? ('RATING: ★ ' + film.vote) : 'STRANGE RELIC'), ix + 14, iy + 74, iw - 28, '12px monospace', '#c9a690', 'left');
+                textFit(examineOpen ? '«Туман сгущается вокруг этой кассеты...»' : 'Нажмите USE чтобы открыть фильм', ix + 14, iy + 100, iw - 28, 'italic 12px Georgia,serif', '#997a6b', 'left');
+
+                drawBtn('sh_use', ix + 14, iy + 124, 108, 34, '▶ USE / OPEN', '#6b261b', '#ffdfd0', '#e07b52');
+                addHit('sh_use', ix + 14, iy + 124, 108, 34, function () { activateFilm(film); });
+
+                drawBtn('sh_exm', ix + 130, iy + 124, 96, 34, 'EXAMINE', 'rgba(40,24,20,0.8)', '#f2dcd0', '#b85c3a');
+                addHit('sh_exm', ix + 130, iy + 124, 96, 34, function () { examineOpen = !examineOpen; SoundEngine.play('select', 'silent_hill'); });
+
+                var rOn = RadioPlayer.isPlaying();
+                drawBtn('sh_rad', ix + 234, iy + 124, Math.max(84, iw - 248), 34, rOn ? '📻 ON' : '📻 STATIC', rOn ? '#4a1b14' : 'rgba(20,14,12,0.8)', '#ffd2b3', '#c86a42');
+                addHit('sh_rad', ix + 234, iy + 124, Math.max(84, iw - 248), 34, function () { RadioPlayer.toggle(); });
+            }
+
+            // Bottom Curved Inventory Ring
+            var slotY = h - 144, slotW = 86, slotH = 122, gap = 14;
+            var perPage = Math.max(3, Math.floor((w - 110) / (slotW + gap)));
+            var start = Math.max(0, Math.min(films.length - perPage, filmIndex - Math.floor(perPage / 2)));
+            var totalW = Math.min(films.length, perPage) * (slotW + gap) - gap;
+            var sx0 = Math.round((w - totalW) / 2);
+
+            drawBtn('sh_p', 16, slotY + 40, 34, 42, '◄', 'rgba(20,14,12,0.85)', '#f2dcd0', '#8c442f');
+            addHit('sh_p', 16, slotY + 40, 34, 42, function () { selectFilm(filmIndex - 1, false); });
+            drawBtn('sh_n', w - 50, slotY + 40, 34, 42, '►', 'rgba(20,14,12,0.85)', '#f2dcd0', '#8c442f');
+            addHit('sh_n', w - 50, slotY + 40, 34, 42, function () { selectFilm(filmIndex + 1, false); });
+
+            for (var si = start; si < Math.min(films.length, start + perPage); si++) {
+                (function (fIdx, fObj, idxPos) {
+                    var sx = sx0 + idxPos * (slotW + gap);
+                    var arc = Math.abs(fIdx - filmIndex) * 7;
+                    var isSel = fIdx === filmIndex;
+                    drawPoster(fObj.img, sx, slotY + arc, slotW, slotH, 3, '#c86a42');
+                    ctx.strokeStyle = isSel ? '#ff9666' : '#572d21';
+                    ctx.lineWidth = isSel ? 3 : 1.2;
+                    ctx.strokeRect(sx, slotY + arc, slotW, slotH);
+                    if (isSel) textFit('▼', sx + slotW / 2, slotY + arc - 10, 20, 'bold 12px sans-serif', '#ff9666', 'center');
+                    addHit('sh_s_' + fIdx, sx, slotY + arc, slotW, slotH, function () {
+                        if (fIdx === filmIndex) activateFilm(fObj);
+                        else selectFilm(fIdx, false);
+                    });
+                })(si, films[si], si - start);
+            }
+        }
+
+        /* =====================================================================
+           3. PIP-BOY 3000 / SONY TRINITRON CRT TERMINAL
+           ===================================================================== */
+        function renderPipboy(w, h, themeId) {
+            var isPip = themeId === 'pipboy_3000';
+            var phos = (isPip && pipAmber) ? '#ffb000' : (isPip ? '#24ff6a' : '#70d6ff');
+            ctx.fillStyle = '#030805';
+            ctx.fillRect(0, 0, w, h);
+
+            // CRT curved bezel
+            rrect(12, 12, w - 24, h - 24, 24);
+            ctx.fillStyle = isPip ? '#051409' : '#080e16'; ctx.fill();
+            ctx.strokeStyle = phos; ctx.lineWidth = 3; ctx.stroke();
+
+            // CRT scanlines
+            ctx.fillStyle = 'rgba(0,0,0,0.22)';
+            for (var sy = 16; sy < h - 16; sy += 4) ctx.fillRect(14, sy, w - 28, 1.5);
+
+            textFit(isPip ? 'ROBCO PIP-BOY 3000 // CINEMA DATA' : 'SONY TRINITRON // CH-03 STEREO', 34, 38, w - 380, 'bold 15px Consolas,monospace', phos, 'left');
+            drawSysStrip(w - 16, phos, phos, 'rgba(5,20,10,0.85)', 22);
+            if (isPip) {
+                drawBtn('pb_phos', 34, 58, 120, 26, pipAmber ? 'PHOSPHOR: AMBER' : 'PHOSPHOR: GREEN', 'rgba(0,0,0,0.5)', phos, phos);
+                addHit('pb_phos', 34, 58, 120, 26, function () { pipAmber = !pipAmber; });
+            }
+            drawCatStrip(isPip ? 164 : 34, 58, Math.min(380, w - 200), 26, phos, 'rgba(0,0,0,0.55)', phos);
+
+            var cat = getCat(), films = cat ? cat.films : [], film = getFilm();
+            var listW = Math.min(360, Math.round(w * 0.42)), listX = 34, listY = 100, listH = h - 140;
+            ctx.strokeStyle = hexToRgba(phos, 0.5); ctx.strokeRect(listX, listY, listW, listH);
+
+            var rowH = 38, maxVis = Math.max(1, Math.floor(listH / rowH));
+            var start = Math.max(0, Math.min(films.length - maxVis, filmIndex - Math.floor(maxVis / 2)));
+            for (var i = start; i < Math.min(films.length, start + maxVis); i++) {
+                (function (fIdx, fObj, pos) {
+                    var ry = listY + 6 + pos * rowH;
+                    var isSel = fIdx === filmIndex;
+                    if (isSel) { ctx.fillStyle = phos; ctx.fillRect(listX + 4, ry, listW - 8, rowH - 4); }
+                    textFit((isSel ? '■ ' : '  ') + fObj.title, listX + 12, ry + (rowH - 4) / 2, listW - 60, 'bold 13px monospace', isSel ? '#000' : phos, 'left');
+                    if (fObj.vote) textFit(fObj.vote, listX + listW - 14, ry + (rowH - 4) / 2, 42, '12px monospace', isSel ? '#000' : phos, 'right');
+                    addHit('pb_r_' + fIdx, listX + 4, ry, listW - 8, rowH - 4, function () {
+                        if (fIdx === filmIndex) activateFilm(fObj); else selectFilm(fIdx, false);
+                    });
+                })(i, films[i], i - start);
+            }
+
+            // Right VATS Target Lock + Oscilloscope
+            var rx = listX + listW + 20, rw = w - rx - 34;
+            if (film && rw > 180) {
+                var pw = Math.min(200, Math.round(rw * 0.45)), ph = Math.round(pw * 1.45);
+                var px = rx + Math.round((rw - pw) / 2), py = 112;
+                drawPoster(film.img, px, py, pw, ph, 4, phos);
+                // VATS Corner Brackets
+                ctx.strokeStyle = phos; ctx.lineWidth = 2.5;
+                var b = 18;
+                ctx.beginPath();
+                ctx.moveTo(px - 6, py + b); ctx.lineTo(px - 6, py - 6); ctx.lineTo(px + b, py - 6);
+                ctx.moveTo(px + pw - b, py - 6); ctx.lineTo(px + pw + 6, py - 6); ctx.lineTo(px + pw + 6, py + b);
+                ctx.moveTo(px - 6, py + ph - b); ctx.lineTo(px - 6, py + ph + 6); ctx.lineTo(px + b, py + ph + 6);
+                ctx.moveTo(px + pw - b, py + ph + 6); ctx.lineTo(px + pw + 6, py + ph + 6); ctx.lineTo(px + pw + 6, py + ph - b);
+                ctx.stroke();
+
+                textFit(film.title, rx + rw / 2, py + ph + 24, rw - 20, 'bold 16px monospace', phos, 'center');
+                drawBtn('pb_open', rx + rw / 2 - 70, py + ph + 44, 140, 34, '[▶ EXECUTE]', 'rgba(0,0,0,0.6)', phos, phos);
+                addHit('pb_open', rx + rw / 2 - 70, py + ph + 44, 140, 34, function () { activateFilm(film); });
+
+                // Oscilloscope wave at bottom right
+                var oy = h - 74;
+                ctx.strokeStyle = phos; ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                for (var ox = 0; ox < rw; ox += 4) {
+                    var yy = oy + Math.sin(ox * 0.06 + tSec * 7) * 14 * Math.sin(ox / rw * Math.PI);
+                    if (ox === 0) ctx.moveTo(rx + ox, yy); else ctx.lineTo(rx + ox, yy);
+                }
+                ctx.stroke();
+            }
+        }
+
+        /* =====================================================================
+           4. CYBER / MATRIX / SYNTHWAVE / PORTAL / BLUEPRINT
+           ===================================================================== */
+        function renderCyber(w, h, themeId, t) {
+            var accent = (t.vars && t.vars.accent) || '#00ff41';
+            ctx.fillStyle = (themeId === 'portal_aperture') ? '#eef3f8' : ((themeId === 'blueprint_cad') ? '#09244a' : '#05080f');
+            ctx.fillRect(0, 0, w, h);
+            var textCol = (themeId === 'portal_aperture') ? '#15202b' : accent;
+
+            if (themeId === 'matrix_terminal') {
+                ctx.font = '13px monospace';
+                var cols = Math.floor(w / 24);
+                for (var c = 0; c < cols; c++) {
+                    var dropY = ((tSec * (90 + (c % 5) * 28) + c * 73) % (h + 120)) - 60;
+                    for (var k = 0; k < 8; k++) {
+                        ctx.fillStyle = k === 0 ? '#ccffd9' : hexToRgba('#00ff41', Math.max(0.06, 0.55 - k * 0.07));
+                        ctx.fillText(String.fromCharCode(48 + ((c * 7 + k * 3 + Math.floor(tSec * 4)) % 42)), c * 24 + 4, dropY - k * 15);
+                    }
+                }
+            } else if (themeId === 'synthwave_84') {
+                // Retro Sunset + 3D perspective laser grid
+                var sunR = Math.min(w, h) * 0.19;
+                var sunG = ctx.createLinearGradient(0, h * 0.14, 0, h * 0.52);
+                sunG.addColorStop(0, '#ffe66d'); sunG.addColorStop(0.5, '#ff4791'); sunG.addColorStop(1, '#7928ca');
+                ctx.fillStyle = sunG;
+                ctx.beginPath(); ctx.arc(w * 0.5, h * 0.36, sunR, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#05080f';
+                for (var sl = 0; sl < 6; sl++) ctx.fillRect(w * 0.5 - sunR, h * 0.36 + sl * 12, sunR * 2, 3 + sl * 0.8);
+
+                ctx.strokeStyle = 'rgba(255, 71, 145, 0.45)'; ctx.lineWidth = 1;
+                var hy = h * 0.52;
+                for (var vx = -10; vx <= 10; vx++) {
+                    ctx.beginPath(); ctx.moveTo(w * 0.5 + vx * 36, hy); ctx.lineTo(w * 0.5 + vx * 190, h); ctx.stroke();
+                }
+                for (var hz = 0; hz < 8; hz++) {
+                    var p = ((hz + (tSec * 0.8) % 1) / 8);
+                    var gy = hy + p * p * (h - hy);
+                    ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke();
+                }
+            } else {
+                // CAD / Portal / Cyber grid
+                ctx.strokeStyle = hexToRgba(accent, 0.14); ctx.lineWidth = 1;
+                for (var gx = 0; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+                for (var gy2 = 0; gy2 < h; gy2 += 40) { ctx.beginPath(); ctx.moveTo(0, gy2); ctx.lineTo(w, gy2); ctx.stroke(); }
+            }
+
+            textFit(t.name.toUpperCase(), 20, 28, w - 380, 'bold 15px monospace', textCol, 'left');
+            drawSysStrip(w, accent, textCol, themeId === 'portal_aperture' ? 'rgba(255,255,255,0.88)' : 'rgba(6,10,18,0.86)', 12);
+            drawCatStrip(20, 48, Math.min(380, w - 40), 26, accent, themeId === 'portal_aperture' ? 'rgba(255,255,255,0.85)' : 'rgba(6,10,18,0.85)', textCol);
+
+            // Perspective 3D Diagonal Holographic Node Ribbon
+            var cat = getCat(), films = cat ? cat.films : [], film = getFilm();
+            var centerX = w * 0.5, centerY = h * 0.48;
+            for (var offset = -3; offset <= 3; offset++) {
+                var idx = filmIndex + offset;
+                if (idx < 0 || idx >= films.length) continue;
+                (function (fIdx, fObj, off) {
+                    var scale = off === 0 ? 1 : Math.max(0.54, 1 - Math.abs(off) * 0.16);
+                    var cw = Math.round(180 * scale), ch = Math.round(256 * scale);
+                    var cx = Math.round(centerX + off * 145 - cw / 2);
+                    var cy = Math.round(centerY - ch / 2 + Math.abs(off) * 18);
+                    ctx.save();
+                    ctx.globalAlpha = off === 0 ? 1 : Math.max(0.35, 0.85 - Math.abs(off) * 0.2);
+                    drawPoster(fObj.img, cx, cy, cw, ch, 6, accent);
+                    ctx.strokeStyle = off === 0 ? accent : hexToRgba(accent, 0.45);
+                    ctx.lineWidth = off === 0 ? 3 : 1;
+                    ctx.strokeRect(cx, cy, cw, ch);
+                    if (off === 0) {
+                        textFit(fObj.title + (fObj.vote ? (' ★' + fObj.vote) : ''), cx + cw / 2, cy + ch + 22, 340, 'bold 16px monospace', textCol, 'center');
+                        drawBtn('cy_go', cx + cw / 2 - 64, cy + ch + 40, 128, 32, '▶ RUN NODE', 'rgba(0,0,0,0.65)', textCol, accent);
+                        addHit('cy_go', cx + cw / 2 - 64, cy + ch + 40, 128, 32, function () { activateFilm(fObj); });
+                    }
+                    ctx.restore();
+                    addHit('cy_n_' + fIdx, cx, cy, cw, ch, function () {
+                        if (fIdx === filmIndex) activateFilm(fObj); else selectFilm(fIdx, false);
+                    });
+                })(idx, films[idx], offset);
+            }
+            if (film) textFit('> EXEC_TARGET: ' + film.title.toUpperCase().replace(/\s+/g, '_') + '.DAT', 20, h - 22, w - 40, 'bold 12px monospace', textCol, 'left');
+        }
+
+        /* =====================================================================
+           5. RADAR / ORBITAL MAP / LCARS (Submarine, NASA, Starfleet)
+           ===================================================================== */
+        function renderRadar(w, h, themeId, t) {
+            var accent = (t.vars && t.vars.accent) || '#3df5b8';
+            ctx.fillStyle = themeId === 'nasa_mission' ? '#040a16' : (themeId === 'lcars_trek' ? '#05050a' : '#021210');
+            ctx.fillRect(0, 0, w, h);
+
+            textFit(t.name.toUpperCase(), 20, 28, w - 380, 'bold 15px monospace', accent, 'left');
+            drawSysStrip(w, accent, '#fff', 'rgba(5,16,18,0.85)', 12);
+            drawCatStrip(20, 48, Math.min(360, w - 40), 26, accent, 'rgba(5,16,18,0.85)', '#fff');
+
+            var cat = getCat(), films = cat ? cat.films : [], film = getFilm();
+            var vert = w < 780;
+            var cx = vert ? w * 0.5 : w * 0.34;
+            var cy = vert ? h * 0.38 : h * 0.55;
+            var R = Math.min(vert ? w * 0.36 : w * 0.27, h * 0.36);
+
+            if (themeId === 'lcars_trek') {
+                // LCARS curved elbows
+                ctx.fillStyle = '#ff9d2e'; rrect(18, 92, 54, h - 112, 24); ctx.fill();
+                ctx.fillStyle = '#c87cff'; rrect(18, 92, w - 36, 28, 14); ctx.fill();
+                ctx.fillStyle = '#05050a'; ctx.fillRect(72, 120, w - 90, h - 140);
+            }
+
+            // Circular Radar / Orbital Ring
+            for (var r = 1; r <= 3; r++) {
+                ctx.strokeStyle = hexToRgba(accent, 0.28); ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.arc(cx, cy, (R * r) / 3, 0, Math.PI * 2); ctx.stroke();
+            }
+            ctx.beginPath(); ctx.moveTo(cx - R, cy); ctx.lineTo(cx + R, cy); ctx.moveTo(cx, cy - R); ctx.lineTo(cx, cy + R); ctx.stroke();
+
+            // Sweeping beam
+            var ang = (tSec * 1.4) % (Math.PI * 2);
+            ctx.fillStyle = hexToRgba(accent, 0.16);
+            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, ang, ang + 0.55); ctx.closePath(); ctx.fill();
+
+            // Movies plotted as radial radar blips!
+            var count = Math.min(films.length, 16);
+            for (var i = 0; i < count; i++) {
+                (function (fIdx, fObj) {
+                    var ba = (fIdx / Math.max(1, count)) * Math.PI * 2 - Math.PI / 2;
+                    var dist = R * (0.42 + ((fIdx * 37) % 50) / 100);
+                    var bx = cx + Math.cos(ba) * dist, by = cy + Math.sin(ba) * dist;
+                    var isSel = fIdx === filmIndex;
+                    ctx.beginPath(); ctx.arc(bx, by, isSel ? 10 : 6, 0, Math.PI * 2);
+                    ctx.fillStyle = isSel ? '#fff' : accent; ctx.fill();
+                    if (isSel) {
+                        ctx.strokeStyle = accent; ctx.lineWidth = 2;
+                        ctx.beginPath(); ctx.arc(bx, by, 16 + Math.sin(tSec * 6) * 3, 0, Math.PI * 2); ctx.stroke();
+                    }
+                    textFit(pad2(fIdx + 1), bx + 12, by, 30, 'bold 10px monospace', isSel ? '#fff' : accent, 'left');
+                    addHit('rad_' + fIdx, bx, by, 18, 18, function () {
+                        if (fIdx === filmIndex) activateFilm(fObj); else selectFilm(fIdx, false);
+                    }, true);
+                })(i, films[i]);
+            }
+
+            // Target Lock Dossier on Right (or Bottom in Portrait)
+            var dx = vert ? 24 : (cx + R + 42), dy = vert ? (cy + R + 24) : 130;
+            var dw = vert ? (w - 48) : (w - dx - 28), dh = h - dy - 24;
+            if (film && dw > 160) {
+                rrect(dx, dy, dw, Math.min(340, dh), 10);
+                ctx.fillStyle = 'rgba(4, 18, 20, 0.86)'; ctx.fill();
+                ctx.strokeStyle = accent; ctx.lineWidth = 1.5; ctx.stroke();
+                var pw = Math.min(150, Math.round(dw * 0.35)), ph = Math.round(pw * 1.45);
+                drawPoster(film.img, dx + 16, dy + 16, pw, ph, 6, accent);
+                textFit('TARGET LOCK #' + pad2(filmIndex + 1), dx + pw + 32, dy + 32, dw - pw - 48, 'bold 11px monospace', accent, 'left');
+                textFit(film.title, dx + pw + 32, dy + 60, dw - pw - 48, 'bold 18px sans-serif', '#fff', 'left');
+                textFit((film.year || '') + (film.vote ? ('  ★ ' + film.vote) : ''), dx + pw + 32, dy + 88, dw - pw - 48, '13px monospace', accent, 'left');
+                drawBtn('rad_prev', dx + pw + 32, dy + 120, 44, 34, '◄', 'rgba(255,255,255,0.08)', '#fff', accent);
+                addHit('rad_prev', dx + pw + 32, dy + 120, 44, 34, function () { selectFilm(filmIndex - 1, false); });
+                drawBtn('rad_go', dx + pw + 84, dy + 120, 120, 34, '▶ ENGAGE', 'rgba(0,0,0,0.6)', accent, accent);
+                addHit('rad_go', dx + pw + 84, dy + 120, 120, 34, function () { activateFilm(film); });
+                drawBtn('rad_next', dx + pw + 212, dy + 120, 44, 34, '►', 'rgba(255,255,255,0.08)', '#fff', accent);
+                addHit('rad_next', dx + pw + 212, dy + 120, 44, 34, function () { selectFilm(filmIndex + 1, false); });
+            }
+        }
+
+        /* =====================================================================
+           6. TABLETOP (Polaroid Corkboard / Tarot Fan / Manga / Broadsheet)
+           ===================================================================== */
+        function renderTabletop(w, h, themeId, t) {
+            var accent = (t.vars && t.vars.accent) || '#d4a34a';
+            var isNews = themeId === 'vintage_newspaper';
+            var isManga = themeId === 'manga_ink';
+            var isTarot = themeId === 'tarot_arcana';
+            ctx.fillStyle = isNews ? '#e8dfc9' : (isManga ? '#f5f2ea' : (isTarot ? '#120824' : '#4a2e18'));
+            ctx.fillRect(0, 0, w, h);
+
+            var txtCol = (isNews || isManga) ? '#111' : '#fff';
+            textFit(isNews ? 'THE CINEMA TIMES' : t.name.toUpperCase(), 20, 28, w - 380, 'bold 16px Georgia,serif', txtCol, 'left');
+            drawSysStrip(w, accent, txtCol, (isNews || isManga) ? 'rgba(255,255,255,0.8)' : 'rgba(15,10,20,0.8)', 12);
+            drawCatStrip(20, 48, Math.min(360, w - 40), 26, accent, (isNews || isManga) ? 'rgba(255,255,255,0.75)' : 'rgba(15,10,20,0.8)', txtCol);
+
+            var cat = getCat(), films = cat ? cat.films : [];
+            if (isTarot) {
+                // Rotating Zodiac Circle + Fanned Tarot Arc
+                ctx.save();
+                ctx.translate(w * 0.5, h * 0.92);
+                ctx.rotate(tSec * 0.08);
+                ctx.strokeStyle = hexToRgba(accent, 0.22); ctx.lineWidth = 1.5;
+                ctx.beginPath(); ctx.arc(0, 0, Math.min(w, h) * 0.68, 0, Math.PI * 2); ctx.stroke();
+                ctx.restore();
+
+                for (var off = -3; off <= 3; off++) {
+                    var idx = filmIndex + off;
+                    if (idx < 0 || idx >= films.length) continue;
+                    (function (fIdx, fObj, o) {
+                        var ang = o * 0.14;
+                        var cx = w * 0.5 + Math.sin(ang) * 320;
+                        var cy = h * 0.56 - (o === 0 ? 45 : 0) + Math.abs(o) * 26;
+                        var cw = o === 0 ? 180 : 132, ch = o === 0 ? 290 : 210;
+                        ctx.save();
+                        ctx.translate(cx, cy); ctx.rotate(ang);
+                        ctx.fillStyle = '#1d1035'; ctx.fillRect(-cw / 2 - 6, -ch / 2 - 6, cw + 12, ch + 12);
+                        ctx.strokeStyle = o === 0 ? '#ffd76a' : accent; ctx.lineWidth = o === 0 ? 3 : 1.5;
+                        ctx.strokeRect(-cw / 2 - 6, -ch / 2 - 6, cw + 12, ch + 12);
+                        drawPoster(fObj.img, -cw / 2, -ch / 2, cw, ch - 26, 3, accent);
+                        textFit(fObj.title, 0, ch / 2 - 10, cw - 8, 'bold 11px Georgia,serif', '#ffeaa0', 'center');
+                        ctx.restore();
+                        addHit('tr_' + fIdx, cx - cw / 2, cy - ch / 2, cw, ch, function () {
+                            if (fIdx === filmIndex) activateFilm(fObj); else selectFilm(fIdx, false);
+                        });
+                    })(idx, films[idx], off);
+                }
+            } else {
+                // Polaroid Corkboard (scattered rotated Polaroids + red string) / Manga Panels / Newspaper columns
+                var maxShow = Math.min(films.length, 6);
+                var start = Math.max(0, Math.min(films.length - maxShow, filmIndex - 2));
+                var pts = [];
+                for (var k = 0; k < maxShow; k++) {
+                    var fIdx = start + k;
+                    var col = k % 3, row = Math.floor(k / 3);
+                    var px = Math.round(w * (0.18 + col * 0.31));
+                    var py = Math.round(130 + row * Math.max(210, (h - 210) * 0.45));
+                    pts.push({ x: px, y: py, idx: fIdx, f: films[fIdx], rot: ((fIdx % 5) - 2) * 0.04 });
+                }
+                if (themeId === 'polaroid_studio' && pts.length > 1) {
+                    ctx.strokeStyle = '#c82323'; ctx.lineWidth = 2;
+                    ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y - 80);
+                    for (var s = 1; s < pts.length; s++) ctx.lineTo(pts[s].x, pts[s].y - 80);
+                    ctx.stroke();
+                }
+                for (var p = 0; p < pts.length; p++) {
+                    (function (pt) {
+                        var isSel = pt.idx === filmIndex;
+                        var pw = isSel ? 156 : 132, ph = isSel ? 204 : 176;
+                        ctx.save();
+                        ctx.translate(pt.x, pt.y + 40);
+                        ctx.rotate(isNews ? 0 : pt.rot);
+                        ctx.fillStyle = isNews ? '#f4eedd' : '#f7f7f7';
+                        ctx.fillRect(-pw / 2 - 8, -ph / 2 - 8, pw + 16, ph + 36);
+                        ctx.strokeStyle = isSel ? accent : '#222'; ctx.lineWidth = isSel ? 3 : 1;
+                        ctx.strokeRect(-pw / 2 - 8, -ph / 2 - 8, pw + 16, ph + 36);
+                        drawPoster(pt.f.img, -pw / 2, -ph / 2, pw, ph - 10, 0, accent);
+                        textFit(pt.f.title, 0, ph / 2 + 12, pw, 'bold 12px Georgia,serif', '#111', 'center');
+                        if (themeId === 'polaroid_studio') {
+                            ctx.beginPath(); ctx.arc(0, -ph / 2 - 4, 6, 0, Math.PI * 2); ctx.fillStyle = '#d62828'; ctx.fill();
+                        }
+                        ctx.restore();
+                        addHit('tb_' + pt.idx, pt.x - pw / 2 - 8, pt.y + 40 - ph / 2 - 8, pw + 16, ph + 36, function () {
+                            if (pt.idx === filmIndex) activateFilm(pt.f); else selectFilm(pt.idx, false);
+                        });
+                    })(pts[p]);
+                }
+            }
+        }
+
+        /* =====================================================================
+           7. PHYSICAL HARDWARE (Game Boy DMG / iPod 2004 / Walkman / MPC / Spotify)
+           ===================================================================== */
+        function renderHardware(w, h, themeId, t) {
+            var accent = (t.vars && t.vars.accent) || '#8bac0f';
+            ctx.fillStyle = themeId === 'gameboy_dmg' ? '#202226' : '#0f1218';
+            ctx.fillRect(0, 0, w, h);
+            drawSysStrip(w, accent, '#fff', 'rgba(14,18,24,0.85)', 12);
+            drawCatStrip(20, 12, Math.min(340, w - 380), 26, accent, 'rgba(14,18,24,0.85)', '#fff');
+
+            var cat = getCat(), films = cat ? cat.films : [], film = getFilm();
+            if (themeId === 'gameboy_dmg') {
+                // Physical Game Boy DMG-01 shell
+                var gw = Math.min(460, w - 30), gh = h - 70, gx = Math.round((w - gw) / 2), gy = 54;
+                rrect(gx, gy, gw, gh, 18); ctx.fillStyle = '#cfcbb8'; ctx.fill();
+                // Olive LCD screen
+                var sw = gw - 52, sh = Math.round(gh * 0.48), sx = gx + 26, sy = gy + 24;
+                rrect(sx - 10, sy - 10, sw + 20, sh + 20, 8); ctx.fillStyle = '#535866'; ctx.fill();
+                ctx.fillStyle = '#9bbc0f'; ctx.fillRect(sx, sy, sw, sh);
+                if (film) {
+                    drawPoster(film.img, sx + 14, sy + 14, Math.round(sh * 0.56), sh - 28, 2, '#0f380f');
+                    textFit(pad2(filmIndex + 1) + '. ' + film.title, sx + Math.round(sh * 0.56) + 26, sy + 36, sw - sh * 0.56 - 36, 'bold 14px monospace', '#0f380f', 'left');
+                    textFit(film.year || 'ROM-01', sx + Math.round(sh * 0.56) + 26, sy + 64, 150, '12px monospace', '#306230', 'left');
+                    textFit('PRESS [A] TO PLAY', sx + Math.round(sh * 0.56) + 26, sy + sh - 26, 180, 'bold 11px monospace', '#0f380f', 'left');
+                }
+                // Clickable D-Pad + A/B
+                var cy = gy + gh - 95, dx = gx + 88;
+                ctx.fillStyle = '#222'; ctx.fillRect(dx - 16, cy - 42, 32, 84); ctx.fillRect(dx - 42, cy - 16, 84, 32);
+                addHit('gb_u', dx - 16, cy - 42, 32, 32, function () { selectFilm(filmIndex - 1, false); });
+                addHit('gb_d', dx - 16, cy + 10, 32, 32, function () { selectFilm(filmIndex + 1, false); });
+                addHit('gb_l', dx - 42, cy - 16, 32, 32, function () { stepCategory(-1); });
+                addHit('gb_r', dx + 10, cy - 16, 32, 32, function () { stepCategory(1); });
+
+                var ax = gx + gw - 62, bx = gx + gw - 118;
+                ctx.beginPath(); ctx.arc(ax, cy - 12, 24, 0, Math.PI * 2); ctx.fillStyle = '#9b1c48'; ctx.fill();
+                textFit('A', ax, cy - 12, 20, 'bold 16px sans-serif', '#fff', 'center');
+                addHit('gb_a', ax, cy - 12, 26, 26, function () { activateFilm(film); }, true);
+
+                ctx.beginPath(); ctx.arc(bx, cy + 16, 24, 0, Math.PI * 2); ctx.fillStyle = '#9b1c48'; ctx.fill();
+                textFit('B', bx, cy + 16, 20, 'bold 16px sans-serif', '#fff', 'center');
+                addHit('gb_b', bx, cy + 16, 26, 26, function () { triggerLampa('menu'); }, true);
+            } else if (themeId === 'ipod_2004') {
+                // Metallic iPod Classic + Cover Flow + Click-Wheel
+                var iw = Math.min(440, w - 30), ih = h - 70, ix = Math.round((w - iw) / 2), iy = 54;
+                rrect(ix, iy, iw, ih, 24); ctx.fillStyle = '#d8dde6'; ctx.fill();
+                var sx = ix + 24, sy = iy + 22, sw = iw - 48, sh = Math.round(ih * 0.45);
+                rrect(sx, sy, sw, sh, 8); ctx.fillStyle = '#11161f'; ctx.fill();
+                for (var o = -2; o <= 2; o++) {
+                    var idx = filmIndex + o;
+                    if (idx < 0 || idx >= films.length) continue;
+                    var sc = o === 0 ? 1 : 0.72, pw = Math.round(92 * sc), ph = Math.round(134 * sc);
+                    var px = sx + sw / 2 + o * 78 - pw / 2, py = sy + sh / 2 - ph / 2 - 10;
+                    drawPoster(films[idx].img, px, py, pw, ph, 4, '#5ac8fa');
+                }
+                if (film) textFit(film.title, sx + sw / 2, sy + sh - 16, sw - 20, 'bold 13px sans-serif', '#fff', 'center');
+
+                // Click-Wheel
+                var wx = ix + iw / 2, wy = iy + ih - 104, wr = 74;
+                ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill();
+                ctx.beginPath(); ctx.arc(wx, wy, 26, 0, Math.PI * 2); ctx.fillStyle = '#c5cbd6'; ctx.fill();
+                textFit('MENU', wx, wy - 50, 60, 'bold 11px sans-serif', '#666', 'center');
+                textFit('⏮', wx - 50, wy, 30, 'bold 14px sans-serif', '#666', 'center');
+                textFit('⏭', wx + 50, wy, 30, 'bold 14px sans-serif', '#666', 'center');
+                textFit('▶⏸', wx, wy + 50, 40, 'bold 13px sans-serif', '#666', 'center');
+                addHit('ip_ok', wx, wy, 26, 26, function () { activateFilm(film); }, true);
+                addHit('ip_menu', wx - 30, wy - 70, 60, 34, function () { stepCategory(-1); });
+                addHit('ip_prev', wx - 74, wy - 25, 42, 50, function () { selectFilm(filmIndex - 1, false); });
+                addHit('ip_next', wx + 32, wy - 25, 42, 50, function () { selectFilm(filmIndex + 1, false); });
+                addHit('ip_play', wx - 30, wy + 34, 60, 34, function () { RadioPlayer.toggle(); });
+            } else {
+                // Walkman / Spotify / Akai MPC: Spinning Vinyl or Tape Reels + 4x2 Pads / Queue
+                var discX = w * 0.28, discY = h * 0.48, discR = Math.min(w * 0.2, h * 0.26);
+                ctx.save(); ctx.translate(discX, discY); ctx.rotate(tSec * 1.1);
+                ctx.beginPath(); ctx.arc(0, 0, discR, 0, Math.PI * 2); ctx.fillStyle = '#181a20'; ctx.fill();
+                ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.stroke();
+                if (film && film.img) {
+                    ctx.beginPath(); ctx.arc(0, 0, discR * 0.56, 0, Math.PI * 2); ctx.clip();
+                    drawPoster(film.img, -discR * 0.56, -discR * 0.56, discR * 1.12, discR * 1.12, 0, accent);
+                }
+                ctx.restore();
+                ctx.beginPath(); ctx.arc(discX, discY, 10, 0, Math.PI * 2); ctx.fillStyle = accent; ctx.fill();
+
+                var rOn = RadioPlayer.isPlaying();
+                drawBtn('hw_rad', discX - 64, discY + discR + 18, 128, 32, rOn ? '📻 RADIO ON' : '📻 RADIO OFF', rOn ? '#124a24' : 'rgba(255,255,255,0.08)', '#fff', accent);
+                addHit('hw_rad', discX - 64, discY + discR + 18, 128, 32, function () { RadioPlayer.toggle(); });
+
+                // Illuminated Pad Grid on Right
+                var gx0 = w * 0.52, gy0 = 76, gw2 = w - gx0 - 24, gh2 = h - 104;
+                var cols = 3, rows = 3, pw2 = (gw2 - 20) / cols, ph2 = (gh2 - 20) / rows;
+                var start = Math.max(0, Math.min(films.length - 9, filmIndex - 4));
+                for (var g = 0; g < Math.min(9, films.length); g++) {
+                    (function (fIdx, fObj, cell) {
+                        var cx = gx0 + (cell % cols) * (pw2 + 10), cy = gy0 + Math.floor(cell / cols) * (ph2 + 10);
+                        var isSel = fIdx === filmIndex;
+                        drawPoster(fObj.img, cx, cy, pw2, ph2 - 24, 6, accent);
+                        ctx.strokeStyle = isSel ? accent : 'rgba(255,255,255,0.2)'; ctx.lineWidth = isSel ? 3 : 1;
+                        ctx.strokeRect(cx, cy, pw2, ph2 - 24);
+                        textFit(fObj.title, cx + pw2 / 2, cy + ph2 - 11, pw2 - 6, 'bold 11px sans-serif', isSel ? accent : '#fff', 'center');
+                        addHit('hw_p_' + fIdx, cx, cy, pw2, ph2, function () {
+                            if (fIdx === filmIndex) activateFilm(fObj); else selectFilm(fIdx, false);
+                        });
+                    })(start + g, films[start + g], g);
+                }
+            }
+        }
+
+        /* =====================================================================
+           8. DESKTOP OS / MESSENGERS (Win98, macOS Aqua, Discord, Telegram)
+           ===================================================================== */
+        function renderDesktop(w, h, themeId, t) {
+            var accent = (t.vars && t.vars.accent) || '#3aa0ff';
+            var isW98 = themeId === 'app_win98';
+            var isMac = themeId === 'app_macos_aqua';
+            ctx.fillStyle = isW98 ? '#008080' : (isMac ? '#19457a' : '#181a24');
+            ctx.fillRect(0, 0, w, h);
+
+            if (isW98) {
+                // Desktop shortcut icons on left
+                var icons = [
+                    { id: 'w98_srch', ic: '🔍', lbl: 'Search', fn: function () { triggerLampa('search'); } },
+                    { id: 'w98_gal', ic: '🎨', lbl: '50 Themes', fn: function () { triggerLampa('gallery'); } },
+                    { id: 'w98_min', ic: '📺', lbl: 'Lampa Raw', fn: function () { triggerLampa('minimize'); } }
+                ];
+                for (var ic = 0; ic < icons.length; ic++) {
+                    (function (it, iy) {
+                        textFit(it.ic, 46, iy + 22, 40, '26px sans-serif', '#fff', 'center');
+                        textFit(it.lbl, 46, iy + 48, 74, '11px Tahoma,sans-serif', '#fff', 'center');
+                        addHit(it.id, 10, iy, 72, 60, it.fn);
+                    })(icons[ic], 20 + ic * 78);
+                }
+                // Main Explorer Window
+                var wx = 104, wy = 24, ww = w - 128, wh = h - 74;
+                bevel(wx, wy, ww, wh, '#c0c0c0', '#fff', '#404040');
+                ctx.fillStyle = '#000080'; ctx.fillRect(wx + 4, wy + 4, ww - 8, 24);
+                textFit('📁 C:\\Lampa\\Cinema Explorer', wx + 12, wy + 16, ww - 80, 'bold 12px Tahoma,sans-serif', '#fff', 'left');
+                drawCatStrip(wx + 10, wy + 34, ww - 20, 24, '#000080', '#fff', '#000');
+
+                var cat = getCat(), films = cat ? cat.films : [];
+                var gx = wx + 14, gy = wy + 68, gw = ww - 28, gh = wh - 80;
+                bevel(gx, gy, gw, gh, '#fff', '#404040', '#fff', true);
+                var cols = Math.max(2, Math.floor((gw - 20) / 130)), cw = (gw - 20) / cols, ch = 160;
+                var maxRows = Math.max(1, Math.floor(gh / ch));
+                var start = Math.max(0, Math.min(films.length - cols * maxRows, filmIndex - cols));
+                for (var fi = start; fi < Math.min(films.length, start + cols * maxRows); fi++) {
+                    (function (fIdx, fObj, pos) {
+                        var cx = gx + 10 + (pos % cols) * cw, cy = gy + 8 + Math.floor(pos / cols) * ch;
+                        var isSel = fIdx === filmIndex;
+                        if (isSel) { ctx.fillStyle = '#000080'; ctx.fillRect(cx + 6, cy + 4, cw - 12, ch - 8); }
+                        drawPoster(fObj.img, cx + cw / 2 - 42, cy + 10, 84, 114, 0, '#000080');
+                        textFit(fObj.title, cx + cw / 2, cy + 138, cw - 16, 'bold 11px Tahoma,sans-serif', isSel ? '#fff' : '#000', 'center');
+                        addHit('w98_f_' + fIdx, cx + 6, cy + 4, cw - 12, ch - 8, function () {
+                            if (fIdx === filmIndex) activateFilm(fObj); else selectFilm(fIdx, false);
+                        });
+                    })(fi, films[fi], fi - start);
+                }
+
+                // Bottom Taskbar + Start Button
+                bevel(0, h - 36, w, 36, '#c0c0c0', '#fff', '#404040');
+                bevel(6, h - 31, 74, 26, '#c0c0c0', '#fff', '#404040', win98Start);
+                textFit('🪟 Start', 43, h - 18, 66, 'bold 12px Tahoma,sans-serif', '#000', 'center');
+                addHit('w98_start', 6, h - 31, 74, 26, function () { win98Start = !win98Start; });
+                if (win98Start) {
+                    bevel(6, h - 176, 170, 140, '#c0c0c0', '#fff', '#404040');
+                    var sm = [
+                        { id: 'sm_m', l: '☰ Lampa Menu', a: 'menu' },
+                        { id: 'sm_s', l: '🔍 Find Film', a: 'search' },
+                        { id: 'sm_g', l: '🎨 Themes (50)', a: 'gallery' },
+                        { id: 'sm_l', l: '📺 Classic Mode', a: 'minimize' }
+                    ];
+                    for (var s = 0; s < sm.length; s++) {
+                        (function (item, sy) {
+                            if (hoveredId === item.id) { ctx.fillStyle = '#000080'; ctx.fillRect(10, sy, 162, 30); }
+                            textFit(item.l, 20, sy + 15, 146, 'bold 12px Tahoma,sans-serif', hoveredId === item.id ? '#fff' : '#000', 'left');
+                            addHit(item.id, 10, sy, 162, 30, function () { win98Start = false; triggerLampa(item.a); });
+                        })(sm[s], h - 170 + s * 32);
+                    }
+                }
+                return;
+            }
+
+            // macOS Aqua / Discord / Telegram
+            drawSysStrip(w, accent, '#fff', 'rgba(12,18,28,0.85)', 10);
+            drawCatStrip(20, 10, Math.min(340, w - 380), 26, accent, 'rgba(12,18,28,0.85)', '#fff');
+            renderCyber(w, h, 'cyber_netrunner', t);
+        }
+
+        /* =====================================================================
+           9. STREAMING & GAMING STAGE (Netflix, YouTube, PS5, Steam, Switch, TikTok)
+           ===================================================================== */
+        function renderStream(w, h, themeId, t) {
+            var accent = (t.vars && t.vars.accent) || '#e50914';
+            ctx.fillStyle = '#090b10';
+            ctx.fillRect(0, 0, w, h);
+
+            var cat = getCat(), films = cat ? cat.films : [], film = getFilm();
+            // Full-bleed blurred-tint poster backdrop
+            if (film && film.img) {
+                ctx.save(); ctx.globalAlpha = 0.26;
+                drawPoster(film.img, 0, 0, w, h, 0, accent);
+                ctx.restore();
+            }
+            var ov = ctx.createLinearGradient(0, 0, 0, h);
+            ov.addColorStop(0, 'rgba(8,10,16,0.5)');
+            ov.addColorStop(1, 'rgba(8,10,16,0.96)');
+            ctx.fillStyle = ov; ctx.fillRect(0, 0, w, h);
+
+            textFit(t.name, 20, 26, 260, 'bold 15px sans-serif', accent, 'left');
+            drawSysStrip(w, accent, '#fff', 'rgba(12,16,24,0.82)', 12);
+            drawCatStrip(20, 48, Math.min(360, w - 40), 26, accent, 'rgba(12,16,24,0.82)', '#fff');
+
+            if (themeId === 'app_tiktok' && film) {
+                // Vertical 9:16 Phone Feed in Center
+                var pw = Math.min(280, w - 120), ph = Math.min(h - 130, Math.round(pw * 1.6));
+                var px = Math.round((w - pw) / 2), py = 86;
+                drawPoster(film.img, px, py, pw, ph, 16, accent);
+                ctx.strokeStyle = accent; ctx.lineWidth = 2.5;
+                rrect(px, py, pw, ph, 16); ctx.stroke();
+                textFit('@lampa · ' + film.title, px + 14, py + ph - 26, pw - 28, 'bold 14px sans-serif', '#fff', 'left');
+                drawBtn('tt_go', px + pw + 16, py + ph - 140, 52, 46, '▶', accent, '#000', accent);
+                addHit('tt_go', px + pw + 16, py + ph - 140, 52, 46, function () { activateFilm(film); });
+                drawBtn('tt_nx', px + pw + 16, py + ph - 82, 52, 46, '⬇', 'rgba(255,255,255,0.14)', '#fff', accent);
+                addHit('tt_nx', px + pw + 16, py + ph - 82, 52, 46, function () { selectFilm(filmIndex + 1, false); });
+                return;
+            }
+
+            // Hero Spotlight + Floating Bottom Rail
+            if (film) {
+                var hw = Math.min(180, Math.round(h * 0.27)), hh = Math.round(hw * 1.45);
+                drawPoster(film.img, 36, 94, hw, hh, 10, accent);
+                textFit(film.title, 36 + hw + 26, 130, w - hw - 90, 'bold 24px sans-serif', '#fff', 'left');
+                textFit((film.year || '') + (film.vote ? ('  ★ ' + film.vote) : ''), 36 + hw + 26, 164, 300, 'bold 14px sans-serif', accent, 'left');
+                drawBtn('st_play', 36 + hw + 26, 192, 138, 38, '▶ СМОТРЕТЬ', accent, '#000', accent);
+                addHit('st_play', 36 + hw + 26, 192, 138, 38, function () { activateFilm(film); });
+            }
+
+            var ry = h - 180, rw = 112, rh = 158, gap = 14;
+            var vis = Math.max(2, Math.floor((w - 60) / (rw + gap)));
+            var st = Math.max(0, Math.min(films.length - vis, filmIndex - 1));
+            for (var i = st; i < Math.min(films.length, st + vis); i++) {
+                (function (fIdx, fObj, pos) {
+                    var rx = 30 + pos * (rw + gap), isSel = fIdx === filmIndex;
+                    drawPoster(fObj.img, rx, ry - (isSel ? 12 : 0), rw, rh, 10, accent);
+                    if (isSel) { ctx.strokeStyle = accent; ctx.lineWidth = 3; rrect(rx, ry - 12, rw, rh, 10); ctx.stroke(); }
+                    addHit('st_c_' + fIdx, rx, ry - 12, rw, rh, function () {
+                        if (fIdx === filmIndex) activateFilm(fObj); else selectFilm(fIdx, false);
+                    });
+                })(i, films[i], i - st);
+            }
+        }
+
+        /* =====================================================================
+           10. CRAFT & ARCHITECTURAL STAGE (Steampunk Gears, Casino, Aurora, Art)
+           ===================================================================== */
+        function renderCraft(w, h, themeId, t) {
+            var accent = (t.vars && t.vars.accent) || '#d4a34a';
+            var bg = (t.vars && t.vars.bg) || '#141210';
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+
+            if (themeId === 'steampunk_brass') {
+                // Rotating interlocking brass gears
+                var gears = [{ x: w * 0.14, y: h * 0.45, r: 95, s: 0.4 }, { x: w * 0.86, y: h * 0.48, r: 110, s: -0.32 }];
+                for (var g = 0; g < gears.length; g++) {
+                    var gr = gears[g];
+                    ctx.save(); ctx.translate(gr.x, gr.y); ctx.rotate(tSec * gr.s);
+                    ctx.strokeStyle = 'rgba(218, 165, 65, 0.32)'; ctx.lineWidth = 10;
+                    ctx.beginPath(); ctx.arc(0, 0, gr.r, 0, Math.PI * 2); ctx.stroke();
+                    for (var th = 0; th < 12; th++) {
+                        ctx.rotate(Math.PI / 6);
+                        ctx.fillStyle = 'rgba(218, 165, 65, 0.32)';
+                        ctx.fillRect(-8, -gr.r - 14, 16, 16);
+                    }
+                    ctx.restore();
+                }
+            } else if (themeId === 'nordic_aurora') {
+                var ag = ctx.createLinearGradient(0, 40, w, h * 0.55);
+                ag.addColorStop(0, 'rgba(30,255,170,0.2)'); ag.addColorStop(0.5, 'rgba(90,140,255,0.24)'); ag.addColorStop(1, 'rgba(180,90,255,0.16)');
+                ctx.fillStyle = ag;
+                ctx.beginPath(); ctx.moveTo(0, h * 0.35);
+                for (var ax = 0; ax <= w; ax += 40) ctx.lineTo(ax, h * 0.26 + Math.sin(ax * 0.01 + tSec) * 38);
+                ctx.lineTo(w, h * 0.6); ctx.lineTo(0, h * 0.6); ctx.closePath(); ctx.fill();
+            } else if (themeId === 'bauhaus_grid') {
+                ctx.fillStyle = '#d93829'; ctx.fillRect(0, 0, w * 0.22, h * 0.35);
+                ctx.fillStyle = '#1d56a5'; ctx.fillRect(w * 0.78, h * 0.62, w * 0.22, h * 0.38);
+                ctx.fillStyle = '#e5b728'; ctx.fillRect(w * 0.22, 0, w * 0.56, 14);
+            }
+
+            textFit(t.name.toUpperCase(), 20, 28, w - 380, 'bold 15px Georgia,serif', accent, 'left');
+            drawSysStrip(w, accent, '#fff', 'rgba(14,14,18,0.84)', 12);
+            drawCatStrip(20, 48, Math.min(360, w - 40), 26, accent, 'rgba(14,14,18,0.84)', '#fff');
+
+            // Central Arched Cover-Flow Showcase
+            var cat = getCat(), films = cat ? cat.films : [];
+            for (var off = -3; off <= 3; off++) {
+                var idx = filmIndex + off;
+                if (idx < 0 || idx >= films.length) continue;
+                (function (fIdx, fObj, o) {
+                    var sc = o === 0 ? 1 : Math.max(0.56, 1 - Math.abs(o) * 0.16);
+                    var cw = Math.round(186 * sc), ch = Math.round(268 * sc);
+                    var cx = Math.round(w * 0.5 + o * 145 - cw / 2);
+                    var cy = Math.round(h * 0.5 - ch / 2 + Math.abs(o) * 20);
+                    ctx.save(); ctx.globalAlpha = o === 0 ? 1 : 0.7;
+                    drawPoster(fObj.img, cx, cy, cw, ch, themeId === 'stained_glass' ? 60 : 10, accent);
+                    ctx.strokeStyle = o === 0 ? accent : hexToRgba(accent, 0.45);
+                    ctx.lineWidth = o === 0 ? 3.5 : 1.2;
+                    rrect(cx, cy, cw, ch, themeId === 'stained_glass' ? 60 : 10); ctx.stroke();
+                    if (o === 0) {
+                        textFit(fObj.title + (fObj.vote ? ('  ★ ' + fObj.vote) : ''), w * 0.5, cy + ch + 26, 360, 'bold 17px Georgia,serif', '#fff', 'center');
+                        drawBtn('cr_go', w * 0.5 - 65, cy + ch + 46, 130, 34, '▶ ОТКРЫТЬ', 'rgba(0,0,0,0.65)', accent, accent);
+                        addHit('cr_go', w * 0.5 - 65, cy + ch + 46, 130, 34, function () { activateFilm(fObj); });
+                    }
+                    ctx.restore();
+                    addHit('cr_c_' + fIdx, cx, cy, cw, ch, function () {
+                        if (fIdx === filmIndex) activateFilm(fObj); else selectFilm(fIdx, false);
+                    });
+                })(idx, films[idx], off);
+            }
+        }
+
+        /* ── Главный цикл отрисовки ── */
+        function drawOnce() {
+            if (!canvas || !ctx || !active || minimized) return;
+            var dpr = Math.min(2, window.devicePixelRatio || 1);
+            var w = window.innerWidth || 1280;
+            var h = window.innerHeight || 720;
+            if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+                canvas.width = Math.round(w * dpr);
+                canvas.height = Math.round(h * dpr);
+            }
+            ctx.save();
+            if (ctx.setTransform) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            hitZones = [];
+
+            var themeId = getSavedTheme();
+            var t = THEMES[themeId] || THEMES.winamp_classic;
+            var orient = resolveOrientation();
+            var arch = getArch(themeId);
+
+            if (arch === 'winamp') renderWinamp(w, h, orient, themeId, t);
+            else if (arch === 'silent_hill') renderSilentHill(w, h);
+            else if (arch === 'pipboy') renderPipboy(w, h, themeId);
+            else if (arch === 'cyber') renderCyber(w, h, themeId, t);
+            else if (arch === 'radar') renderRadar(w, h, themeId, t);
+            else if (arch === 'tabletop') renderTabletop(w, h, themeId, t);
+            else if (arch === 'hardware') renderHardware(w, h, themeId, t);
+            else if (arch === 'desktop') renderDesktop(w, h, themeId, t);
+            else if (arch === 'stream') renderStream(w, h, themeId, t);
+            else renderCraft(w, h, themeId, t);
+
+            ctx.restore();
+        }
+
+        function loop(ts) {
+            if (!active || minimized) { rafId = null; return; }
+            var animOn = readFlag('radical_theme_anim', true) && !isWeakDevice();
+            var minGap = animOn ? 33 : 250;
+            if (!lastTick || ts - lastTick >= minGap) {
+                tSec = (ts || Date.now()) / 1000;
+                lastTick = ts;
+                drawOnce();
+            }
+            if (typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(loop);
+        }
+
+        function buildCanvas() {
+            if (canvas && canvas.parentNode) return canvas;
+            canvas = document.createElement('canvas');
+            canvas.id = 'rt-stage-canvas';
+            canvas.className = 'rt-stage-canvas';
+            try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
+
+            canvas.addEventListener('mousemove', function (ev) {
+                var r = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth || 1280, height: window.innerHeight || 720 };
+                mousePx = ev.clientX - r.left;
+                mousePy = ev.clientY - r.top;
+                mouseX = mousePx / Math.max(1, r.width);
+                mouseY = mousePy / Math.max(1, r.height);
+                var hz = findHit(mousePx, mousePy);
+                hoveredId = hz ? hz.id : '';
+                canvas.style.cursor = hz ? 'pointer' : 'default';
+            });
+
+            canvas.addEventListener('click', function (ev) {
+                var r = canvas.getBoundingClientRect ? canvas.getBoundingClientRect() : { left: 0, top: 0 };
+                var px = (typeof ev.clientX === 'number' ? ev.clientX : 0) - r.left;
+                var py = (typeof ev.clientY === 'number' ? ev.clientY : 0) - r.top;
+                var hz = findHit(px, py);
+                if (hz && typeof hz.fn === 'function') {
+                    hz.fn(px, py, hz);
+                    drawOnce();
+                }
+            });
+
+            canvas.addEventListener('wheel', function (ev) {
+                if (!active || minimized) return;
+                if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+                selectFilm(filmIndex + ((ev && ev.deltaY > 0) ? 1 : -1), false);
+            });
+
+            document.body.appendChild(canvas);
+
+            restoreBtn = document.createElement('button');
             restoreBtn.type = 'button';
+            restoreBtn.className = 'rt-wa-restore';
+            restoreBtn.textContent = '✨ Вернуть Canvas-сцену';
             restoreBtn.style.display = 'none';
             restoreBtn.addEventListener('click', function () {
                 minimized = false;
@@ -3584,9 +4472,9 @@
             });
             document.body.appendChild(restoreBtn);
 
-            RadioPlayer.subscribe(renderRadioState);
+            RadioPlayer.subscribe(drawOnce);
             bindKeys();
-            return wsEl;
+            return canvas;
         }
 
         function bindKeys() {
@@ -3600,44 +4488,38 @@
                 else if (k === 40) { ev.preventDefault(); ev.stopPropagation(); selectFilm(filmIndex + 1, false); }
                 else if (k === 37) { ev.preventDefault(); ev.stopPropagation(); stepCategory(-1); }
                 else if (k === 39) { ev.preventDefault(); ev.stopPropagation(); stepCategory(1); }
-                else if (k === 13) { ev.preventDefault(); ev.stopPropagation(); activateFilm(getSelectedFilm()); }
+                else if (k === 13) { ev.preventDefault(); ev.stopPropagation(); activateFilm(getFilm()); }
             }, true);
-        }
-
-        function refreshWorkspace() {
-            if (!active || minimized) return;
-            collectCatalog();
-            renderCategories();
-            renderPlaylistRows();
-            renderPlayerState();
         }
 
         function updateVisibility() {
             var shouldShow = isCatalogScreen();
             if (!shouldShow) {
                 active = false;
-                if (wsEl) wsEl.style.display = 'none';
+                if (rafId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(rafId); rafId = null; }
+                if (canvas) canvas.style.display = 'none';
                 if (restoreBtn) restoreBtn.style.display = 'none';
-                setClass(document.body, 'rt-winamp-full', false);
-                setClass(document.body, 'rt-winamp-menu', false);
+                setClass(document.body, 'rt-canvas-active', false);
+                setClass(document.body, 'rt-canvas-menu', false);
                 return;
             }
-            buildDOM();
+            buildCanvas();
             active = true;
             if (minimized) {
-                wsEl.style.display = 'none';
+                if (rafId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(rafId); rafId = null; }
+                canvas.style.display = 'none';
                 restoreBtn.style.display = 'inline-flex';
-                setClass(document.body, 'rt-winamp-full', false);
-                setClass(document.body, 'rt-winamp-menu', false);
+                setClass(document.body, 'rt-canvas-active', false);
+                setClass(document.body, 'rt-canvas-menu', false);
                 return;
             }
             restoreBtn.style.display = 'none';
-            wsEl.style.display = 'flex';
-            wsEl.setAttribute('data-orient', resolveOrientation());
-            setClass(document.body, 'rt-winamp-full', true);
-            setClass(document.body, 'rt-winamp-menu', isMenuOpen());
-            refreshWorkspace();
-            startEqAnimation();
+            canvas.style.display = 'block';
+            setClass(document.body, 'rt-canvas-active', true);
+            setClass(document.body, 'rt-canvas-menu', isMenuOpen());
+            collectCatalog();
+            drawOnce();
+            if (!rafId && typeof requestAnimationFrame === 'function') rafId = requestAnimationFrame(loop);
         }
 
         function attach() {
@@ -3645,7 +4527,6 @@
             updateVisibility();
             if (!observer && typeof MutationObserver === 'function' && document.body) {
                 observer = new MutationObserver(function () {
-                    if (getSavedTheme() !== 'winamp_classic') return;
                     if (syncTimer) return;
                     syncTimer = setTimeout(function () {
                         syncTimer = null;
@@ -3659,13 +4540,13 @@
         function detach() {
             active = false;
             minimized = false;
-            if (eqTimer) { clearInterval(eqTimer); eqTimer = null; }
+            if (rafId && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(rafId); rafId = null; }
             if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
             if (observer) { try { observer.disconnect(); } catch (e) {} observer = null; }
-            if (wsEl) wsEl.style.display = 'none';
+            if (canvas) canvas.style.display = 'none';
             if (restoreBtn) restoreBtn.style.display = 'none';
-            setClass(document.body, 'rt-winamp-full', false);
-            setClass(document.body, 'rt-winamp-menu', false);
+            setClass(document.body, 'rt-canvas-active', false);
+            setClass(document.body, 'rt-canvas-menu', false);
         }
 
         return {
@@ -3674,7 +4555,13 @@
             refresh: updateVisibility,
             isActive: function () { return active && !minimized; },
             selectFilm: selectFilm,
-            stepCategory: stepCategory
+            stepCategory: stepCategory,
+            clickAt: function (x, y) {
+                var hz = findHit(x, y);
+                if (hz && typeof hz.fn === 'function') { hz.fn(x, y, hz); drawOnce(); return true; }
+                return false;
+            },
+            getHits: function () { return hitZones.slice(); }
         };
     })();
 
@@ -3877,92 +4764,13 @@
             'body.theme-vhs_club .rt-meta-bot{background:#ffe600;color:#111;font-family:Impact,sans-serif}',
             'body.theme-matrix_terminal .rt-meta-tl,body.theme-matrix_terminal .rt-meta-bot{background:rgba(0,14,4,0.9);color:#00ff41;border:1px solid rgba(0,255,65,0.45);font-family:monospace}',
 
-            /* ── ПОЛНОЭКРАННЫЙ WINAMP 2.9 (Плеер + Эквалайзер-Радио + Плейлист) ── */
-            'body.rt-winamp-full .wrap,body.rt-winamp-full .head{opacity:0.03!important;pointer-events:none!important}',
-            'body.rt-winamp-full .rt-hud-bar{display:none!important}',
-            'body.rt-winamp-full.rt-winamp-menu .wrap,body.rt-winamp-full.rt-winamp-menu .head{opacity:1!important;pointer-events:auto!important;z-index:55!important}',
-            'body.rt-winamp-full.rt-winamp-menu .rt-wa-ws{left:16em!important;opacity:0.28!important;pointer-events:none!important}',
-            '.rt-wa-ws{position:fixed;left:0;top:0;right:0;bottom:0;z-index:45;display:none;gap:0.65em;padding:0.75em;box-sizing:border-box;background:radial-gradient(circle at 25% 20%,rgba(22,30,44,0.92),rgba(10,12,17,0.97));font-family:"Tahoma","MS Sans Serif",Consolas,monospace;color:#d8ffe4;overflow:hidden}',
-            '.rt-wa-ws[data-orient="v"]{flex-direction:column}',
-            '.rt-wa-col-left{display:flex;flex-direction:column;gap:0.65em;width:43%;min-width:24em;max-width:34em;flex:0 0 auto}',
-            '.rt-wa-col-right{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}',
-            '.rt-wa-ws[data-orient="v"] .rt-wa-col-left{width:100%;max-width:none;min-width:0}',
-            '.rt-wa-ws[data-orient="v"] .rt-wa-col-right{flex:1;min-height:0}',
-            '.rt-wa-win{display:flex;flex-direction:column;background:linear-gradient(180deg,#343a49 0%,#232733 18%,#1b1f29 100%);border:2px solid #576075;box-shadow:inset 1px 1px 0 #7b849c,inset -2px -2px 0 #0a0c10,0 1em 2.2em rgba(0,0,0,0.75);box-sizing:border-box}',
-            '.rt-wa-titlebar{display:flex;align-items:center;gap:0.5em;padding:0.25em 0.55em;background:linear-gradient(90deg,#192b5e 0%,#2d4a92 35%,#222735 100%);border-bottom:2px solid #0e1016;font-size:0.78em;font-weight:800;letter-spacing:0.1em;color:#fff;user-select:none}',
-            '.rt-wa-titlebar__logo{white-space:nowrap;color:#ffd25a;text-shadow:1px 1px 0 #000}',
-            '.rt-wa-titlebar__lines{flex:1;height:0.55em;background:repeating-linear-gradient(180deg,#d8c47a 0,#d8c47a 1px,transparent 1px,transparent 3px);opacity:0.65}',
-            '.rt-wa-titlebar__badge{font-size:0.88em;color:#00ff55;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis}',
-            '.rt-wa-winbtns{display:flex;gap:0.22em}',
-            '.rt-wa-wbtn{background:#3a4152;color:#fff;border-top:1px solid #8a94ad;border-left:1px solid #8a94ad;border-right:1px solid #101319;border-bottom:1px solid #101319;padding:0.05em 0.45em;font-size:0.9em;cursor:pointer}',
-            '.rt-wa-wbtn:hover{background:#525b70}',
-
-            /* Window 1: Main Player */
-            '.rt-wa-main__body{padding:0.55em;display:flex;flex-direction:column;gap:0.55em}',
-            '.rt-wa-lcd-row{display:flex;gap:0.55em;align-items:stretch}',
-            '.rt-wa-lcd-left{width:8.6em;flex:0 0 auto;background:#050b07;border:2px inset #1c242e;padding:0.4em;display:flex;flex-direction:column;justify-content:space-between;gap:0.25em}',
-            '.rt-wa-lcd-status{font-size:0.68em;color:#00ff55;letter-spacing:0.08em;font-weight:700}',
-            '.rt-wa-lcd-timer{font-family:Consolas,monospace;font-size:1.55em;font-weight:800;color:#00ff55;text-shadow:0 0 8px rgba(0,255,85,0.65);line-height:1}',
-            '.rt-wa-spec{display:flex;align-items:flex-end;gap:2px;height:2.1em;padding-top:0.2em}',
-            '.rt-wa-spec__bar{flex:1;display:block;height:30%;background:linear-gradient(180deg,#ff3b30 0%,#ffcc00 35%,#00ff55 100%);border-radius:1px 1px 0 0;transition:height 0.12s linear}',
-            '.rt-wa-lcd-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.35em;justify-content:space-between}',
-            '.rt-wa-marquee-wrap{display:flex;align-items:center;gap:0.45em;background:#050b07;border:2px inset #1c242e;padding:0.3em 0.45em;min-height:2.9em}',
-            '.rt-wa-lcd-poster{width:2.1em;height:2.9em;object-fit:cover;border:1px solid #2b4f35;flex:0 0 auto}',
-            '.rt-wa-marquee{flex:1;min-width:0;color:#00ff55;font-family:Consolas,monospace;font-size:0.86em;font-weight:700;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
-            '.rt-wa-kbps{display:flex;align-items:center;gap:0.3em;flex-wrap:wrap}',
-            '.rt-wa-pill{background:#09110c;border:1px solid #233c2b;color:#00ff55;font-size:0.68em;padding:0.1em 0.4em;font-family:monospace}',
-            '.rt-wa-pill--hi{color:#ffd25a;border-color:#57471e}',
-            '.rt-wa-mini-toggle{margin-left:auto;background:#2f3545;color:#cfd6e6;border:1px solid #5c667d;font-size:0.68em;font-weight:800;padding:0.12em 0.48em;cursor:pointer}',
-            '.rt-wa-mini-toggle + .rt-wa-mini-toggle{margin-left:0}',
-            '.rt-wa-mini-toggle.is-on{background:#0b3b1d;color:#00ff55;border-color:#00ff55}',
-            '.rt-wa-sliders{display:flex;gap:0.5em;align-items:center}',
-            '.rt-wa-slider-lbl{display:flex;align-items:center;gap:0.25em;font-size:0.68em;color:#cfd6e6;font-weight:700;flex:1}',
-            '.rt-wa-slider-lbl--seek{flex:1.4}',
-            '.rt-wa-range{width:100%;accent-color:#00ff55;cursor:pointer;height:0.9em}',
-            '.rt-wa-deck{display:flex;align-items:center;gap:0.28em;flex-wrap:wrap}',
-            '.rt-wa-btn{background:linear-gradient(180deg,#4d5568,#2d323f);color:#eef4ff;border-top:2px solid #8c96ad;border-left:2px solid #8c96ad;border-right:2px solid #12151c;border-bottom:2px solid #12151c;padding:0.28em 0.56em;font-size:0.8em;font-weight:700;cursor:pointer;min-width:2.3em;text-align:center}',
-            '.rt-wa-btn:hover{filter:brightness(1.16)}',
-            '.rt-wa-btn:active,.rt-wa-btn.is-on{border-top:2px solid #12151c;border-left:2px solid #12151c;border-right:2px solid #8c96ad;border-bottom:2px solid #8c96ad;color:#00ff55}',
-            '.rt-wa-btn--play{background:linear-gradient(180deg,#1f6f3b,#124724);color:#00ff55;border-top-color:#4ae27e;border-left-color:#4ae27e;padding:0.28em 0.9em}',
-            '.rt-wa-btn--wide{font-size:0.72em;padding:0.32em 0.5em}',
-
-            /* Window 2: Equalizer / Radio */
-            '.rt-wa-eq{flex:1;min-height:0}',
-            '.rt-wa-eq__body{flex:1;padding:0.5em;display:flex;flex-direction:column;gap:0.45em;justify-content:space-between}',
-            '.rt-wa-eq__top{display:flex;align-items:center;gap:0.35em}',
-            '.rt-wa-toggle{background:#2d323f;color:#ff6b6b;border:2px solid #596175;padding:0.22em 0.65em;font-size:0.75em;font-weight:800;cursor:pointer;min-width:3.4em}',
-            '.rt-wa-toggle.is-on{background:#0b3b1d;color:#00ff55;border-color:#00ff55;box-shadow:0 0 10px rgba(0,255,85,0.4)}',
-            '.rt-wa-eq__station{flex:1;min-width:0;background:#050b07;border:1px inset #1f2a22;padding:0.24em 0.5em;color:#00ff55;font-size:0.75em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-            '.rt-wa-stations{display:flex;gap:0.3em;flex-wrap:wrap}',
-            '.rt-wa-st-btn{background:#262b36;color:#b8c4d9;border:1px solid #4c556b;padding:0.18em 0.5em;font-size:0.7em;cursor:pointer}',
-            '.rt-wa-st-btn:hover,.rt-wa-st-btn.is-on{background:#0b3b1d;color:#00ff55;border-color:#00ff55;font-weight:700}',
-            '.rt-wa-eq__bands{flex:1;min-height:5.5em;display:flex;align-items:stretch;gap:0.32em;background:#060c08;border:2px inset #1c242e;padding:0.4em 0.45em}',
-            '.rt-wa-eq__col{flex:1;display:flex;flex-direction:column;align-items:center;gap:0.2em}',
-            '.rt-wa-eq__meter{flex:1;width:100%;max-width:1.1em;background:#111913;border:1px solid #26362b;display:flex;align-items:flex-end;cursor:pointer;overflow:hidden}',
-            '.rt-wa-eq__fill{width:100%;background:linear-gradient(180deg,#ff3b30 0%,#ffcc00 35%,#00ff55 100%);transition:height 0.14s linear}',
-            '.rt-wa-eq__freq{font-size:0.6em;color:#8aa892;font-family:monospace}',
-
-            /* Window 3: Playlist Editor (Movies) */
-            '.rt-wa-pl{flex:1;min-height:0}',
-            '.rt-wa-srctabs,.rt-wa-cattabs{display:flex;gap:0.28em;padding:0.32em 0.45em;background:#191d26;border-bottom:1px solid #353c4d;overflow-x:auto;flex:0 0 auto}',
-            '.rt-wa-src,.rt-wa-cat{background:#2a303d;color:#cfd6e6;border:1px solid #4a5368;padding:0.2em 0.6em;font-size:0.74em;cursor:pointer;white-space:nowrap}',
-            '.rt-wa-src.is-on,.rt-wa-cat.is-on{background:#0a288a;color:#fff;border-color:#6395ff;font-weight:700}',
-            '.rt-wa-pl__list{flex:1;min-height:0;overflow-y:auto;background:#040805;border:2px inset #1b222c;margin:0.38em;padding:0.25em;display:flex;flex-direction:column;gap:0.2em}',
-            '.rt-wa-row{display:flex;align-items:center;gap:0.55em;padding:0.28em 0.45em;cursor:pointer;border:1px solid transparent;color:#00ff55;font-size:0.86em}',
-            '.rt-wa-row:hover{background:rgba(0,255,85,0.09)}',
-            '.rt-wa-row.is-selected{background:#0a288a;color:#ffffff;border-color:#4d7eff}',
-            '.rt-wa-row__num{font-family:Consolas,monospace;width:2.1em;flex:0 0 auto;opacity:0.85}',
-            '.rt-wa-row__thumb{width:2.1em;height:3em;flex:0 0 auto;background:#0e1711;border:1px solid #2b4a33;display:flex;align-items:center;justify-content:center;overflow:hidden}',
-            '.rt-wa-row__thumb img{width:100%;height:100%;object-fit:cover;display:block}',
-            '.rt-wa-row__title{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-            '.rt-wa-row__meta{font-family:Consolas,monospace;font-size:0.85em;color:#ffd25a;white-space:nowrap}',
-            '.rt-wa-row__play{background:#184e2a;color:#00ff55;border:1px solid #00ff55;padding:0.18em 0.48em;font-size:0.82em;cursor:pointer;flex:0 0 auto}',
-            '.rt-wa-row__play:hover{background:#00ff55;color:#000}',
-            '.rt-wa-pl__foot{display:flex;align-items:center;gap:0.32em;padding:0.35em 0.45em;flex-wrap:wrap;flex:0 0 auto}',
-            '.rt-wa-pl__count{margin-left:auto;background:#050b07;border:1px inset #1c242e;color:#00ff55;padding:0.2em 0.55em;font-family:monospace;font-size:0.78em}',
-            '.rt-wa-empty{padding:2em;text-align:center;color:#00ff55;opacity:0.75}',
+            /* ── ПОЛНОЭКРАННЫЙ ХОЛСТ CANVAS STAGE (50 УНИКАЛЬНЫХ МИРОВ) ── */
+            'body.rt-canvas-active .wrap,body.rt-canvas-active .head{opacity:0.02!important;pointer-events:none!important}',
+            'body.rt-canvas-active .rt-hud-bar,body.rt-canvas-active .rt-shell-root,body.rt-canvas-active .rt-sh-flashlight{display:none!important}',
+            'body.rt-canvas-active.rt-canvas-menu .wrap,body.rt-canvas-active.rt-canvas-menu .head{opacity:1!important;pointer-events:auto!important;z-index:55!important}',
+            'body.rt-canvas-active.rt-canvas-menu .rt-stage-canvas{opacity:0.25!important;pointer-events:none!important}',
+            '.rt-stage-canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:45;display:none;touch-action:none}',
             '.rt-wa-restore{position:fixed;right:1em;bottom:1em;z-index:60;background:#1f2532;color:#00ff55;border:2px solid #00ff55;padding:0.45em 0.9em;font-weight:800;cursor:pointer;box-shadow:0 0.5em 1.4em rgba(0,0,0,0.65)}',
-            '@media (max-width:767px){.rt-wa-ws{flex-direction:column!important;padding:0.4em}.rt-wa-col-left{width:100%!important;min-width:0!important;max-width:none!important}.rt-wa-eq__bands{min-height:3.6em}}',
 
             /* ── ГАЛЕРЕЯ 50 ТЕМ ── */
             '.rt-gal{display:flex;flex-direction:column;height:100%;width:100%;box-sizing:border-box;padding:1.1em 1.4em;overflow:hidden}',
@@ -4131,7 +4939,7 @@
         var layout = orient === 'v' ? (t.v || t.h) : (t.h || t.v);
 
         var classes = (document.body.className || '').split(/\s+/).filter(function (c) {
-            return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell' && c !== 'rt-winamp-full' && c !== 'rt-winamp-menu';
+            return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell' && c !== 'rt-canvas-active' && c !== 'rt-canvas-menu';
         });
 
         classes.push('rt-on');
@@ -4155,6 +4963,9 @@
             RadioPlayer.stop();
         }
 
+        try { localStorage.setItem(ACTIVE_KEY, id); } catch (e) {}
+        try { Lampa.Storage.set('radical_theme', id, true); } catch (e2) {}
+
         applyVars(id);
         CanvasFX.setMode(t.fx || 'none');
         ApiHudEngine.update(id, orient);
@@ -4163,15 +4974,14 @@
             ShellBuilder.mount(id, orient);
             CardDecorator.attach(id);
             FocusTracker.scan();
+            CanvasStage.attach();
         } else {
+            CanvasStage.detach();
             ShellBuilder.unmount();
             CardDecorator.detach();
         }
 
         setTimeout(verifyLayoutGeometry, 80);
-
-        try { localStorage.setItem(ACTIVE_KEY, id); } catch (e) {}
-        try { Lampa.Storage.set('radical_theme', id, true); } catch (e2) {}
 
         try {
             if (typeof $ !== 'undefined') {
@@ -4749,7 +5559,7 @@
             field: { name: 'Вернуть стандартную Lampa', description: 'Отключает скин, эффекты и HUD-панель' },
             onChange: function () {
                 document.body.className = (document.body.className || '').split(/\s+/).filter(function (c) {
-                    return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell' && c !== 'rt-winamp-full' && c !== 'rt-winamp-menu';
+                    return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell' && c !== 'rt-canvas-active' && c !== 'rt-canvas-menu';
                 }).join(' ');
                 ['data-rt-theme', 'data-rt-orient', 'data-rt-shape', 'data-rt-menu', 'data-rt-head', 'data-rt-btns', 'data-rt-badges'].forEach(function (a) {
                     document.body.removeAttribute(a);
@@ -4759,7 +5569,7 @@
                 ApiHudEngine.stop();
                 SoundEngine.stopRadioStatic();
                 RadioPlayer.stop();
-                WinampWorkspace.detach();
+                CanvasStage.detach();
                 ShellBuilder.unmount();
                 CardDecorator.detach();
                 var hud = document.getElementById('rt-hud-bar');
@@ -4865,7 +5675,7 @@
                 if (e && e.name && e.name.indexOf('radical_theme') === 0) refresh();
             });
             Lampa.Listener.follow('activity', function () {
-                if (getSavedTheme() === 'winamp_classic') setTimeout(WinampWorkspace.refresh, 60);
+                setTimeout(CanvasStage.refresh, 60);
             });
         } catch (e6) {}
 
@@ -4884,6 +5694,7 @@
         openQuick: openQuickThemeSelect,
         playSound: SoundEngine.play,
         getThemeMeta: function (id) { return THEMES[id] || null; },
+        stage: CanvasStage,
         version: PLUGIN_VERSION
     };
 
