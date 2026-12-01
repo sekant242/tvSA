@@ -1,11 +1,12 @@
 /**
- * IPTV для Lampa (v1.0.2)
+ * IPTV для Lampa (v1.1.0)
  *
- * • Плейлисты: 12 встроенных + свои ссылки + импорт «с телефона» (через синхронизацию Lampa).
+ * • Без встроенных каналов: по умолчанию один плейлист Dimonovich FREE TV, остальные добавляются ссылкой.
  * • Проверка каналов: мёртвые (HTTP 4xx/5xx) сразу скрываются, с защитой от ложных срабатываний.
  * • Дубли: каналы с одинаковым названием внутри категории склеиваются в один,
  *   справа от названия — число источников (ТНТ ⁷), долгое нажатие OK — выбор источника.
- * • Программа передач: XMLTV (своя ссылка) и OTT-EPG (Xtream Codes), «сейчас/далее».
+ * • Программа передач: несколько источников XMLTV (в том числе .xml.gz) и OTT-EPG (Xtream Codes),
+ *   подбор программы по tvg-id и по названию канала, кнопка «Обновить EPG».
  * • Архив: поддержка catchup (append/default/shift/flussonic/xc) + выбор передачи.
  * • Внешний вид: размер карточек, логотипы, программа, цвет, свои CSS — простыми словами в настройках.
  */
@@ -15,7 +16,7 @@
     if (window.__lampa_iptv_plugin__) return;
     window.__lampa_iptv_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.0.2';
+    var PLUGIN_VERSION = '1.1.0';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -65,64 +66,31 @@
         playlists: 'iptv_playlists',
         sources: 'iptv_sources',
         checkCache: 'iptv_check_cache',
-        epgCache: 'iptv_epg_cache',
+        epgList: 'iptv_epg_list',
+        epgMeta: 'iptv_epg_meta',
+        epgUrl: 'iptv_epg_url',       // старый одиночный адрес EPG — переносим в список
         dead: 'iptv_dead',
         phone: 'iptv_phone_url',
         ott: 'iptv_ott',
-        epgUrl: 'iptv_epg_url',
         view: 'iptv_view'
     };
 
     // =========================================================================
-    // ВСТРОЕННЫЕ ПЛЕЙЛИСТЫ
+    // ПЛЕЙЛИСТЫ И EPG ПО УМОЛЧАНИЮ
+    // Встроенных каналов больше нет: при первом запуске добавляется один плейлист
+    // и один источник программы. Всё остальное пользователь добавляет сам.
     // =========================================================================
-    var BUILTIN = [
-        { id: 'b_ru', name: '🇷🇺 Россия — все каналы', url: 'https://iptv-org.github.io/iptv/countries/ru.m3u' },
-        { id: 'b_ua', name: '🇺🇦 Украина', url: 'https://iptv-org.github.io/iptv/countries/ua.m3u' },
-        { id: 'b_by', name: '🇧🇾 Беларусь', url: 'https://iptv-org.github.io/iptv/countries/by.m3u' },
-        { id: 'b_kz', name: '🇰🇿 Казахстан', url: 'https://iptv-org.github.io/iptv/countries/kz.m3u' },
-        { id: 'b_rus', name: '🗣 Русскоязычные каналы мира', url: 'https://iptv-org.github.io/iptv/languages/rus.m3u' },
-        { id: 'b_news', name: '📰 Новости', url: 'https://iptv-org.github.io/iptv/categories/news.m3u' },
-        { id: 'b_sport', name: '⚽ Спорт', url: 'https://iptv-org.github.io/iptv/categories/sports.m3u' },
-        { id: 'b_movie', name: '🎬 Кино', url: 'https://iptv-org.github.io/iptv/categories/movies.m3u' },
-        { id: 'b_music', name: '🎵 Музыка', url: 'https://iptv-org.github.io/iptv/categories/music.m3u' },
-        { id: 'b_kids', name: '🧸 Детям', url: 'https://iptv-org.github.io/iptv/categories/kids.m3u' },
-        { id: 'b_doc', name: '🌍 Документальные', url: 'https://iptv-org.github.io/iptv/categories/documentary.m3u' },
-        { id: 'b_free', name: '📦 Free-TV (сборный)', url: 'https://raw.githubusercontent.com/Free-TV/IPTV/master/playlist.m3u8' },
-        { id: 'b_demo', name: '🧪 Демо-набор (без сети)', url: '', demo: true }
+    var DEFAULT_PLAYLISTS = [
+        {
+            id: 'd_dimonovich',
+            name: 'Dimonovich FREE TV',
+            url: 'https://raw.githubusercontent.com/Dimonovich/TV/refs/heads/Dimonovich/FREE/TV'
+        }
     ];
 
-    var DEMO_M3U = [
-        '#EXTM3U',
-        '#EXTINF:-1 tvg-id="tnt.ru" tvg-logo="" group-title="Основные",ТНТ HD',
-        'https://example.com/tnt-hd/index.m3u8',
-        '#EXTINF:-1 tvg-id="tnt.ru" group-title="Основные",ТНТ',
-        'https://example.com/tnt-sd/index.m3u8',
-        '#EXTINF:-1 tvg-id="tnt.ru" group-title="Основные",ТНТ +2',
-        'https://example.com/tnt-plus2/index.m3u8',
-        '#EXTINF:-1 tvg-id="1tv.ru" group-title="Основные",Первый канал HD',
-        'https://example.com/1tv/index.m3u8',
-        '#EXTINF:-1 tvg-id="1tv.ru" group-title="Основные",Первый канал',
-        'https://example.com/1tv-sd/index.m3u8',
-        '#EXTINF:-1 tvg-id="russia1.ru" group-title="Основные",Россия 1 HD',
-        'https://example.com/russia1/index.m3u8',
-        '#EXTINF:-1 tvg-id="match.ru" group-title="Спорт",Матч ТВ HD',
-        'https://example.com/match/index.m3u8',
-        '#EXTINF:-1 tvg-id="match.ru" group-title="Спорт",Матч ТВ',
-        'https://example.com/match-sd/index.m3u8',
-        '#EXTINF:-1 group-title="Спорт",Матч! Футбол 1',
-        'https://example.com/match-football1/index.m3u8',
-        '#EXTINF:-1 group-title="Кино",Кинопоиск HD',
-        'https://example.com/kinopoisk/index.m3u8',
-        '#EXTINF:-1 group-title="Кино",Кино ТВ HD',
-        'https://example.com/kinotv/index.m3u8',
-        '#EXTINF:-1 group-title="Кино",Кино ТВ +4',
-        'https://example.com/kinotv-plus4/index.m3u8',
-        '#EXTINF:-1 group-title="Детям",Карусель',
-        'https://example.com/carusel/index.m3u8',
-        '#EXTINF:-1 group-title="Детям",Карусель HD',
-        'https://example.com/carusel-hd/index.m3u8'
-    ].join('\n');
+    var DEFAULT_EPG = [
+        { id: 'e_epgone', name: 'epg.one', url: 'https://epg.one/epg.xml.gz' }
+    ];
 
     // =========================================================================
     // МЕЛОЧИ
@@ -203,25 +171,43 @@
     // =========================================================================
     // HTTP (с точкой подмены для тестов/офлайна)
     // =========================================================================
+    // В ответе приходит 4-й аргумент — байты (для .xml.gz). Обычные вызовы его игнорируют.
     function httpGet(url, opts, cb) {
         opts = opts || {};
         if (typeof window.__iptv_loader__ === 'function') {
-            try { return window.__iptv_loader__(url, opts, cb); } catch (e) { return cb(e, 0, ''); }
+            var once = function (err, status, text, bytes) {
+                if (once.done) return;
+                once.done = true;
+                try { cb(err, status, text, bytes); } catch (e) {
+                    logError('Ошибка в обработчике ответа', { url: safeHost(url), error: e.message });
+                }
+            };
+
+            try { return window.__iptv_loader__(url, opts, once); } catch (e) { once(e, 0, ''); return null; }
         }
 
         var xhr = new XMLHttpRequest();
         var finished = false;
+        var binary = !!opts.binary || opts.responseType === 'arraybuffer';
+        var arrayBufferOk = false;
 
-        function done(err, status, text) {
+        function done(err, status, text, bytes) {
             if (finished) return;
             finished = true;
-            try { cb(err, status, text); } catch (e) { logError('Ошибка в обработчике ответа', { url: safeHost(url), error: e.message }); }
+            try { cb(err, status, text, bytes); } catch (e) { logError('Ошибка в обработчике ответа', { url: safeHost(url), error: e.message }); }
         }
 
         try {
             xhr.open(opts.method || 'GET', url, true);
             if (opts.timeout) xhr.timeout = opts.timeout;
-            if (opts.responseType) xhr.responseType = opts.responseType;
+            if (binary) {
+                try { xhr.responseType = 'arraybuffer'; arrayBufferOk = true; } catch (e) {
+                    // старые Smart TV: читаем как «сырые» байты в строке
+                    try { xhr.overrideMimeType('text/plain; charset=x-user-defined'); } catch (e2) {}
+                }
+            } else if (opts.responseType) {
+                xhr.responseType = opts.responseType;
+            }
             if (opts.range) xhr.setRequestHeader('Range', opts.range);
             if (opts.headers) {
                 for (var h in opts.headers) {
@@ -236,8 +222,12 @@
 
         xhr.onload = function () {
             var text = '';
-            try { text = opts.responseType === 'arraybuffer' ? '' : (xhr.responseText || ''); } catch (e) {}
-            done(null, xhr.status, text);
+            try { text = (binary || opts.responseType === 'arraybuffer') ? '' : (xhr.responseText || ''); } catch (e) {}
+            var bytes = binary ? responseBytes(xhr, arrayBufferOk, text) : null;
+            if (binary && !arrayBufferOk) {
+                try { text = ''; } catch (e) {}
+            }
+            done(null, xhr.status, text, bytes);
         };
         xhr.onerror = function () { done(new Error('network'), 0, ''); };
         xhr.ontimeout = function () { done(new Error('timeout'), 0, ''); };
@@ -246,6 +236,403 @@
         try { xhr.send(); } catch (e3) { done(e3, 0, ''); }
 
         return xhr;
+    }
+
+    // Байты из ответа: arraybuffer, либо строка «x-user-defined» (по байту на символ)
+    function responseBytes(xhr, arrayBufferOk, text) {
+        var raw = null;
+
+        try { raw = xhr.response; } catch (e) {}
+        if (raw && typeof raw !== 'string' && typeof raw.byteLength === 'number') {
+            return new Uint8Array(raw);
+        }
+        if (raw && typeof raw !== 'string' && typeof raw.length === 'number') {
+            try { return new Uint8Array(raw); } catch (e2) {}
+        }
+
+        var source = '';
+        if (arrayBufferOk) {
+            try { source = xhr.responseText || ''; } catch (e3) {}
+        } else {
+            source = text || '';
+            if (!source) { try { source = xhr.responseText || ''; } catch (e4) {} }
+        }
+
+        if (!source) return null;
+
+        var out = new Uint8Array(source.length);
+        for (var i = 0; i < source.length; i++) out[i] = source.charCodeAt(i) & 0xff;
+        return out;
+    }
+
+    // =========================================================================
+    // GZIP (.xml.gz) + UTF-8
+    // EPG часто лежит в сжатом виде, а на Smart TV нет pako — распаковываем сами.
+    // Потоково: наружу уходят куски текста, поэтому 100-МБ XML не держится в памяти целиком.
+    // =========================================================================
+    var LBASE = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+    var LEXT = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+    var DBASE = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+    var DEXT = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+    var CLORDER = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+
+    function BitReader(src, pos) {
+        this.src = src;
+        this.pos = pos || 0;
+        this.buf = 0;
+        this.cnt = 0;
+    }
+
+    BitReader.prototype.need = function (n) {
+        while (this.cnt < n) {
+            var b = this.pos < this.src.length ? this.src[this.pos++] : 0;
+            this.buf |= b << this.cnt;
+            this.cnt += 8;
+        }
+    };
+
+    BitReader.prototype.bits = function (n) {
+        if (!n) return 0;
+        this.need(n);
+        var v = this.buf & ((1 << n) - 1);
+        this.buf >>>= n;
+        this.cnt -= n;
+        return v;
+    };
+
+    BitReader.prototype.align = function () {
+        var pad = this.cnt % 8;
+        if (pad) this.bits(pad);
+    };
+
+    // Выходной буфер. В потоковом режиме отдаёт наружу только новые байты,
+    // а последние 32 КБ держит как историю для обратных ссылок LZ77.
+    function StreamOut(onFlush, threshold) {
+        this.threshold = threshold || (256 * 1024);
+        this.buf = new Uint8Array(this.threshold * 2);
+        this.len = 0;
+        this.emitted = 0;
+        this.onFlush = onFlush || null;
+    }
+
+    StreamOut.prototype.ensure = function (n) {
+        if (this.len + n <= this.buf.length) return;
+        var size = this.buf.length;
+        while (size < this.len + n) size *= 2;
+        var next = new Uint8Array(size);
+        next.set(this.buf.subarray(0, this.len));
+        this.buf = next;
+    };
+
+    StreamOut.prototype.moveTail = function (keep) {
+        var from = this.len - keep;
+        for (var i = 0; i < keep; i++) this.buf[i] = this.buf[from + i];
+    };
+
+    StreamOut.prototype.flush = function () {
+        if (!this.onFlush) return;
+
+        if (this.len > this.emitted) this.onFlush(this.buf.subarray(this.emitted, this.len));
+
+        if (this.len > 32768) {
+            if (this.buf.copyWithin) this.buf.copyWithin(0, this.len - 32768, this.len);
+            else this.moveTail(32768);
+            this.len = 32768;
+        }
+
+        this.emitted = this.len;
+    };
+
+    StreamOut.prototype.byte = function (b) {
+        this.ensure(1);
+        this.buf[this.len++] = b & 0xff;
+        if (this.onFlush && this.len >= this.threshold) this.flush();
+    };
+
+    StreamOut.prototype.back = function (dist, count) {
+        if (!dist || dist > this.len) throw new Error('inflate: плохая дистанция');
+        this.ensure(count);
+        var from = this.len - dist;
+        for (var i = 0; i < count; i++) this.buf[this.len++] = this.buf[from + i];
+        if (this.onFlush && this.len >= this.threshold) this.flush();
+    };
+
+    StreamOut.prototype.result = function () {
+        return this.buf.subarray(0, this.len);
+    };
+
+    function reverseBits(code, len) {
+        var out = 0;
+        for (var i = 0; i < len; i++) {
+            out = (out << 1) | (code & 1);
+            code >>>= 1;
+        }
+        return out;
+    }
+
+    // Канонические коды → таблица быстрого декодирования (биты читаются LSB-first)
+    function buildHuff(lengths, maxbits, from, count) {
+        var i;
+        var counts = new Array(maxbits + 2);
+        for (i = 0; i <= maxbits + 1; i++) counts[i] = 0;
+        for (i = 0; i < count; i++) {
+            var l = lengths[from + i] || 0;
+            if (l > maxbits) throw new Error('inflate: длинный код');
+            if (l) counts[l]++;
+        }
+
+        var next = new Array(maxbits + 2);
+        var code = 0;
+        counts[0] = 0;
+        for (var b = 1; b <= maxbits; b++) {
+            code = (code + counts[b - 1]) << 1;
+            next[b] = code;
+        }
+
+        var size = 1 << maxbits;
+        var table = new Int32Array(size);
+
+        for (i = 0; i < count; i++) {
+            var len = lengths[from + i] || 0;
+            if (!len) continue;
+            var rev = reverseBits(next[len]++, len);
+            var entry = (i << 5) | len;
+            for (var k = rev; k < size; k += 1 << len) table[k] = entry;
+        }
+
+        return { table: table, bits: maxbits };
+    }
+
+    function maxLength(lengths, from, count) {
+        var m = 0;
+        for (var i = 0; i < count; i++) if ((lengths[from + i] || 0) > m) m = lengths[from + i];
+        return m;
+    }
+
+    function decodeSym(br, huff) {
+        br.need(huff.bits);
+        var entry = huff.table[br.buf & ((1 << huff.bits) - 1)];
+        var len = entry & 31;
+        if (!len) throw new Error('inflate: неверный код');
+        br.buf >>>= len;
+        br.cnt -= len;
+        return entry >> 5;
+    }
+
+    var FIXED_LIT = null;
+    var FIXED_DIST = null;
+
+    function fixedHuff() {
+        if (FIXED_LIT) return;
+        var lit = new Array(288);
+        var i;
+        for (i = 0; i < 144; i++) lit[i] = 8;
+        for (i = 144; i < 256; i++) lit[i] = 9;
+        for (i = 256; i < 280; i++) lit[i] = 7;
+        for (i = 280; i < 288; i++) lit[i] = 8;
+        FIXED_LIT = buildHuff(lit, 9, 0, 288);
+
+        var dist = new Array(30);
+        for (i = 0; i < 30; i++) dist[i] = 5;
+        FIXED_DIST = buildHuff(dist, 5, 0, 30);
+    }
+
+    function inflateRaw(src, start, onFlush) {
+        fixedHuff();
+
+        var br = new BitReader(src, start || 0);
+        var out = new StreamOut(onFlush, 256 * 1024);
+        var last = 0;
+
+        while (!last) {
+            last = br.bits(1);
+            var type = br.bits(2);
+
+            if (type === 0) {
+                br.align();
+                var len = (src[br.pos] | (src[br.pos + 1] << 8)) & 0xffff;
+                var nlen = (src[br.pos + 2] | (src[br.pos + 3] << 8)) & 0xffff;
+                br.pos += 4;
+                if ((len ^ 0xffff) !== nlen) throw new Error('inflate: неверный блок');
+                for (var i = 0; i < len; i++) out.byte(src[br.pos + i] || 0);
+                br.pos += len;
+                continue;
+            }
+
+            var litHuff;
+            var distHuff;
+
+            if (type === 1) {
+                litHuff = FIXED_LIT;
+                distHuff = FIXED_DIST;
+            } else if (type === 2) {
+                var hlit = br.bits(5) + 257;
+                var hdist = br.bits(5) + 1;
+                var hclen = br.bits(4) + 4;
+
+                var clens = new Array(19);
+                for (var ci = 0; ci < 19; ci++) clens[ci] = 0;
+                for (var cj = 0; cj < hclen; cj++) clens[CLORDER[cj]] = br.bits(3);
+
+                var clHuff = buildHuff(clens, 7, 0, 19);
+                var total = hlit + hdist;
+                var lens = new Array(total);
+                var n = 0;
+
+                while (n < total) {
+                    var sym = decodeSym(br, clHuff);
+                    if (sym < 16) {
+                        lens[n++] = sym;
+                    } else if (sym === 16) {
+                        if (!n) throw new Error('inflate: повтор без значения');
+                        var prev = lens[n - 1];
+                        var rep = 3 + br.bits(2);
+                        while (rep-- && n < total) lens[n++] = prev;
+                    } else if (sym === 17) {
+                        var rep17 = 3 + br.bits(3);
+                        while (rep17-- && n < total) lens[n++] = 0;
+                    } else {
+                        var rep18 = 11 + br.bits(7);
+                        while (rep18-- && n < total) lens[n++] = 0;
+                    }
+                }
+
+                litHuff = buildHuff(lens, maxLength(lens, 0, hlit) || 1, 0, hlit);
+                distHuff = buildHuff(lens, maxLength(lens, hlit, hdist) || 1, hlit, hdist);
+            } else {
+                throw new Error('inflate: неверный тип блока');
+            }
+
+            for (;;) {
+                var s = decodeSym(br, litHuff);
+
+                if (s < 256) {
+                    out.byte(s);
+                } else if (s === 256) {
+                    break;
+                } else {
+                    var li = s - 257;
+                    if (li < 0 || li > 28) throw new Error('inflate: неверный код длины');
+                    var length = LBASE[li] + br.bits(LEXT[li]);
+                    var ds = decodeSym(br, distHuff);
+                    if (ds > 29) throw new Error('inflate: неверный код дистанции');
+                    out.back(DBASE[ds] + br.bits(DEXT[ds]), length);
+                }
+            }
+        }
+
+        out.flush();
+        return onFlush ? null : out.result();
+    }
+
+    function isGzipBytes(bytes) {
+        return !!(bytes && bytes.length > 2 && bytes[0] === 0x1f && bytes[1] === 0x8b);
+    }
+
+    function gunzip(bytes, onFlush) {
+        if (!isGzipBytes(bytes)) throw new Error('не gzip');
+        if (bytes[2] !== 8) throw new Error('неизвестный метод сжатия');
+
+        var flg = bytes[3];
+        var pos = 10;
+
+        if (flg & 0x04) {
+            var xlen = bytes[pos] | (bytes[pos + 1] << 8);
+            pos += 2 + xlen;
+        }
+        if (flg & 0x08) { while (pos < bytes.length && bytes[pos] !== 0) pos++; pos++; }
+        if (flg & 0x10) { while (pos < bytes.length && bytes[pos] !== 0) pos++; pos++; }
+        if (flg & 0x02) pos += 2;
+
+        return inflateRaw(bytes, pos, onFlush);
+    }
+
+    function bytesToStr(bytes) {
+        try {
+            if (typeof TextDecoder !== 'undefined') {
+                var td = new TextDecoder('utf-8');
+                if (td && typeof td.decode === 'function') return td.decode(bytes);
+            }
+        } catch (e) {}
+
+        var parts = [];
+        var chunk = [];
+        var i = 0;
+        var len = bytes.length;
+
+        while (i < len) {
+            var b = bytes[i++];
+            var c;
+
+            if (b < 0x80) {
+                c = b;
+            } else if (b >= 0xc0 && b < 0xe0) {
+                c = ((b & 0x1f) << 6) | (bytes[i++] & 0x3f);
+            } else if (b >= 0xe0 && b < 0xf0) {
+                c = ((b & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+            } else if (b >= 0xf0 && b < 0xf8) {
+                var cp = ((b & 0x07) << 18) | ((bytes[i++] & 0x3f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+                cp -= 0x10000;
+                chunk.push(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
+                if (chunk.length >= 4000) { parts.push(String.fromCharCode.apply(null, chunk)); chunk = []; }
+                continue;
+            } else {
+                c = 0xfffd;
+            }
+
+            chunk.push(c);
+            if (chunk.length >= 4000) {
+                parts.push(String.fromCharCode.apply(null, chunk));
+                chunk = [];
+            }
+        }
+
+        if (chunk.length) parts.push(String.fromCharCode.apply(null, chunk));
+        return parts.join('');
+    }
+
+    // Отрезаем незавершённый многобайтовый символ UTF-8 (он уйдёт в следующий кусок)
+    function utf8Split(bytes) {
+        var len = bytes.length;
+        var i = len - 1;
+        var steps = 0;
+
+        while (i >= 0 && steps < 4 && (bytes[i] & 0xc0) === 0x80) { i--; steps++; }
+        if (i < 0) return { complete: new Uint8Array(0), rest: bytes };
+
+        var b = bytes[i];
+        var need = b < 0x80 ? 1 : (b >= 0xf0 ? 4 : (b >= 0xe0 ? 3 : (b >= 0xc0 ? 2 : 1)));
+
+        if (len - i >= need) return { complete: bytes, rest: new Uint8Array(0) };
+        return { complete: bytes.subarray(0, i), rest: bytes.subarray(i) };
+    }
+
+    function concatBytes(a, b) {
+        var out = new Uint8Array(a.length + b.length);
+        out.set(a, 0);
+        out.set(b, a.length);
+        return out;
+    }
+
+    // Байты (сжатые или нет) → куски текста в кодировке UTF-8
+    function streamXmlText(bytes, onText) {
+        var carry = null;
+
+        function emit(chunk) {
+            var data = carry && carry.length ? concatBytes(carry, chunk) : chunk;
+            var split = utf8Split(data);
+            if (split.complete.length) onText(bytesToStr(split.complete));
+            carry = split.rest.length ? split.rest : null;
+        }
+
+        if (isGzipBytes(bytes)) {
+            gunzip(bytes, emit);
+        } else {
+            var step = 512 * 1024;
+            for (var i = 0; i < bytes.length; i += step) emit(bytes.subarray(i, Math.min(bytes.length, i + step)));
+        }
+
+        if (carry && carry.length) onText(bytesToStr(carry));
     }
 
     // =========================================================================
@@ -344,50 +731,140 @@
 
     // =========================================================================
     // ПЛЕЙЛИСТЫ
+    // Хранится только список пользователя. Встроенных каналов нет — при первом
+    // запуске в список попадает один плейлист по умолчанию.
     // =========================================================================
+    function sanitizePlaylists(list) {
+        var out = [];
+
+        for (var i = 0; i < list.length; i++) {
+            var pl = list[i];
+            if (!pl || typeof pl !== 'object') continue;
+            if (pl.demo || String(pl.id || '').indexOf('b_') === 0) continue; // старые встроенные наборы
+            if (!pl.url) continue;
+
+            out.push({
+                id: pl.id || ('u_' + i),
+                name: pl.name || safeHost(pl.url) || 'Мой плейлист',
+                url: pl.url,
+                enabled: pl.enabled !== false
+            });
+        }
+
+        return out;
+    }
+
     function getPlaylists() {
         var stored = store(K.playlists, null);
         if (!stored || !stored.length) return [];
-        return stored;
+        return sanitizePlaylists(stored);
     }
 
-    function setPlaylists(list) { save(K.playlists, list); }
-
-    function ensureBuiltin() {
-        var list = getPlaylists();
-        var changed = false;
-        for (var i = 0; i < BUILTIN.length; i++) {
-            var exists = false;
-            for (var j = 0; j < list.length; j++) {
-                if (list[j].id === BUILTIN[i].id) { exists = true; break; }
-            }
-            if (!exists && BUILTIN[i].demo) {
-                list.push({
-                    id: BUILTIN[i].id,
-                    name: BUILTIN[i].name,
-                    url: '',
-                    demo: true,
-                    enabled: list.length === 0
-                });
-                changed = true;
-            }
-        }
-        if (changed) setPlaylists(list);
-        return list;
-    }
+    function setPlaylists(list) { save(K.playlists, sanitizePlaylists(list)); }
 
     function defaultPlaylists() {
-        var list = [];
-        list.push({ id: 'b_demo', name: BUILTIN[BUILTIN.length - 1].name, url: '', demo: true, enabled: true });
-        return list;
+        var out = [];
+        for (var i = 0; i < DEFAULT_PLAYLISTS.length; i++) {
+            out.push({
+                id: DEFAULT_PLAYLISTS[i].id,
+                name: DEFAULT_PLAYLISTS[i].name,
+                url: DEFAULT_PLAYLISTS[i].url,
+                enabled: true
+            });
+        }
+        return out;
+    }
+
+    // Первый запуск: кладём плейлист по умолчанию. Если пользователь всё удалил — не возвращаем.
+    function ensurePlaylists() {
+        var stored = store(K.playlists, null);
+
+        if (!stored || typeof stored !== 'object') {
+            var list = defaultPlaylists();
+            setPlaylists(list);
+            logInfo('Плейлисты: добавлен набор по умолчанию', { count: list.length });
+            return list;
+        }
+
+        var clean = sanitizePlaylists(stored);
+
+        // было что-то сохранено, но остались только старые встроенные записи → снова набор по умолчанию
+        if (!clean.length && stored.length) {
+            clean = defaultPlaylists();
+            logInfo('Плейлисты: встроенные наборы удалены, оставлен плейлист по умолчанию');
+        }
+
+        if (!sameList(clean, stored)) setPlaylists(clean);
+        return clean;
+    }
+
+    function sameList(a, b) {
+        try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+    }
+
+    // ---- EPG: список источников -------------------------------------------------
+    function sanitizeEpgList(list) {
+        var out = [];
+
+        for (var i = 0; i < list.length; i++) {
+            var src = list[i];
+            if (!src || typeof src !== 'object' || !src.url) continue;
+            out.push({
+                id: src.id || ('e_' + i),
+                name: src.name || safeHost(src.url) || 'EPG',
+                url: src.url,
+                enabled: src.enabled !== false
+            });
+        }
+
+        return out;
+    }
+
+    function getEpgList() {
+        var stored = store(K.epgList, null);
+        if (!stored || !stored.length) return [];
+        return sanitizeEpgList(stored);
+    }
+
+    function setEpgList(list) { save(K.epgList, sanitizeEpgList(list)); }
+
+    function defaultEpgList() {
+        var out = [];
+        for (var i = 0; i < DEFAULT_EPG.length; i++) {
+            out.push({
+                id: DEFAULT_EPG[i].id,
+                name: DEFAULT_EPG[i].name,
+                url: DEFAULT_EPG[i].url,
+                enabled: true
+            });
+        }
+        return out;
+    }
+
+    function ensureEpgList() {
+        var stored = store(K.epgList, null);
+
+        if (!stored || typeof stored !== 'object') {
+            var list = defaultEpgList();
+
+            // переносим старую одиночную настройку «Ссылка на программу (XMLTV)»
+            var legacy = String(store(K.epgUrl, '') || '').trim();
+            if (legacy && /^https?:\/\//i.test(legacy)) {
+                list.push({ id: 'e_legacy', name: 'Свой EPG (' + safeHost(legacy) + ')', url: legacy, enabled: true });
+                save(K.epgUrl, '');
+                logInfo('EPG: старая ссылка перенесена в список источников', { host: safeHost(legacy) });
+            }
+
+            setEpgList(list);
+            return list;
+        }
+
+        var clean = sanitizeEpgList(stored);
+        if (!sameList(clean, stored)) setEpgList(clean);
+        return clean;
     }
 
     function playlistText(pl, cb) {
-        if (pl.demo) {
-            logDebug('Плейлист «' + pl.name + '»: демонстрационный набор');
-            return cb(null, DEMO_M3U);
-        }
-
         logDebug('Загрузка плейлиста', { name: pl.name, host: safeHost(pl.url) });
 
         httpGet(pl.url, { timeout: 20000 }, function (err, status, text) {
@@ -408,24 +885,53 @@
         });
     }
 
+    // EPG-адреса из шапки плейлиста: #EXTM3U url-tvg="a,b,c"
+    function parseUrlTvg(text) {
+        var first = String(text || '').split(/\r?\n/)[0] || '';
+        if (!/^#EXTM3U/i.test(first)) return [];
+
+        var raw = attrValue(first, 'url-tvg') || attrValue(first, 'x-tvg-url') || '';
+        if (!raw) {
+            var loose = /(?:url-tvg|x-tvg-url)\s*=\s*([^\s"]+)/i.exec(first);
+            raw = loose ? loose[1] : '';
+        }
+        if (!raw) return [];
+
+        var parts = raw.split(',');
+        var out = [];
+
+        for (var i = 0; i < parts.length; i++) {
+            var u = String(parts[i] || '').trim();
+            if (/^https?:\/\//i.test(u)) out.push(u);
+        }
+
+        return out;
+    }
+
     function loadChannels(cb) {
-        var list = ensureBuiltin().filter(function (p) { return p.enabled !== false; });
-        if (!list.length) list = defaultPlaylists();
+        var list = getPlaylists().filter(function (p) { return p.enabled !== false; });
 
         var channels = [];
         var left = list.length;
         var failed = [];
+        var tvgUrls = [];
+
+        if (!list.length) {
+            logWarn('Нет включённых плейлистов');
+            return cb([], []);
+        }
 
         logInfo('Загрузка каналов', {
             playlists: list.length,
             names: list.map(function (p) { return p.name; }).join(', ')
         });
 
-        if (!left) return finish();
-
         list.forEach(function (pl) {
             playlistText(pl, function (err, text) {
                 if (!err) {
+                    var tvg = parseUrlTvg(text);
+                    for (var t = 0; t < tvg.length; t++) if (tvgUrls.indexOf(tvg[t]) < 0) tvgUrls.push(tvg[t]);
+
                     var parsed = parseM3U(text);
                     for (var i = 0; i < parsed.length; i++) {
                         parsed[i].playlist = pl.name;
@@ -441,17 +947,47 @@
         });
 
         function finish() {
+            playlistEpgUrls = tvgUrls;
+
             loadOttChannels(function (ottChannels) {
                 if (ottChannels.length) channels = channels.concat(ottChannels);
                 logInfo('Каналы загружены', {
                     channels: channels.length,
                     ott: ottChannels.length,
-                    failed: failed.length
+                    failed: failed.length,
+                    playlistEpg: tvgUrls.length
                 });
                 if (failed.length) logWarn('Не загрузились плейлисты: ' + failed.join(', '));
                 cb(channels, failed);
             });
         }
+    }
+
+    // Адреса EPG, объявленные в плейлистах (нужны, если включено «брать EPG из плейлиста»)
+    var playlistEpgUrls = []; // адреса EPG, объявленные в плейлистах (url-tvg)
+
+    // Собрать url-tvg из плейлистов, когда экран каналов ещё не открывали
+    function collectPlaylistEpgUrls(cb) {
+        var list = getPlaylists().filter(function (p) { return p.enabled !== false; });
+
+        if (!list.length) { playlistEpgUrls = []; return cb([]); }
+
+        var urls = [];
+        var left = list.length;
+
+        list.forEach(function (pl) {
+            playlistText(pl, function (err, text) {
+                if (!err) {
+                    var tvg = parseUrlTvg(text);
+                    for (var i = 0; i < tvg.length; i++) if (urls.indexOf(tvg[i]) < 0) urls.push(tvg[i]);
+                }
+
+                if (--left === 0) {
+                    playlistEpgUrls = urls;
+                    cb(urls);
+                }
+            });
+        });
     }
 
     // ---- каналы OTT-провайдера (Xtream) -------------------------------------
@@ -692,8 +1228,21 @@
 
     // =========================================================================
     // ПРОГРАММА ПЕРЕДАЧ (EPG)
+    // Источников может быть несколько (XMLTV и .xml.gz). Файлы разбираются потоково,
+    // поэтому большой epg.xml.gz не требует гигабайт памяти на телевизоре.
     // =========================================================================
-    var epgMemory = { at: 0, byId: {} };
+    var EPG_TTL = 60 * 60;            // автообновление из памяти, секунд
+    var EPG_MAX_PROGS = 300;          // программ на канал (с запасом на сутки)
+
+    var epgState = {
+        at: 0,          // когда загружено (сек)
+        byId: {},       // id канала → [программы]
+        byName: {},     // нормализованное имя → id канала
+        sig: '',        // подпись набора источников
+        sources: 0,     // всего источников
+        loaded: 0,      // успешно загружено
+        epoch: 0        // меняется при каждом обновлении (сбрасывает кэш у каналов)
+    };
 
     function xmltvTime(s) {
         var m = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})?(\d{2})?\s*([+-]\d{4})?/.exec(String(s || '').trim());
@@ -708,81 +1257,456 @@
         return t;
     }
 
+    // Регулярки кэшируем: в большом XML новых объектов RegExp было бы миллионы
+    var attrRe = {};
+
     function attrValue(attrs, name) {
-        var m = new RegExp(name + '\\s*=\\s*"([^"]*)"', 'i').exec(attrs);
+        var re = attrRe[name] || (attrRe[name] = new RegExp(name + '\\s*=\\s*"([^"]*)"', 'i'));
+        var m = re.exec(attrs);
         return m ? m[1] : '';
     }
 
+    var tagRe = {};
+
     function tagText(chunk, tag) {
-        var m = new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>', 'i').exec(chunk);
+        var re = tagRe[tag] || (tagRe[tag] = new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>', 'i'));
+        var m = re.exec(chunk);
         if (!m) return '';
-        return m[1].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+        return decodeEntities(m[1].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
     }
 
-    function parseXmltv(text, ids) {
-        var out = {};
-        var re = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/g;
-        var m;
-        var now = nowSec();
+    function decodeEntities(s) {
+        return String(s || '')
+            .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+            .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&apos;/g, "'")
+            .replace(/&#x([0-9a-f]+);/gi, function (all, hex) {
+                try { return String.fromCharCode(parseInt(hex, 16)); } catch (e) { return all; }
+            })
+            .replace(/&#(\d+);/g, function (all, num) {
+                try { return String.fromCharCode(parseInt(num, 10)); } catch (e) { return all; }
+            })
+            .replace(/&amp;/g, '&');
+    }
 
-        while ((m = re.exec(text))) {
-            var channel = attrValue(m[1], 'channel');
-            if (!ids[channel]) continue;
+    // ---- источник EPG ---------------------------------------------------------
+    function epgSources() {
+        var out = [];
+        var list = ensureEpgList();
 
-            var start = xmltvTime(attrValue(m[1], 'start'));
-            var stop = xmltvTime(attrValue(m[1], 'stop'));
-            if (!start || !stop) continue;
-            if (stop < now - 12 * 3600 || start > now + 24 * 3600) continue;
-
-            (out[channel] = out[channel] || []).push({
-                start: start,
-                stop: stop,
-                title: tagText(m[2], 'title') || 'Без названия',
-                desc: tagText(m[2], 'desc')
-            });
-
-            if (text.length > 9 * 1024 * 1024 && m.index > text.length * 0.9) break;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].enabled === false) continue;
+            out.push({ id: list[i].id, name: list[i].name, url: list[i].url, auto: false });
         }
 
-        for (var id in out) {
-            if (Object.prototype.hasOwnProperty.call(out, id)) {
-                out[id].sort(function (a, b) { return a.start - b.start; });
+        if (readFlag('iptv_epg_from_playlist', false)) {
+            for (var j = 0; j < playlistEpgUrls.length; j++) {
+                var url = playlistEpgUrls[j];
+                var exists = false;
+                for (var k = 0; k < out.length; k++) if (out[k].url === url) { exists = true; break; }
+                if (!exists) out.push({ id: 'auto_' + j, name: 'из плейлиста · ' + safeHost(url), url: url, auto: true });
             }
         }
 
         return out;
     }
 
-    function loadXmltv(cb) {
-        var url = field(K.epgUrl, '') || store(K.epgUrl, '');
+    function epgSignature(sources) {
+        var parts = [];
+        for (var i = 0; i < sources.length; i++) parts.push(sources[i].url);
+        return parts.join('|');
+    }
 
-        if (!url) return cb(null, {});
+    function countKeys(obj) {
+        var n = 0;
+        for (var k in obj) if (Object.prototype.hasOwnProperty.call(obj, k)) n++;
+        return n;
+    }
 
-        if (epgMemory.at && nowSec() - epgMemory.at < 1800) {
-            logDebug('EPG из памяти', { channels: Object.keys(epgMemory.byId || {}).length });
-            return cb(null, epgMemory.byId);
+    // ---- потоковый разбор XMLTV ----------------------------------------------
+    function lastClosedBlock(text) {
+        var a = text.lastIndexOf('</programme>');
+        var b = text.lastIndexOf('</channel>');
+        var ae = a >= 0 ? a + 12 : -1;
+        var be = b >= 0 ? b + 10 : -1;
+        return ae > be ? ae : be;
+    }
+
+    function byStart(a, b) { return a.start - b.start; }
+
+    function EpgCollector() {
+        this.byId = {};
+        this.channelNames = [];
+        this.pending = '';
+        this.now = nowSec();
+        this.programmes = 0;
+        this.channels = 0;
+        this.bytes = 0;
+    }
+
+    EpgCollector.prototype.feed = function (text) {
+        if (!text) return;
+        this.bytes += text.length;
+
+        var data = this.pending ? this.pending + text : text;
+        var cut = lastClosedBlock(data);
+
+        if (cut < 0) {
+            // закрытых блоков ещё нет — придержим хвост (и не дадим ему расти бесконечно)
+            this.pending = data.length > 1024 * 1024 ? data.slice(data.length - 65536) : data;
+            return;
         }
 
-        logInfo('Загрузка EPG', { host: safeHost(url) });
+        var part = data.substring(0, cut);
+        this.pending = data.substring(cut);
+        this.parse(part);
+    };
 
-        httpGet(url, { timeout: 25000 }, function (err, status, text) {
-            if (err || status >= 400 || !text) {
-                logWarn('EPG не загружено', { host: safeHost(url), status: status, error: err && err.message });
-                return cb(err || new Error('HTTP ' + status), {});
+    EpgCollector.prototype.parse = function (part) {
+        var m;
+
+        if (part.indexOf('<channel') >= 0) {
+            var cre = /<channel\b([^>]*)>([\s\S]*?)<\/channel>/g;
+            while ((m = cre.exec(part))) {
+                var id = attrValue(m[1], 'id');
+                if (!id) continue;
+
+                var names = [];
+                var nre = /<display-name[^>]*>([\s\S]*?)<\/display-name>/g;
+                var nm;
+
+                while ((nm = nre.exec(m[2]))) {
+                    var label = decodeEntities(nm[1].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+                    if (label) names.push(label);
+                }
+
+                this.channels++;
+                this.channelNames.push({ id: id, names: names });
+            }
+        }
+
+        if (part.indexOf('<programme') >= 0) {
+            var pre = /<programme\b([^>]*)>([\s\S]*?)<\/programme>/g;
+            var now = this.now;
+
+            while ((m = pre.exec(part))) {
+                var channel = attrValue(m[1], 'channel');
+                if (!channel) continue;
+
+                var start = xmltvTime(attrValue(m[1], 'start'));
+                var stop = xmltvTime(attrValue(m[1], 'stop'));
+                if (!start || !stop) continue;
+
+                // держим только «около сейчас»: не тратим память на месяцы вперёд
+                if (stop < now - 12 * 3600 || start > now + 24 * 3600) continue;
+
+                var list = this.byId[channel] || (this.byId[channel] = []);
+                if (list.length >= EPG_MAX_PROGS) continue;
+
+                list.push({
+                    start: start,
+                    stop: stop,
+                    title: tagText(m[2], 'title') || 'Без названия'
+                });
+                this.programmes++;
+            }
+        }
+    };
+
+    EpgCollector.prototype.finish = function () {
+        var byId = this.byId;
+
+        for (var id in byId) {
+            if (!Object.prototype.hasOwnProperty.call(byId, id)) continue;
+            byId[id].sort(byStart);
+            byId[id] = dedupeProgrammes(byId[id]);
+        }
+
+        return {
+            byId: byId,
+            channelNames: this.channelNames,
+            programmes: this.programmes,
+            channels: this.channels,
+            bytes: this.bytes
+        };
+    };
+
+    function dedupeProgrammes(list) {
+        var out = [];
+
+        for (var i = 0; i < list.length; i++) {
+            var prev = out[out.length - 1];
+            if (prev && prev.start === list[i].start && prev.title === list[i].title) continue;
+            out.push(list[i]);
+        }
+
+        return out;
+    }
+
+    function looksLikeXml(bytes) {
+        var limit = Math.min(bytes.length, 512);
+        for (var i = 0; i < limit; i++) {
+            if (bytes[i] === 0x3c) return true; // '<'
+        }
+        return false;
+    }
+
+    // один источник:
+    //   gzip → распаковка → текст → программы
+    //   обычный XML → текст → программы
+    function fetchXmltv(url, cb) {
+        var finished = false;
+
+        function once(err, res) {
+            if (finished) return;
+            finished = true;
+            cb(err, res);
+        }
+
+        httpGet(url, { timeout: 90000, binary: true }, function (err, status, text, bytes) {
+            if (err) return once(err, null);
+            if (status >= 400) return once(new Error('HTTP ' + status), null);
+
+            if (bytes && bytes.length > 128 * 1024 * 1024) {
+                return once(new Error('файл больше 128 МБ'), null);
             }
 
-            var ids = {};
-            // какие каналы нас вообще интересуют — соберём позже, здесь берём все tvg-id из текста
-            var re = /channel="([^"]+)"/g;
-            var m;
-            while ((m = re.exec(text))) ids[m[1]] = true;
+            var collector = new EpgCollector();
 
-            var byId = parseXmltv(text, ids);
+            try {
+                if (bytes && bytes.length) {
+                    if (!isGzipBytes(bytes) && !looksLikeXml(bytes)) {
+                        return once(new Error('ответ не похож на XMLTV'), null);
+                    }
+                    streamXmlText(bytes, function (chunk) { collector.feed(chunk); });
+                } else if (text) {
+                    // запасной путь: сервер отдал уже распакованный текст
+                    var step = 512 * 1024;
+                    for (var i = 0; i < text.length; i += step) collector.feed(text.substr(i, step));
+                } else {
+                    return once(new Error('пустой ответ'), null);
+                }
+            } catch (e) {
+                return once(e, null);
+            }
 
-            epgMemory = { at: nowSec(), byId: byId };
-            logInfo('EPG загружено', { channels: Object.keys(byId).length, bytes: text.length });
-            cb(null, byId);
+            var res = collector.finish();
+
+            if (!res.programmes && !res.channels) {
+                return once(new Error('в ответе нет программы передач'), null);
+            }
+
+            once(null, res);
         });
+    }
+
+    function mergeEpg(target, src) {
+        if (!src) return;
+
+        for (var id in src.byId) {
+            if (!Object.prototype.hasOwnProperty.call(src.byId, id)) continue;
+            if (!target.byId[id]) target.byId[id] = src.byId[id];
+            else target.byId[id] = target.byId[id].concat(src.byId[id]);
+        }
+
+        if (src.channelNames && src.channelNames.length) {
+            target.channelNames = (target.channelNames || []).concat(src.channelNames);
+        }
+    }
+
+    // индекс «имя канала → id программы»: у многих плейлистов нет tvg-id,
+    // поэтому ищем программу ещё и по названию из display-name
+    function buildEpgNameIndex(byId, channelNames) {
+        var byName = {};
+        var i;
+
+        for (i = 0; i < channelNames.length; i++) {
+            var ch = channelNames[i];
+            if (!byId[ch.id]) continue;
+
+            for (var n = 0; n < ch.names.length; n++) {
+                var key = normName(ch.names[n]);
+                if (key && !byName[key]) byName[key] = ch.id;
+            }
+        }
+
+        for (var id in byId) {
+            if (!Object.prototype.hasOwnProperty.call(byId, id)) continue;
+            var k = normName(id);
+            if (k && !byName[k]) byName[k] = id;
+        }
+
+        return byName;
+    }
+
+    function loadXmltv(opts, cb) {
+        if (typeof opts === 'function') { cb = opts; opts = {}; }
+        opts = opts || {};
+
+        var sources = epgSources();
+        var sig = epgSignature(sources);
+
+        if (!sources.length) {
+            epgState = { at: 0, byId: {}, byName: {}, sig: '', sources: 0, loaded: 0, epoch: epgState.epoch + 1 };
+            logDebug('EPG: источников нет');
+            return cb(null, epgState);
+        }
+
+        if (!opts.force && epgState.at && epgState.sig === sig && (nowSec() - epgState.at) < EPG_TTL) {
+            logDebug('EPG из памяти', {
+                channels: countKeys(epgState.byId),
+                age: nowSec() - epgState.at
+            });
+            return cb(null, epgState);
+        }
+
+        logInfo('Загрузка EPG', {
+            sources: sources.length,
+            urls: sources.map(function (s) { return safeHost(s.url); }).join(', ')
+        });
+
+        var target = { byId: {}, channelNames: [] };
+        var stats = { sources: sources.length, ok: 0, failed: 0, programmes: 0, bytes: 0 };
+        var index = 0;
+        var active = 0;
+        var doneCount = 0;
+        var failedNames = [];
+
+        function finish() {
+            // ни один источник не ответил, а программа уже есть — оставляем прежнюю
+            if (!stats.ok && countKeys(epgState.byId)) {
+                logWarn('EPG: источники недоступны, оставлена прошлая программа', {
+                    channels: countKeys(epgState.byId)
+                });
+                return cb(new Error('источники EPG не загрузились'), epgState);
+            }
+
+            var byId = target.byId;
+
+            for (var id in byId) {
+                if (!Object.prototype.hasOwnProperty.call(byId, id)) continue;
+                byId[id].sort(byStart);
+                byId[id] = dedupeProgrammes(byId[id]);
+            }
+
+            epgState = {
+                at: nowSec(),
+                byId: byId,
+                byName: buildEpgNameIndex(byId, target.channelNames || []),
+                sig: sig,
+                sources: stats.sources,
+                loaded: stats.ok,
+                epoch: epgState.epoch + 1
+            };
+
+            save(K.epgMeta, {
+                at: epgState.at,
+                channels: countKeys(byId),
+                sources: stats.ok
+            });
+
+            logInfo('EPG загружено', {
+                channels: countKeys(byId),
+                programmes: stats.programmes,
+                sources: stats.ok,
+                failed: stats.failed,
+                bytes: stats.bytes
+            });
+
+            if (failedNames.length) logWarn('EPG: не загрузились — ' + failedNames.join(', '));
+
+            if (!stats.ok) {
+                return cb(new Error('источники EPG не загрузились'), epgState);
+            }
+
+            cb(null, epgState);
+        }
+
+        function pump() {
+            while (active < 2 && index < sources.length) {
+                (function (src) {
+                    active++;
+
+                    fetchXmltv(src.url, function (err, res) {
+                        active--;
+                        doneCount++;
+
+                        if (err) {
+                            stats.failed++;
+                            failedNames.push(src.name);
+                            logWarn('EPG источник не загружен: ' + src.name, {
+                                host: safeHost(src.url),
+                                error: err.message
+                            });
+                        } else {
+                            stats.ok++;
+                            stats.programmes += res.programmes;
+                            stats.bytes += res.bytes;
+                            mergeEpg(target, res);
+                            logDebug('EPG источник получен: ' + src.name, {
+                                programmes: res.programmes,
+                                bytes: res.bytes
+                            });
+                        }
+
+                        if (doneCount >= sources.length) finish();
+                        else pump();
+                    });
+                })(sources[index++]);
+            }
+        }
+
+        pump();
+    }
+
+    // «Обновить EPG»: игнорируем кэш; если включено «из плейлиста», сначала соберём адреса
+    function refreshEpg(cb) {
+        cb = cb || function () {};
+
+        if (readFlag('iptv_epg_from_playlist', false) && !playlistEpgUrls.length) {
+            return collectPlaylistEpgUrls(function () {
+                loadXmltv({ force: true }, cb);
+            });
+        }
+
+        loadXmltv({ force: true }, cb);
+    }
+
+    function epgFor(chan) {
+        if (!chan) return null;
+        if (chan._epgEpoch === epgState.epoch) return chan._epg;
+
+        var list = null;
+
+        if (chan.epgId) {
+            list = epgState.byId[chan.epgId] || null;
+            if (!list) list = epgState.byId[String(chan.epgId).toLowerCase()] || null;
+        }
+
+        if (!list && chan.name) {
+            var key = normName(chan.name);
+            var id = key ? epgState.byName[key] : '';
+            if (id) list = epgState.byId[id] || null;
+
+            if (!list && chan.epgId) {
+                var key2 = normName(chan.epgId);
+                var id2 = key2 ? epgState.byName[key2] : '';
+                if (id2) list = epgState.byId[id2] || null;
+            }
+        }
+
+        chan._epg = list;
+        chan._epgEpoch = epgState.epoch;
+        return list;
+    }
+
+    function epgInfo() {
+        var meta = store(K.epgMeta, null) || {};
+        return {
+            at: epgState.at || parseInt(meta.at, 10) || 0,
+            channels: countKeys(epgState.byId),
+            sources: epgState.sources,
+            loaded: epgState.loaded
+        };
     }
 
     function programmeNow(list) {
@@ -1146,6 +2070,7 @@
             '  font-size:0.92em;border:0.14em solid transparent;transition:background 0.15s ease,border-color 0.15s ease;cursor:pointer}',
             '.iptv-cat.focus{background:rgba(255,255,255,0.14);border-color:var(--iptv-accent)}',
             '.iptv-cat--active{font-weight:600}',
+            '.iptv-cat--action{margin-top:0.9em;border-top:0.06em solid rgba(255,255,255,0.14);padding-top:0.7em;opacity:0.85}',
             '.iptv-cat__count{margin-left:auto;font-size:0.78em;opacity:0.5}',
             '.iptv-main{flex:1;min-width:0;display:flex;flex-direction:column}',
             '.iptv-grid{display:flex;flex-wrap:wrap;align-content:flex-start;overflow-y:auto;padding:0.2em}',
@@ -1279,11 +2204,45 @@
         var pageSize = 120;
         var shown = pageSize;
         var activeGroup = 0;
-        var epgById = null;
+        var epgLoading = false;
         var checkAbort = null;
+        var checkTotal = 0;
+
+        // Lampa передаёт activity в объекте компонента; на всякий случай не падаем без него
+        _this.activity = (object && object.activity) || _this.activity;
+
+        function activityLoader(state) {
+            try {
+                if (_this.activity && typeof _this.activity.loader === 'function') _this.activity.loader(state);
+            } catch (e) {}
+        }
+
+        function activityToggle() {
+            try {
+                if (_this.activity && typeof _this.activity.toggle === 'function') _this.activity.toggle();
+            } catch (e) {}
+        }
 
         function setStatus(text) {
             headStatus.textContent = text || '';
+        }
+
+        function epgStatusText() {
+            var info = epgInfo();
+            if (!info.channels || !info.at) return '';
+
+            var d = new Date(info.at * 1000);
+            return 'программа: ' + info.channels + ' каналов, обновлено '
+                + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+        }
+
+        function applyStatus() {
+            if (checkTotal) return;
+            var parts = [];
+            parts.push('Каналов: ' + channelCount(model));
+            var epg = epgStatusText();
+            if (epg) parts.push(epg);
+            setStatus(parts.join(' · '));
         }
 
         function visibleChannels() {
@@ -1325,6 +2284,15 @@
                 })(i);
             }
 
+            var refresh = document.createElement('div');
+            refresh.className = 'iptv-cat iptv-cat--action';
+            refresh.setAttribute('data-action', 'epg');
+            refresh.innerHTML = '<span>🔄 Обновить EPG</span>';
+            refresh.addEventListener('click', function () { refreshEpgNow(); });
+            refresh.addEventListener('hover:enter', function () { refreshEpgNow(); });
+            catsBox.appendChild(refresh);
+            items.push(refresh);
+
             catNav = new IndexNav(items, 1);
             if (catNav.items.length) catNav.focus(Math.min(Math.max(activeGroup, 0), catNav.items.length - 1), true);
         }
@@ -1335,7 +2303,9 @@
             shown = pageSize;
 
             for (var i = 0; i < catsBox.children.length; i++) {
-                catsBox.children[i].className = 'iptv-cat' + (i === index ? ' iptv-cat--active' : '');
+                var el = catsBox.children[i];
+                if (el.getAttribute('data-action')) continue;
+                el.className = 'iptv-cat' + (i === index ? ' iptv-cat--active' : '');
             }
 
             buildChannels();
@@ -1482,7 +2452,7 @@
             }
 
             var days = archiveDays(chan);
-            var progs = (epgById && chan.epgId && epgById[chan.epgId]) ? epgById[chan.epgId] : null;
+            var progs = epgFor(chan);
 
             if (days > 0 && progs) {
                 var nowT = nowSec();
@@ -1680,30 +2650,80 @@
             all = all.slice(0, 400);
 
             logInfo('Старт проверки каналов', { checked: all.length });
+            checkTotal = all.length;
             setStatus('Проверка каналов: 0 / ' + all.length);
             checkAbort = checkChannels(all, function (done, total) {
                 setStatus('Проверка каналов: ' + done + ' / ' + total);
             }, function () {
-                setStatus('');
+                checkTotal = 0;
                 var changed = applyCheckResults();
                 if (changed) {
                     buildCats();
                     buildChannels();
                     toCats();
                 }
+                applyStatus();
             });
         }
 
-        function loadEpg() {
+        function loadEpg(force) {
             if (!readFlag('iptv_show_epg', true)) return;
+            if (epgLoading) return;
 
-            loadXmltv(function (err, byId) {
-                if (err || !byId) {
-                    logDebug('EPG недоступно, показываем только OTT-программу');
+            epgLoading = true;
+            var started = nowSec();
+
+            loadXmltv({ force: !!force }, function (err) {
+                epgLoading = false;
+
+                if (err) {
+                    logWarn('EPG недоступно, показываем только OTT-программу', { error: err.message, ms: (nowSec() - started) * 1000 });
+                    updateOttEpg(visibleChannels().slice(0, shown));
+                    applyStatus();
                     return;
                 }
-                epgById = byId;
+
                 updateEpgLabels();
+                updateOttEpg(visibleChannels().slice(0, shown));
+                applyStatus();
+            });
+        }
+
+        // кнопка «Обновить EPG» на экране каналов
+        var lastEpgRefresh = 0;
+
+        function refreshEpgNow() {
+            var stamp = Date.now();
+
+            // защита от двойного события (click + hover:enter) и лишних нажатий
+            if (epgLoading || stamp - lastEpgRefresh < 1000) return;
+            lastEpgRefresh = stamp;
+
+            if (!epgSources().length) {
+                logWarn('Обновление EPG: источники не заданы');
+                return noty('Добавьте источник EPG: Настройки → IPTV → Программа передач');
+            }
+
+            logInfo('EPG: ручное обновление');
+            noty('Обновляем программу передач…');
+
+            epgLoading = true;
+
+            refreshEpg(function (err) {
+                epgLoading = false;
+
+                if (err) {
+                    noty('EPG не обновлено: ' + (err.message || 'ошибка'));
+                    applyStatus();
+                    return;
+                }
+
+                updateEpgLabels();
+                applyStatus();
+
+                var channels = countKeys(epgState.byId);
+                if (!channels) noty('EPG обновлено, но программы для каналов не нашлось');
+                else noty('EPG обновлено: ' + channels + ' каналов');
             });
         }
 
@@ -1743,7 +2763,11 @@
         }
 
         function updateEpgLabels() {
-            if (!epgById) { updateOttEpg(visibleChannels().slice(0, shown)); return; }
+            if (!epgState.at && !countKeys(epgState.byId)) {
+                updateOttEpg(visibleChannels().slice(0, shown));
+                return;
+            }
+
             var cards = grid.querySelectorAll('.iptv-ch');
             var list = visibleChannels().slice(0, shown);
 
@@ -1752,7 +2776,7 @@
                 var nowEl = cards[i].querySelector('.iptv-ch__now');
                 if (!nowEl) continue;
 
-                var progs = chan.epgId ? epgById[chan.epgId] : null;
+                var progs = epgFor(chan);
                 var prog = programmeNow(progs);
                 var next = programmeNext(progs);
 
@@ -1785,7 +2809,7 @@
 
             var hint = document.createElement('div');
             hint.className = 'iptv-hint';
-            hint.textContent = 'OK — смотреть · удерживайте OK — источники и архив';
+            hint.textContent = 'OK — смотреть · удерживайте OK — источники и архив · 🔄 в списке категорий — обновить EPG';
 
             head.appendChild(title);
             head.appendChild(headStatus);
@@ -1810,15 +2834,21 @@
 
                 if (!channels.length) {
                     logWarn('Каналы не загрузились — экран пуст', { failed: failed });
-                    setStatus('Нет каналов');
+
+                    var playlists = getPlaylists().filter(function (p) { return p.enabled !== false; });
+                    setStatus(playlists.length ? 'Плейлисты не загрузились' : 'Плейлистов нет');
+
                     grid.innerHTML = '';
                     var empty = document.createElement('div');
                     empty.className = 'iptv-empty';
-                    empty.innerHTML = 'Плейлисты не загрузились. Проверьте интернет или добавьте свой плейлист:<br>'
-                        + 'Настройки → IPTV → Плейлисты.';
+                    empty.innerHTML = (playlists.length
+                        ? 'Плейлисты не загрузились. Проверьте интернет или добавьте другой плейлист:'
+                        : 'Плейлистов нет. Добавьте ссылку на плейлист:')
+                        + '<br>Настройки → IPTV → Плейлисты.';
+
                     grid.appendChild(empty);
-                    _this.activity.loader(false);
-                    _this.activity.toggle();
+                    activityLoader(false);
+                    activityToggle();
                     return;
                 }
 
@@ -1836,8 +2866,8 @@
                 runCheck();
                 loadEpg();
 
-                _this.activity.loader(false);
-                _this.activity.toggle();
+                activityLoader(false);
+                activityToggle();
             });
         };
 
@@ -1876,7 +2906,7 @@
             return false;
         }
 
-        var list = ensureBuiltin();
+        var list = ensurePlaylists();
         for (var i = 0; i < list.length; i++) {
             if (list[i].url === url) {
                 logWarn('Плейлист уже есть в списке', { name: name });
@@ -1888,7 +2918,7 @@
 
         list.push({
             id: 'u_' + Date.now(),
-            name: name || 'Мой плейлист',
+            name: name || safeHost(url) || 'Мой плейлист',
             url: url,
             enabled: true
         });
@@ -1899,22 +2929,71 @@
         return true;
     }
 
-    function playlistMenu() {
-        var list = ensureBuiltin();
-        logInfo('Открыто меню плейлистов', { count: list.length });
+    function removePlaylist(id) {
+        var list = ensurePlaylists();
+        var kept = [];
 
-        if (!list.length) {
-            noty('Плейлистов нет — добавьте ссылку');
-            addByUrl();
-            return;
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === id) {
+                logInfo('Плейлист удалён', { name: list[i].name, host: safeHost(list[i].url) });
+                continue;
+            }
+            kept.push(list[i]);
         }
+
+        setPlaylists(kept);
+        noty('Плейлист удалён');
+    }
+
+    function togglePlaylist(id) {
+        var list = ensurePlaylists();
+
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id !== id) continue;
+            list[i].enabled = list[i].enabled === false;
+            logInfo('Плейлист ' + (list[i].enabled ? 'включён' : 'отключён') + ': ' + list[i].name,
+                { host: safeHost(list[i].url) });
+            noty((list[i].enabled ? 'Включён: ' : 'Отключён: ') + list[i].name);
+            break;
+        }
+
+        setPlaylists(list);
+    }
+
+    function selectBack() {
+        var backCtrl = 'settings_component';
+        try { backCtrl = Lampa.Controller.enabled().name || backCtrl; } catch (e) {}
+        return backCtrl;
+    }
+
+    function showSelect(title, items, onSelect, onBack) {
+        try {
+            Lampa.Select.show({
+                title: title,
+                items: items,
+                onSelect: onSelect,
+                onBack: onBack || function () {
+                    try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
+                }
+            });
+            return true;
+        } catch (e) {
+            logError('Не удалось открыть список: ' + title, { error: e.message });
+            noty('Список недоступен');
+            return false;
+        }
+    }
+
+    function playlistMenu() {
+        var list = ensurePlaylists();
+        logInfo('Открыто меню плейлистов', { count: list.length });
 
         var items = [];
         for (var i = 0; i < list.length; i++) {
             (function (pl) {
                 items.push({
                     title: (pl.enabled !== false ? '✓ ' : '✕ ') + pl.name,
-                    descr: pl.url || 'демонстрационный набор',
+                    descr: pl.url,
                     playlistId: pl.id
                 });
             })(list[i]);
@@ -1922,41 +3001,55 @@
 
         items.push({ title: '➕ Добавить по ссылке', action: 'add' });
         items.push({ title: '📲 Добавить с телефона', action: 'phone' });
-        items.push({ title: '🗑 Удалить все свои', action: 'clear' });
+        if (list.length) items.push({ title: '🗑 Удалить плейлист', action: 'remove' });
+        items.push({ title: '♻️ Вернуть плейлист по умолчанию', action: 'reset' });
 
-        var backCtrl = 'settings_component';
-        try { backCtrl = Lampa.Controller.enabled().name || backCtrl; } catch (e) {}
+        showSelect('Плейлисты', items, function (item) {
+            if (item.action === 'add') return addByUrl();
+            if (item.action === 'phone') return addFromPhone();
 
-        Lampa.Select.show({
-            title: 'Плейлисты',
-            items: items,
-            onSelect: function (item) {
-                if (item.action === 'add') return addByUrl();
-                if (item.action === 'phone') return addFromPhone();
-                if (item.action === 'clear') {
-                    logWarn('Удалены все свои плейлисты');
-                    setPlaylists(defaultPlaylists());
-                    noty('Свои плейлисты удалены');
-                    return;
+            if (item.action === 'remove') {
+                var removeItems = [];
+                for (var r = 0; r < list.length; r++) {
+                    removeItems.push({ title: '🗑 ' + list[r].name, descr: list[r].url, playlistId: list[r].id });
                 }
-
-                var current = ensureBuiltin();
-                for (var i = 0; i < current.length; i++) {
-                    if (current[i].id === item.playlistId) {
-                        current[i].enabled = current[i].enabled === false;
-                        logInfo('Плейлист ' + (current[i].enabled ? 'включён' : 'отключён') + ': ' + current[i].name,
-                            { host: safeHost(current[i].url) });
-                        noty(current[i].enabled ? 'Включён: ' + current[i].name : 'Отключён: ' + current[i].name);
-                        break;
-                    }
-                }
-                setPlaylists(current);
-                try { Lampa.Controller.toggle(backCtrl); } catch (e) {}
-            },
-            onBack: function () {
-                try { Lampa.Controller.toggle(backCtrl); } catch (e) {}
+                return showSelect('Удалить плейлист', removeItems, function (sel) {
+                    removePlaylist(sel.playlistId);
+                    try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
+                });
             }
+
+            if (item.action === 'reset') {
+                resetPlaylists();
+                try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
+                return;
+            }
+
+            togglePlaylist(item.playlistId);
+            try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
         });
+    }
+
+    function resetPlaylists() {
+        var list = ensurePlaylists();
+        var added = [];
+
+        for (var i = 0; i < DEFAULT_PLAYLISTS.length; i++) {
+            var def = DEFAULT_PLAYLISTS[i];
+            var exists = false;
+
+            for (var j = 0; j < list.length; j++) if (list[j].url === def.url) { exists = true; break; }
+
+            if (!exists) {
+                added.push({ id: def.id, name: def.name, url: def.url, enabled: true });
+            }
+        }
+
+        if (!added.length) return noty('Плейлист по умолчанию уже в списке');
+
+        setPlaylists(list.concat(added));
+        logInfo('Плейлист по умолчанию добавлен', { count: added.length });
+        noty('Добавлен плейлист по умолчанию');
     }
 
     function addByUrl() {
@@ -1968,11 +3061,178 @@
                 nosave: true
             }, function (value) {
                 if (!value) return;
-                addPlaylist('Мой плейлист', String(value).trim());
+                var url = String(value).trim();
+                addPlaylist(safeHost(url) || 'Мой плейлист', url);
             });
         } catch (e) {
             noty('Ввод недоступен');
         }
+    }
+
+    // ---- управление источниками EPG -------------------------------------------
+    function addEpgSource(name, url) {
+        if (!url || !/^https?:\/\//i.test(url)) {
+            noty('Нужна ссылка на EPG (http…)');
+            return false;
+        }
+
+        var list = ensureEpgList();
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].url === url) {
+                noty('Такой EPG уже добавлен');
+                return false;
+            }
+        }
+
+        list.push({
+            id: 'e_' + Date.now(),
+            name: name || ('EPG · ' + safeHost(url)),
+            url: url,
+            enabled: true
+        });
+
+        setEpgList(list);
+        logInfo('EPG источник добавлен', { name: name, host: safeHost(url), total: list.length });
+        noty('Источник EPG добавлен');
+        return true;
+    }
+
+    function removeEpgSource(id) {
+        var list = ensureEpgList();
+        var kept = [];
+
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id === id) {
+                logInfo('EPG источник удалён', { name: list[i].name, host: safeHost(list[i].url) });
+                continue;
+            }
+            kept.push(list[i]);
+        }
+
+        setEpgList(kept);
+        noty('Источник EPG удалён');
+    }
+
+    function toggleEpgSource(id) {
+        var list = ensureEpgList();
+
+        for (var i = 0; i < list.length; i++) {
+            if (list[i].id !== id) continue;
+            list[i].enabled = list[i].enabled === false;
+            logInfo('EPG источник ' + (list[i].enabled ? 'включён' : 'отключён') + ': ' + list[i].name);
+            noty((list[i].enabled ? 'Включён: ' : 'Отключён: ') + list[i].name);
+            break;
+        }
+
+        setEpgList(list);
+    }
+
+    function addEpgByUrl() {
+        try {
+            Lampa.Input.edit({
+                title: 'Ссылка на EPG (xml или xml.gz)',
+                value: '',
+                free: true,
+                nosave: true
+            }, function (value) {
+                if (!value) return;
+                var url = String(value).trim();
+                addEpgSource('EPG · ' + safeHost(url), url);
+            });
+        } catch (e) {
+            noty('Ввод недоступен');
+        }
+    }
+
+    function resetEpgSources() {
+        var list = ensureEpgList();
+        var added = [];
+
+        for (var i = 0; i < DEFAULT_EPG.length; i++) {
+            var def = DEFAULT_EPG[i];
+            var exists = false;
+
+            for (var j = 0; j < list.length; j++) if (list[j].url === def.url) { exists = true; break; }
+
+            if (!exists) added.push({ id: def.id, name: def.name, url: def.url, enabled: true });
+        }
+
+        if (!added.length) return noty('EPG по умолчанию уже в списке');
+
+        setEpgList(list.concat(added));
+        noty('Добавлен EPG по умолчанию');
+    }
+
+    function epgUpdatedText() {
+        var info = epgInfo();
+        if (!info.at) return 'ещё не загружалась';
+
+        var d = new Date(info.at * 1000);
+        return 'обновлено ' + pad2(d.getDate()) + '.' + pad2(d.getMonth() + 1) + ' '
+            + pad2(d.getHours()) + ':' + pad2(d.getMinutes())
+            + (info.channels ? ', каналов: ' + info.channels : '');
+    }
+
+    function epgMenu() {
+        var list = ensureEpgList();
+        logInfo('Открыто меню EPG', { count: list.length, loaded: epgState.loaded });
+
+        var items = [];
+        for (var i = 0; i < list.length; i++) {
+            (function (src) {
+                items.push({
+                    title: (src.enabled !== false ? '✓ ' : '✕ ') + src.name,
+                    descr: src.url,
+                    epgId: src.id
+                });
+            })(list[i]);
+        }
+
+        items.push({ title: '🔄 Обновить EPG сейчас', descr: epgUpdatedText(), action: 'refresh' });
+        items.push({ title: '➕ Добавить ссылку на EPG', action: 'add' });
+        if (list.length) items.push({ title: '🗑 Удалить источник', action: 'remove' });
+        items.push({ title: '♻️ Вернуть EPG по умолчанию', action: 'reset' });
+
+        showSelect('Программа передач (EPG)', items, function (item) {
+            if (item.action === 'refresh') return refreshEpgFromSettings();
+            if (item.action === 'add') return addEpgByUrl();
+
+            if (item.action === 'remove') {
+                var removeItems = [];
+                for (var r = 0; r < list.length; r++) {
+                    removeItems.push({ title: '🗑 ' + list[r].name, descr: list[r].url, epgId: list[r].id });
+                }
+                return showSelect('Удалить источник EPG', removeItems, function (sel) {
+                    removeEpgSource(sel.epgId);
+                    try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
+                });
+            }
+
+            if (item.action === 'reset') {
+                resetEpgSources();
+                try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
+                return;
+            }
+
+            toggleEpgSource(item.epgId);
+            try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
+        });
+    }
+
+    // «Обновить EPG» из настроек
+    function refreshEpgFromSettings() {
+        noty('Обновляем EPG…');
+        logInfo('EPG: обновление из настроек');
+
+        refreshEpg(function (err) {
+            if (err) {
+                logWarn('EPG не обновлено из настроек', { error: err.message });
+                return noty('EPG не обновлено: ' + (err.message || 'ошибка'));
+            }
+
+            var channels = countKeys(epgState.byId);
+            noty(channels ? 'EPG обновлено: ' + channels + ' каналов' : 'EPG обновлено, программы не найдено');
+        });
     }
 
     function addFromPhone() {
@@ -2066,7 +3326,7 @@
             param: { name: 'iptv_playlists', type: 'button' },
             field: {
                 name: 'Плейлисты',
-                description: 'Включить встроенные, добавить свою ссылку или получить с телефона'
+                description: 'Список ссылок: включить, добавить свою или получить с телефона'
             },
             onChange: function () { playlistMenu(); }
         });
@@ -2133,16 +3393,33 @@
 
         Lampa.SettingsApi.addParam({
             component: 'iptv',
-            param: { name: 'iptv_epg_url', type: 'input', values: '', placeholder: '', 'default': '' },
+            param: { name: 'iptv_epg_sources', type: 'button' },
             field: {
-                name: 'Ссылка на программу (XMLTV)',
-                description: 'Необязательно: epg.xml или epg.xml.gz-адрес. Для OTT-провайдера не нужно'
+                name: 'Источники EPG',
+                description: 'Добавить ссылку на программу (xml или xml.gz), включить и выключить источники'
+            },
+            onChange: function () { epgMenu(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'iptv',
+            param: { name: 'iptv_epg_refresh', type: 'button' },
+            field: {
+                name: 'Обновить EPG',
+                description: 'Скачать программу передач заново'
+            },
+            onChange: function () { refreshEpgFromSettings(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'iptv',
+            param: { name: 'iptv_epg_from_playlist', type: 'trigger', 'default': false },
+            field: {
+                name: 'Брать EPG из плейлиста',
+                description: 'Адреса из строки url-tvg в шапке плейлиста. Может замедлить загрузку — источников станет больше'
             },
             onChange: function (value) {
-                var url = String(value || '').trim();
-                logInfo('Ссылка на EPG изменена', { host: url ? safeHost(url) : '(пусто)' });
-                save(K.epgUrl, url);
-                epgMemory = { at: 0, byId: {} };
+                logInfo('EPG из плейлиста: ' + (value === true || value === 'true' ? 'вкл' : 'выкл'));
             }
         });
 
@@ -2202,6 +3479,20 @@
                 save(K.dead, {});
                 save(K.checkCache, {});
                 noty('Результаты проверки сброшены');
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'iptv',
+            param: { name: 'iptv_forget_epg', type: 'button' },
+            field: {
+                name: 'Забыть загруженный EPG',
+                description: 'Очистить программу из памяти и скачать её заново при следующем открытии'
+            },
+            onChange: function () {
+                epgState = { at: 0, byId: {}, byName: {}, sig: '', sources: 0, loaded: 0, epoch: epgState.epoch + 1 };
+                save(K.epgMeta, {});
+                noty('Программа передач сброшена');
             }
         });
 
@@ -2371,7 +3662,9 @@
         injectStyles();
         applyAppearance();
         registerSettings();
-        ensureBuiltin();
+
+        ensurePlaylists();
+        ensureEpgList();
 
         Lampa.Component.add(SCREEN, IptvListComponent);
 
@@ -2410,7 +3703,8 @@
 
         logInfo('Плагин запущен', {
             version: PLUGIN_VERSION,
-            playlists: ensureBuiltin().length,
+            playlists: getPlaylists().length,
+            epgSources: getEpgList().length,
             ott: ottReady()
         });
     }
@@ -2422,7 +3716,27 @@
         model: buildModel,
         normName: normName,
         catchupUrl: buildCatchupUrl,
-        playlists: { list: getPlaylists, add: addPlaylist, builtin: BUILTIN, demo: DEMO_M3U },
+        playlists: {
+            list: getPlaylists,
+            add: addPlaylist,
+            remove: removePlaylist,
+            toggle: togglePlaylist,
+            reset: resetPlaylists,
+            defaults: DEFAULT_PLAYLISTS
+        },
+        epg: {
+            list: getEpgList,
+            add: addEpgSource,
+            remove: removeEpgSource,
+            toggle: toggleEpgSource,
+            reset: resetEpgSources,
+            defaults: DEFAULT_EPG,
+            load: loadXmltv,
+            refresh: refreshEpg,
+            info: epgInfo,
+            forChannel: epgFor
+        },
+        gunzip: gunzip,
         view: view,
         apply: applyAppearance,
         open: openIptv
