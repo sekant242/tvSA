@@ -9,15 +9,22 @@
     if (window.__lampa_devlog_plugin__) return;
     window.__lampa_devlog_plugin__ = true;
 
-    var PLUGIN_VERSION = '2.1.0';
+    var PLUGIN_VERSION = '2.2.0';
     var MAX_LOGS = 2000;
+    var MAX_PERSIST = 150;
+    var PERSIST_KEY = 'devlog_saved_logs';
     var logBuffer = [];
     var errorCount = 0;
 
     var filterType = 'all'; // 'all', 'error', 'warn', 'info', 'log', 'debug'
     var filterSource = 'all'; // 'all' или имя плагина
+    var filterQuery = ''; // поиск по журналу (нижний регистр)
     var hideMeta = false;
     var catchGlobalErrors = true;
+    var capturePaused = false; // пауза записи (для слабых ТВ и «заморозки» потока)
+    var droppedWhilePaused = 0;
+    var persistEnabled = false; // сохранять журнал между запусками (настройка)
+    var persistTimer = null;
 
     // Плагины пишут в консоль с префиксом [ИМЯ], а также в общий журнал
     // window.LAMPA_LOGS. По префиксу/имени файла определяем источник записи.
@@ -44,6 +51,9 @@
 
     var sourceCounts = {};
     var sourceBtnEl = null;
+    var searchBtnEl = null;
+    var pauseBtnEl = null;
+    var titleEl = null;
     var refreshTimer = null;
 
     var viewerContainer = null;
@@ -183,13 +193,59 @@
         return entry.text.slice(m[0].length);
     }
 
-    function buildFormattedLogs() {
+    // Источник записи может быть произвольной строкой (плагины пишут в LAMPA_LOGS) — экранируем перед вставкой в HTML
+    function escapeHtml(value) {
+        return String(value === null || typeof value === 'undefined' ? '' : value)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function entryMatches(entry) {
+        if (!entry) return false;
+        if (filterType !== 'all' && entry.type !== filterType) return false;
+        if (filterSource !== 'all' && entry.source !== filterSource) return false;
+        if (filterQuery) {
+            var hay = (entry.time + ' ' + entry.type + ' ' + entry.source + ' ' + entry.text).toLowerCase();
+            if (hay.indexOf(filterQuery) === -1) return false;
+        }
+        return true;
+    }
+
+    function collectFiltered() {
         var out = [];
         for (var i = 0; i < logBuffer.length; i++) {
-            var entry = logBuffer[i];
+            if (entryMatches(logBuffer[i])) out.push(logBuffer[i]);
+        }
+        return out;
+    }
 
-            if (filterType !== 'all' && entry.type !== filterType) continue;
-            if (filterSource !== 'all' && entry.source !== filterSource) continue;
+    function countMatches() {
+        var n = 0;
+        for (var i = 0; i < logBuffer.length; i++) {
+            if (entryMatches(logBuffer[i])) n++;
+        }
+        return n;
+    }
+
+    function viewerTitle() {
+        var t = 'Dev Log (' + logBuffer.length + ')';
+        if (filterSource !== 'all') t += ' · ' + filterSource;
+        if (filterQuery) t += ' · найдено: ' + countMatches();
+        return t;
+    }
+
+    function updateTitle() {
+        if (titleEl) titleEl.textContent = viewerTitle();
+    }
+
+    function buildFormattedLogs() {
+        var out = [];
+        var shown = collectFiltered();
+        for (var i = 0; i < shown.length; i++) {
+            var entry = shown[i];
 
             if (hideMeta) {
                 out.push(entry.text);
@@ -210,6 +266,9 @@
     }
 
     function addLog(type, argsLike, meta) {
+        // Пауза захвата: новые записи не пишем, считаем пропущенные
+        if (capturePaused) { droppedWhilePaused++; return; }
+
         var args = Array.prototype.slice.call(argsLike);
         var parts = [];
         for (var i = 0; i < args.length; i++) {
@@ -232,13 +291,97 @@
         }
 
         updateSourceButton();
+        schedulePersist();
 
         if (viewerPre) refreshViewer();
+    }
+
+    /* Сохранение журнала между запусками (настройка devlog_persist):
+     * пишем во Flash/localStorage через Lampa.Storage последние MAX_PERSIST записей,
+     * не чаще раза в 1.5 с. Восстановление — в initPlugin. */
+    function serializePersist() {
+        if (!persistEnabled) return false;
+        var out = [];
+        var from = Math.max(0, logBuffer.length - MAX_PERSIST);
+
+        for (var i = from; i < logBuffer.length; i++) {
+            var e = logBuffer[i];
+            var text = e.text || '';
+            if (text.length > 1000) text = text.slice(0, 1000) + '…';
+            out.push({ t: e.ms || Date.now(), type: e.type, text: text, source: e.source });
+        }
+
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
+                Lampa.Storage.set(PERSIST_KEY, out, true);
+                return true;
+            }
+        } catch (err) {}
+
+        return false;
+    }
+
+    function schedulePersist() {
+        if (!persistEnabled) return;
+        if (persistTimer) clearTimeout(persistTimer);
+        persistTimer = setTimeout(function () {
+            persistTimer = null;
+            serializePersist();
+        }, 1500);
+    }
+
+    function clearPersisted() {
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
+                Lampa.Storage.set(PERSIST_KEY, [], true);
+            }
+        } catch (err) {}
+    }
+
+    function restorePersisted() {
+        if (!persistEnabled) return 0;
+
+        var saved = null;
+        try {
+            if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.get === 'function') {
+                saved = Lampa.Storage.get(PERSIST_KEY, null);
+            }
+        } catch (err) { return 0; }
+
+        if (!saved || typeof saved.length !== 'number') return 0;
+
+        var now = Date.now();
+        var restored = 0;
+
+        for (var i = 0; i < saved.length && restored < MAX_PERSIST; i++) {
+            var item = saved[i];
+            if (!item || typeof item.text === 'undefined') continue;
+
+            var type = item.type;
+            if (type !== 'error' && type !== 'warn' && type !== 'info' && type !== 'debug' && type !== 'log') type = 'log';
+
+            var source = prettySource(item.source || 'Lampa');
+            var ms = item.t || now;
+
+            // Историю восстанавливаем без всплывающего счётчика ошибок —
+            // FAB должен показывать ошибки текущей сессии
+            logBuffer.push({ time: formatTime(new Date(ms)), type: type, text: String(item.text), source: source, ms: ms });
+            sourceCounts[source] = (sourceCounts[source] || 0) + 1;
+            restored++;
+        }
+
+        if (restored) {
+            logBuffer.sort(function (a, b) { return (a.ms || 0) - (b.ms || 0); });
+        }
+
+        return restored;
     }
 
     /* Записи, сделанные плагинами до загрузки DevLog (или мимо console),
      * лежат в общем журнале window.LAMPA_LOGS — подбираем их без дублей. */
     function importRegistryLogs() {
+        if (capturePaused) return 0; // на паузе журнал «заморожен» — подберём после возобновления
+
         var registry = window.LAMPA_LOGS;
         if (!registry || !registry.length) return 0;
 
@@ -295,6 +438,7 @@
         if (added) {
             logBuffer.sort(function (a, b) { return (a.ms || 0) - (b.ms || 0); });
             updateSourceButton();
+            schedulePersist();
             if (viewerPre) refreshViewer();
         }
 
@@ -353,7 +497,7 @@
 
     function copyAllLogs() {
         var logText = viewerPre ? viewerPre.value : buildFormattedLogs();
-        addLog('debug', ['[DevLog] Копирование журнала: ' + logText.length + ' символов, фильтр ' + filterType + '/' + filterSource]);
+        addLog('debug', ['[DevLog] Копирование журнала: ' + logText.length + ' символов, фильтр ' + filterType + '/' + filterSource + (filterQuery ? '/«' + filterQuery + '»' : '')]);
         if (window.Lampa && Lampa.Utils && typeof Lampa.Utils.copyTextToClipboard === 'function') {
             Lampa.Utils.copyTextToClipboard(
                 logText,
@@ -392,12 +536,228 @@
         }
     }
 
+    // ---- Поиск по журналу ----
+
+    function searchLabel() {
+        if (!filterQuery) return 'Поиск';
+        var q = filterQuery.length > 14 ? filterQuery.slice(0, 14) + '…' : filterQuery;
+        return 'Поиск: ' + q;
+    }
+
+    function applySearch(value) {
+        var q = String(value || '');
+        q = q.replace(/^\s+|\s+$/g, '').toLowerCase();
+        filterQuery = q;
+
+        if (searchBtnEl) {
+            searchBtnEl.textContent = searchLabel();
+            if (q) searchBtnEl.classList.add('devlog-btn--accent');
+            else searchBtnEl.classList.remove('devlog-btn--accent');
+        }
+
+        updateTitle();
+        refreshViewer();
+        // без echo строки запроса — иначе служебная запись всегда совпадает сама с собой
+        addLog('debug', ['[DevLog] Поиск по журналу' + (q ? '' : ' (выключен)') + ' — найдено записей: ' + countMatches()]);
+    }
+
+    function promptSearch() {
+        // Пустое значение сбрасывает поиск
+        if (window.Lampa && Lampa.Input && typeof Lampa.Input.edit === 'function') {
+            try {
+                Lampa.Input.edit(
+                    { title: 'Поиск в журнале (пусто — сбросить)', value: filterQuery, free: true, nosave: true, nomic: true },
+                    applySearch
+                );
+                return;
+            } catch (err) {}
+        }
+        if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Поле ввода недоступно на этом устройстве');
+    }
+
+    // ---- Пауза захвата (для слабых ТВ и «заморозки» потока) ----
+
+    function updatePauseBtn() {
+        if (!pauseBtnEl) return;
+        pauseBtnEl.textContent = capturePaused
+            ? ('Захват: Пауза' + (droppedWhilePaused ? ' (' + droppedWhilePaused + ')' : ''))
+            : 'Захват: Вкл';
+        if (capturePaused) pauseBtnEl.classList.add('devlog-btn--warn');
+        else pauseBtnEl.classList.remove('devlog-btn--warn');
+    }
+
+    function setCapturePaused(paused, silent) {
+        paused = !!paused;
+        if (capturePaused === paused) { updatePauseBtn(); return capturePaused; }
+
+        capturePaused = paused;
+
+        if (!paused) {
+            var skipped = droppedWhilePaused;
+            droppedWhilePaused = 0;
+            if (skipped > 0) addLog('info', ['[DevLog] Захват возобновлён; пропущено записей: ' + skipped]);
+            if (persistEnabled) schedulePersist();
+        }
+
+        updatePauseBtn();
+        updateTitle();
+        if (viewerPre) refreshViewer();
+
+        if (!silent && window.Lampa && Lampa.Noty) {
+            Lampa.Noty.show(paused ? 'Захват логов на паузе' : 'Захват логов включён');
+        }
+
+        return capturePaused;
+    }
+
+    // ---- Метка в журнале (явное действие пользователя, ставится даже на паузе) ----
+
+    function mark(text) {
+        var label = '──────── МЕТКА ' + formatTime(new Date()) + (text ? ' · ' + String(text).slice(0, 80) : '') + ' ────────';
+        var wasPaused = capturePaused;
+        capturePaused = false;
+        addLog('info', ['[DevLog] ' + label], { plugin: 'DevLog' });
+        capturePaused = wasPaused;
+        updateTitle();
+        if (viewerPre) refreshViewer();
+    }
+
+    // ---- Статистика журнала ----
+
+    function truncateText(s, max) {
+        s = String(s || '');
+        return s.length > max ? s.slice(0, max - 1) + '…' : s;
+    }
+
+    function statsRow(label, value) {
+        return '<div style="padding:0.3em 0.6em;margin-bottom:0.3em;background:rgba(255,255,255,0.06);border-radius:0.45em;">' +
+            '<span style="opacity:0.65;">' + escapeHtml(label) + ':</span> <b>' + escapeHtml(value) + '</b>' +
+            '</div>';
+    }
+
+    function buildStatsHtml() {
+        var total = logBuffer.length;
+        var byType = { error: 0, warn: 0, info: 0, log: 0, debug: 0 };
+        var first = null;
+        var last = null;
+
+        for (var i = 0; i < total; i++) {
+            var e = logBuffer[i];
+            if (Object.prototype.hasOwnProperty.call(byType, e.type)) byType[e.type]++;
+            else byType.log++;
+            var ms = e.ms || 0;
+            if (ms) {
+                if (first === null || ms < first) first = ms;
+                if (last === null || ms > last) last = ms;
+            }
+        }
+
+        var sources = sourcesList(); // по убыванию количества
+        var maxCount = 0;
+        for (var j = 0; j < sources.length; j++) {
+            var c = sourceCounts[sources[j]] || 0;
+            if (c > maxCount) maxCount = c;
+        }
+
+        var html = '<div style="padding:0.4em 0.2em;line-height:1.55;">';
+
+        html += statsRow('Всего записей', total + ' / ' + MAX_LOGS);
+        html += statsRow('По уровням', 'E ' + byType.error + ' · W ' + byType.warn + ' · I ' + byType.info + ' · L ' + byType.log + ' · D ' + byType.debug);
+        html += statsRow('Не прочитано ошибок (FAB)', String(errorCount));
+
+        html += '<div style="margin:0.7em 0 0.3em;opacity:0.65;font-size:0.85em;letter-spacing:0.04em;">ПО ПЛАГИНАМ (' + sources.length + ')</div>';
+
+        if (!sources.length) {
+            html += '<div style="opacity:0.6;padding:0.2em 0.6em;">Записей пока нет</div>';
+        }
+
+        var limit = 12;
+        for (var k = 0; k < sources.length && k < limit; k++) {
+            var name = sources[k];
+            var count = sourceCounts[name] || 0;
+            var pct = maxCount ? Math.round(count * 100 / maxCount) : 0;
+
+            html += '<div style="margin:0.25em 0.2em;">' +
+                '<div style="display:flex;justify-content:space-between;gap:1em;"><span>' + escapeHtml(truncateText(name, 26)) + '</span><b>' + count + '</b></div>' +
+                '<div style="height:0.35em;margin-top:0.15em;background:rgba(255,255,255,0.08);border-radius:0.2em;overflow:hidden;">' +
+                '<div style="height:100%;width:' + pct + '%;background:#46c1ff;"></div>' +
+                '</div>' +
+                '</div>';
+        }
+
+        if (sources.length > limit) {
+            html += '<div style="opacity:0.6;padding:0.2em 0.6em;">и ещё ' + (sources.length - limit) + '…</div>';
+        }
+
+        html += '<div style="margin:0.7em 0.2em 0;opacity:0.75;font-size:0.85em;">' +
+            (first ? 'Первая запись: ' + escapeHtml(formatTime(new Date(first))) + ' · ' : '') +
+            (last ? 'последняя: ' + escapeHtml(formatTime(new Date(last))) : '') +
+            '<br>Пауза захвата: ' + (capturePaused ? 'да (пропущено ' + droppedWhilePaused + ')' : 'нет') +
+            '<br>Сохранение между запусками: ' + (persistEnabled ? 'включено (до ' + MAX_PERSIST + ' записей)' : 'выключено') +
+            (filterQuery ? '<br>Активен поиск: «' + escapeHtml(filterQuery) + '»' : '') +
+            '</div>';
+
+        html += '</div>';
+        return html;
+    }
+
+    function showStats() {
+        addLog('debug', ['[DevLog] Открыта статистика журнала']);
+
+        var htmlStr = buildStatsHtml();
+        var content = null;
+
+        if (typeof $ !== 'undefined') {
+            try { content = $(htmlStr); } catch (e) { content = null; }
+        }
+        if (!content) {
+            content = document.createElement('div');
+            content.innerHTML = htmlStr;
+        }
+
+        if (window.Lampa && Lampa.Modal && typeof Lampa.Modal.open === 'function') {
+            var prevController = 'devlog_viewer';
+            try {
+                var enabled = Lampa.Controller && typeof Lampa.Controller.enabled === 'function' ? Lampa.Controller.enabled() : null;
+                if (enabled && enabled.name) prevController = enabled.name;
+            } catch (e) {}
+
+            var closeStats = function () {
+                try { Lampa.Modal.close(); } catch (e) {}
+                try { Lampa.Controller.toggle(prevController); } catch (e2) {}
+            };
+
+            try {
+                Lampa.Modal.open({
+                    title: 'DevLog — статистика',
+                    html: content,
+                    size: 'medium',
+                    buttons: [{ name: 'Закрыть', onSelect: closeStats }],
+                    onBack: closeStats
+                });
+                return;
+            } catch (e) {}
+        }
+
+        // Фолбэк: модалок нет (например, тестовый стенд) — краткая сводка в журнал
+        addLog('info', ['[DevLog] Записей: ' + logBuffer.length + ' из ' + MAX_LOGS + ', ошибок в буфере: ' + countMatchesForType('error')]);
+        if (window.Lampa && Lampa.Noty) Lampa.Noty.show('Записей: ' + logBuffer.length + ', см. журнал');
+    }
+
+    function countMatchesForType(type) {
+        var n = 0;
+        for (var i = 0; i < logBuffer.length; i++) {
+            if (logBuffer[i].type === type) n++;
+        }
+        return n;
+    }
+
     function injectStyles() {
         if (document.getElementById('devlog-plugin-styles')) return;
         var style = document.createElement('style');
         style.id = 'devlog-plugin-styles';
         style.textContent =
-            '.devlog-activity{position:fixed;top:0;right:0;bottom:0;left:0;background:#11151c;z-index:10000;display:flex;flex-direction:column;color:#fff;font-family:sans-serif}' +
+            '.devlog-activity{position:fixed;top:0;right:0;bottom:0;left:0;background:#11151c;z-index:40;display:flex;flex-direction:column;color:#fff;font-family:sans-serif}' +
             '.devlog-header{display:flex;justify-content:space-between;align-items:center;padding:0.7em 1.2em;background:#1a202c;border-bottom:1px solid #2d3748}' +
             '.devlog-title{font-size:1.2em;font-weight:700;display:flex;align-items:center;gap:0.5em}' +
             '.devlog-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:0.5em;padding:0.6em 1.2em;background:#171c26;border-bottom:1px solid #2d3748}' +
@@ -406,8 +766,12 @@
             '.devlog-btn.focus{background:#fff;color:#111;border-color:#46c1ff;box-shadow:0 0 0.8em rgba(70,193,255,0.6)}' +
             '.devlog-btn--danger{background:#4a2024;color:#feb2b2}' +
             '.devlog-btn--danger.focus{background:#e53e3e;color:#fff;border-color:#fff}' +
+            '.devlog-btn--warn{background:#744210;color:#fbd38d}' +
+            '.devlog-btn--warn.focus{background:#d69e2e;color:#1a202c;border-color:#fff}' +
+            '.devlog-btn--accent{background:#2c5282;color:#bee3f8}' +
+            '.devlog-btn--accent.focus{background:#4299e1;color:#111;border-color:#fff}' +
             '.devlog-textarea{flex:1;width:100%;box-sizing:border-box;background:#0b0e14;color:#7ee787;font-family:monospace;font-size:13px;line-height:1.45;border:none;outline:none;resize:none;padding:0.9em 1.2em;white-space:pre;overflow:auto}' +
-            '#devlog-fab{position:fixed;bottom:70px;right:18px;z-index:9998;background:#c53030;color:#fff;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,0.6);cursor:pointer;user-select:none}' +
+            '#devlog-fab{position:fixed;bottom:70px;right:18px;z-index:39;background:#c53030;color:#fff;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:700;font-size:13px;box-shadow:0 3px 10px rgba(0,0,0,0.6);cursor:pointer;user-select:none}' +
             '#devlog-fab-badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:#f6e05e;color:#111;font-size:11px;font-weight:800;line-height:18px;text-align:center;display:none}';
         (document.head || document.documentElement).appendChild(style);
     }
@@ -415,6 +779,9 @@
     function closeDevLog() {
         if (refreshTimer) { clearInterval(refreshTimer); refreshTimer = null; }
         sourceBtnEl = null;
+        searchBtnEl = null;
+        pauseBtnEl = null;
+        titleEl = null;
         if (!viewerContainer) return;
         if (viewerContainer.parentNode) viewerContainer.parentNode.removeChild(viewerContainer);
         viewerContainer = null;
@@ -745,7 +1112,8 @@ ScreenNav.prototype.detach = function () {
         header.className = 'devlog-header';
         var title = document.createElement('div');
         title.className = 'devlog-title';
-        title.textContent = 'Dev Log (' + logBuffer.length + ')' + (imported ? ' · подобрано ' + imported : '');
+        titleEl = title;
+        title.textContent = viewerTitle() + (imported ? ' · подобрано ' + imported : '');
         header.appendChild(title);
 
         var closeBtn = makeActionButton('✖ Закрыть', 'devlog-btn--danger', closeDevLog);
@@ -767,7 +1135,7 @@ ScreenNav.prototype.detach = function () {
             filterSource = name || 'all';
             updateSourceButton();
             refreshViewer();
-            title.textContent = 'Dev Log (' + logBuffer.length + ')' + (filterSource === 'all' ? '' : ' · ' + filterSource);
+            updateTitle();
         }
 
         function cycleSource() {
@@ -816,6 +1184,13 @@ ScreenNav.prototype.detach = function () {
 
         sourceBtnEl = makeActionButton(sourceLabel(), '', pickSource);
 
+        searchBtnEl = makeActionButton(searchLabel(), filterQuery ? 'devlog-btn--accent' : '', promptSearch);
+
+        pauseBtnEl = makeActionButton('Захват: Вкл', '', function () { setCapturePaused(!capturePaused); });
+        updatePauseBtn();
+
+        var markBtn = makeActionButton('Метка', '', function () { mark(); });
+
         var metaBtn = makeActionButton(hideMeta ? 'Время/тип: Скрыты' : 'Время/тип: Видны', '', function () {
             hideMeta = !hideMeta;
             metaBtn.textContent = hideMeta ? 'Время/тип: Скрыты' : 'Время/тип: Видны';
@@ -832,14 +1207,18 @@ ScreenNav.prototype.detach = function () {
 
         var copyBtn = makeActionButton('Скопировать', '', copyAllLogs);
         var downloadBtn = makeActionButton('Скачать .log', '', downloadLogs);
+        var statsBtn = makeActionButton('Статистика', '', showStats);
         var clearBtn = makeActionButton('Очистить', 'devlog-btn--danger', function () {
             window.DevLog.clear();
-            title.textContent = 'Dev Log (0)';
         });
 
         toolbar.appendChild(filterBtn);
         toolbar.appendChild(sourceBtnEl);
+        toolbar.appendChild(searchBtnEl);
+        toolbar.appendChild(pauseBtnEl);
+        toolbar.appendChild(markBtn);
         toolbar.appendChild(metaBtn);
+        toolbar.appendChild(statsBtn);
         toolbar.appendChild(scrollUpBtn);
         toolbar.appendChild(scrollDownBtn);
         toolbar.appendChild(copyBtn);
@@ -893,8 +1272,8 @@ ScreenNav.prototype.detach = function () {
         refreshTimer = setInterval(function () {
             if (!viewerPre) { clearInterval(refreshTimer); refreshTimer = null; return; }
             importRegistryLogs();
-            title.textContent = 'Dev Log (' + logBuffer.length + ')'
-                + (filterSource === 'all' ? '' : ' · ' + filterSource);
+            updatePauseBtn();
+            updateTitle();
         }, 1000);
 
         addLog('info', ['[DevLog] Открыт журнал: ' + logBuffer.length + ' записей, плагинов: ' + sourcesList().length]);
@@ -911,8 +1290,13 @@ ScreenNav.prototype.detach = function () {
             sourceCounts = {};
             errorCount = 0;
             filterSource = 'all';
+            filterQuery = '';
+            droppedWhilePaused = 0;
             updateSourceButton();
             updateFabBadge();
+            updatePauseBtn();
+            updateTitle();
+            if (persistEnabled) serializePersist(); else clearPersisted();
             refreshViewer();
         },
         getLogs: function () { return logBuffer.slice(); },
@@ -925,7 +1309,33 @@ ScreenNav.prototype.detach = function () {
         filterSource: function (name) {
             filterSource = name || 'all';
             updateSourceButton();
+            updateTitle();
             refreshViewer();
+        },
+        search: function (query) {
+            applySearch(query);
+            return filterQuery;
+        },
+        pause: function (state) {
+            var target = (typeof state === 'undefined') ? !capturePaused : !!state;
+            return setCapturePaused(target, true);
+        },
+        resume: function () {
+            return setCapturePaused(false, true);
+        },
+        isPaused: function () { return capturePaused; },
+        mark: function (text) { mark(text); },
+        stats: showStats,
+        persist: function (on) {
+            persistEnabled = !!on;
+            // держим в синхроне с переключателем в настройках Lampa
+            try {
+                if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.set === 'function') {
+                    Lampa.Storage.set('devlog_persist', persistEnabled ? 'true' : 'false', true);
+                }
+            } catch (e) {}
+            if (persistEnabled) serializePersist(); else clearPersisted();
+            return persistEnabled;
         },
         importRegistry: importRegistryLogs,
         add: function (type) {
@@ -1034,6 +1444,19 @@ ScreenNav.prototype.detach = function () {
                     catchGlobalErrors = (val === true || val === 'true');
                 }
             });
+
+            Lampa.SettingsApi.addParam({
+                component: 'devlog_settings',
+                param: { name: 'devlog_persist', type: 'trigger', 'default': false },
+                field: {
+                    name: 'Помнить журнал между запусками',
+                    description: 'Автоматически сохранять последние 150 записей и показывать их после перезапуска приложения'
+                },
+                onChange: function () {
+                    persistEnabled = readFlag('devlog_persist', false);
+                    if (persistEnabled) serializePersist(); else clearPersisted();
+                }
+            });
         } catch (e) {}
     }
 
@@ -1048,6 +1471,11 @@ ScreenNav.prototype.detach = function () {
         }
 
         catchGlobalErrors = readFlag('devlog_catch_errors', true);
+        persistEnabled = readFlag('devlog_persist', false);
+
+        // записи прошлой сессии (если настройка включена) — без счётчика ошибок в FAB
+        var restored = restorePersisted();
+
         injectStyles();
         registerSettings();
         syncFab();
@@ -1061,7 +1489,7 @@ ScreenNav.prototype.detach = function () {
             }
         }
 
-        console.log('[DevLog] Готов (v' + PLUGIN_VERSION + ')');
+        console.log('[DevLog] Готов (v' + PLUGIN_VERSION + ')' + (restored ? ', восстановлено записей: ' + restored : ''));
     }
 
     function waitForLampa() {
