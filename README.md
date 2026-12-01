@@ -24,20 +24,20 @@
   - Иконка в шапке и интеграция с `Lampa.SettingsApi`.
 - **Установка**: [https://sekant242.github.io/tvSA/ladd/export.js](https://sekant242.github.io/tvSA/ladd/export.js)
 
-### 3. Ladd Themes (`ladd/themes.js`, v3.0.0)
-- **Назначение**: Полная переработка оформления Lampa в духе скинов раннего Winamp — **50 уникальных тем**.
+### 3. Ladd Themes (`ladd/themes.js`, v3.1.0)
+- **Назначение**: Радикальная переработка интерфейса Lampa с реальными DOM-оболочками — **50 уникальных тем**.
 - **Категории**:
-  - **Winamp & Ретро (10)**: Winamp 2.9 Classic, MMD3 Chrome, Bio-Alien, Walkman TPS-L2, Видеосалон 1991, Game Boy DMG-01, Sony Trinitron CRT, iPod Classic 2004, Pip-Boy 3000, Akai MPC Studio.
-  - **Другие приложения (12)**: Netflix Cinema, Spotify Stage, YouTube Dark, Steam Big Picture, PlayStation 5 XMB, Nintendo Switch, macOS Aqua Glass, Windows 98 Classic, Discord Nitro, Telegram Night, Apple TV+ Spatial, TikTok Neon Split.
-  - **Кибер & Sci-Fi (10)**: Cyberpunk Netrunner, Matrix Code Rain, NASA Mission Control, Starfleet LCARS, Steampunk Brasswork, Arrakis Spice Sand, AutoCAD Blueprint, Outrun Synthwave 84, Aperture Science Lab, Holographic Prism.
+  - **Winamp & Ретро (10)**: Winamp 2.9 Classic, MMD3 Chrome, Bio-Alien, Walkman TPS-L2, Видеосалон 1991, Game Boy DMG-01, Sony Trinitron CRT, iPod Classic 2004, Pip-Boy 3000 (вкладки STAT/INV/DATA/MAP/RADIO и переключатель Зелёный/Янтарный фосфор), Akai MPC Studio.
+  - **Другие приложения (12)**: Netflix Cinema, Spotify Stage (нижний плеер с живым радио), YouTube Dark (строка поиска и прогресс), Steam Big Picture, PlayStation 5 XMB, Nintendo Switch, macOS Aqua Glass (строка меню + нижний Dock), Windows 98 Classic (панель задач и рабочее меню «Пуск»), Discord Nitro, Telegram Night, Apple TV+ Spatial, TikTok Neon Split.
+  - **Кибер & Sci-Fi (9)**: Cyberpunk Netrunner, Matrix Code Rain (терминал 1999 года с файлами `.DAT` и командной строкой), NASA Mission Control, Starfleet LCARS, Steampunk Brasswork, Arrakis Spice Sand, AutoCAD Blueprint, Outrun Synthwave 84, Aperture Science Lab.
   - **Арт & Бумага (10)**: Polaroid Instax, Manga / Comic Ink, Art Deco 1925, Ukiyo-e Woodblock, The Cinema Times, Gothic Stained Glass, Arcane Tarot Deck, Bauhaus 1923, Aquarelle Canvas, Bistro Chalkboard.
-  - **Кино & Природа (8)**: Premiere Ticket Stub, Sin City Crimson, Tokyo Midnight Rain, Solarpunk Greenhouse, Abyssal Submarine, Velvet Casino Royale, Obsidian Magma, Nordic Frost & Aurora.
+  - **Кино, Хоррор & Природа (9)**: **Silent Hill Inventory** (фильмы как слоты инвентаря с ЭКГ-монитором, фонариком в тумане, помехами рации и окном осмотра `[EXAMINE]`), Premiere Ticket Stub, Sin City Crimson, Tokyo Midnight Rain, Solarpunk Greenhouse, Abyssal Submarine, Velvet Casino Royale, Obsidian Magma, Nordic Frost & Aurora.
 - **Особенности**:
-  - 21 форма карточек (постер, 16:9, квадрат, винил, октагон, гексагон, билет, полароид, кассета, VHS, CRT, арка, готика, комикс, таро, лист, чат-пузырь, папка CAD, игральная карта, капсула, картридж).
-  - Переработка панелей (`.head`, `.menu`, `.navigation-bar`, `.modal__content`, `.settings__content`, `.player-panel`) и положения кнопок.
+  - `ShellBuilder`, `CardDecorator` и `FocusTracker`: монтируют интерактивные панели ОС/приложений, слоты инвентаря, файловые метки и синхронизируют выбранный фильм с оболочкой.
+  - 21 форма карточек, перестановка меню/шапки/кнопок/бейджей и защита геометрии `.wrap__content` от схлопывания в горизонтальном режиме.
   - Явная **горизонтальная и вертикальная вариация** для каждой из 50 тем (`Авто` / `Горизонтальная` / `Вертикальная`).
-  - Встроенный процедурный синтезатор звуков WebAudio с уникальными профилями + Canvas-эффекты (Matrix, звёзды, дождь, снег, искры, сонар, эквалайзер).
-  - Живые HUD-виджеты на открытых API (Open-Meteo, МКС `wheretheiss.at`, Radio Browser, TVMaze, Hacker News, GitHub Zen, Spaceflight News, UselessFacts, CoinGecko).
+  - Встроенный процедурный синтезатор звуков WebAudio (включая помехи рации и звуки инвентаря Silent Hill), живой интернет-радиоплеер (`RadioPlayer`) и Canvas-эффекты (Matrix, туман, звёзды, дождь, снег, искры, сонар, эквалайзер).
+  - Осмысленные открытые API без лишних виджетов (МКС `wheretheiss.at`, Radio Browser / SomaFM, TVMaze, Hacker News, GitHub Zen, Spaceflight News, UselessFacts, CoinGecko).
   - Встроенная визуальная галерея «50 Тем» с фильтрами, поиском, предпросмотром форм и случайным выбором.
   - Публичный API `window.RadicalThemes` (`apply`, `refresh`, `list`, `current`, `orientation`, `setOrientation`, `openGallery`, `playSound`, `getThemeMeta`).
 - **Установка**: [https://sekant242.github.io/tvSA/ladd/themes.js](https://sekant242.github.io/tvSA/ladd/themes.js)

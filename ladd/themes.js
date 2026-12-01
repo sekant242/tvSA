@@ -1,19 +1,18 @@
 /**
- * Radical Themes 3.0 — Winamp Skin Studio для Lampa (50 уникальных тем).
+ * Radical Themes 3.1 — Глубокая перестройка интерфейса Lampa (50 уникальных тем).
  *
  * Что делает:
- *  • 50 визуально уникальных тем: скины в духе раннего Winamp, переработки под
- *    популярные приложения (Netflix, Spotify, YouTube, Steam, PS5, Switch, macOS,
- *    Win98, Discord, Telegram, Apple TV+, TikTok), киберпанк, ретро-железо, арт и природа;
- *  • меняет внешний вид и форму карточек (постер, 16:9, квадрат, винил, восьмиугольник,
- *    гексагон, кинобилет, полароид, кассета, VHS, CRT, готическая арка, комикс, таро,
- *    лист, чат-пузырь, папка CAD, игральная карта, капсула, картридж);
- *  • меняет внешний вид панелей и положение кнопок (шапка, меню слева/справа/сверху/снизу,
- *    кнопки на экране фильма, бейджи карточек);
- *  • у каждой из 50 тем есть явная горизонтальная и вертикальная вариация (Авто / H / V);
- *  • процедурный звуковой движок WebAudio с профилями под каждую тему;
- *  • живые виджеты из открытых API (погода Open-Meteo, телеметрия МКС, радиостанции,
- *    новости космоса, Hacker News, GitHub Zen, телепрограмма TVMaze, факты, курсы);
+ *  • 50 визуально и архитектурно уникальных тем: Winamp-скины с живым радиоплеером,
+ *    Windows 98 с рабочим меню «Пуск», Matrix как компьютер 1999 года с файлами,
+ *    Pip-Boy 3000 с аппаратными вкладками и переключателем фосфора,
+ *    Silent Hill — инвентарь предметов с ЭКГ, фонариком в тумане, рацией и осмотром,
+ *    а также YouTube, Netflix, Spotify, macOS, Discord, Telegram, Steam, PS5, Switch, TikTok;
+ *  • реальная DOM-перестройка: ShellBuilder (панели ОС/приложений), CardDecorator (слоты,
+ *    файлы, билеты, эмбеды, шкалы прогресса) и FocusTracker (синхронизация с выбранной карточкой);
+ *  • 21 форма карточек, настройка панелей, кнопок и бейджей;
+ *  • у каждой из 50 тем есть горизонтальная и вертикальная вариация (Авто / H / V)
+ *    с защитой геометрии от схлопывания экрана;
+ *  • процедурный звуковой движок WebAudio + живой интернет-радиоплеер + осмысленные API;
  *  • собственная визуальная галерея скинов «50 Тем» с фильтрами, поиском и предпросмотром;
  *  • ES5-совместимый код, бережный режим для слабых ТВ и prefers-reduced-motion.
  */
@@ -23,7 +22,7 @@
     if (window.__lampa_radical_themes__) return;
     window.__lampa_radical_themes__ = true;
 
-    var PLUGIN_VERSION = '3.0.0';
+    var PLUGIN_VERSION = '3.1.0';
     var GALLERY_COMPONENT = 'radical_themes_gallery';
     var STYLE_ID = 'lampa-radical-themes';
     var ACTIVE_KEY = 'lampa_radical_theme_active';
@@ -363,10 +362,10 @@
         pipboy_3000: {
             name: '☢️ Pip-Boy 3000',
             cat: 'retro',
-            desc: 'Терминал Vault-Tec: фосфорный зелёный, [скобки], сканлайны, клик Гейгера и погода снаружи',
+            desc: 'Терминал RobCo Vault-Tec: аппаратные вкладки STAT/INV/DATA/MAP/RADIO, переключение Зелёный/Янтарный фосфор и голодиски',
             sound: 'pipboy',
             fx: 'scanlines',
-            api: 'weather',
+            api: 'radio',
             asset: 'pipboy_metal.jpg',
             vars: { accent: '#1aff5e', accent2: '#b2ff59', bg: '#051108', panel: '#0a1f0f', cardBg: '#06170a', text: '#24ff6a', radius: '0.2em', ring: '0.22em', glow: '0 0 1.4em rgba(26,255,94,0.65)', title: '0 0 8px rgba(26,255,94,0.8)', font: 'Consolas, monospace' },
             h: { shape: 'octagon', menu: 'top', head: 'winbar', btns: 'grid', badges: 'side-strip' },
@@ -689,10 +688,10 @@
         steampunk_brass: {
             name: '⚙️ Steampunk Brasswork',
             cat: 'cyber',
-            desc: 'Красное дерево и клёпаная латунь, арочные рамки, давление/ветер из API и тиканье часов',
+            desc: 'Красное дерево и клёпаная латунь, арочные рамки, хроники эпохи пара из API и тиканье часов',
             sound: 'clockwork',
             fx: 'embers',
-            api: 'weather',
+            api: 'facts',
             asset: 'steampunk_brass.jpg',
             vars: { accent: '#e0a94f', accent2: '#b85d27', bg: '#160e09', panel: '#24170f', cardBg: '#1d120b', text: '#f6dfb4', radius: '1.4em 1.4em 0.3em 0.3em', ring: '0.28em', glow: '0 0 1.4em rgba(224,169,79,0.55)', title: '0 2px 4px #000', font: 'Georgia, serif' },
             h: { shape: 'arch', menu: 'left', head: 'winbar', btns: 'row', badges: 'bottom-bar' },
@@ -778,21 +777,28 @@
             ]
         },
 
-        hologram_hud: {
-            name: '💠 Holographic Prism',
-            cat: 'cyber',
-            desc: 'Голографические проекции: полупрозрачные гексагоны, угловые прицелы и сканер',
-            sound: 'telemetry',
-            fx: 'sonar',
-            api: 'iss',
-            vars: { accent: '#00f0ff', accent2: '#7c3aed', bg: '#040a14', panel: 'rgba(0,240,255,0.08)', cardBg: 'rgba(0,240,255,0.06)', text: '#c2fbff', radius: '0.5em', ring: '0.2em', glow: '0 0 1.8em rgba(0,240,255,0.65)', title: '0 0 10px rgba(0,240,255,0.75)', font: 'Consolas, monospace' },
-            h: { shape: 'hexagon', menu: 'pill', head: 'compact', btns: 'pill', badges: 'floating' },
-            v: { shape: 'octagon', menu: 'right', head: 'reversed', btns: 'column', badges: 'top-left' },
+        silent_hill: {
+            name: '🌫 Silent Hill Inventory',
+            cat: 'cinema',
+            desc: 'Инвентарь Silent Hill: фильмы как предметы в слотах, ЭКГ-пульс, фонарик в тумане, помехи рации и осмотр [EXAMINE]',
+            sound: 'silenthill',
+            fx: 'fog',
+            api: 'none',
+            asset: 'silent_hill_fog.jpg',
+            vars: { accent: '#c9a35e', accent2: '#9c2c20', bg: '#11100e', panel: '#1d1915', cardBg: '#15120f', text: '#ded6c6', radius: '0.15em', ring: '0.22em', glow: '0 0 1.4em rgba(201,163,94,0.55)', title: '0 2px 8px #000', font: 'Georgia, "Times New Roman", serif' },
+            h: { shape: 'square', menu: 'top', head: 'winbar', btns: 'grid', badges: 'top-left' },
+            v: { shape: 'poster', menu: 'bottom', head: 'compact', btns: 'column', badges: 'bottom-bar' },
             css: [
-                'body.theme-hologram_hud .background{background:radial-gradient(circle at 50% 40%,#07233b 0%,#03070e 70%)!important}',
-                'body.theme-hologram_hud .card__img{opacity:0.82;filter:saturate(1.2) contrast(1.08)}',
-                'body.theme-hologram_hud .card.focus .card__img{opacity:1}',
-                'body.theme-hologram_hud .head,body.theme-hologram_hud .menu{border:1px solid rgba(0,240,255,0.45)!important;box-shadow:0 0 1.5em rgba(0,240,255,0.18)!important}'
+                'body.theme-silent_hill .head,body.theme-silent_hill .menu,body.theme-silent_hill .modal__content,body.theme-silent_hill .settings__content{background:rgba(20,17,14,0.92)!important;border:2px solid #594a36!important;box-shadow:inset 0 0 1.5em rgba(0,0,0,0.85),0 0 1.2em rgba(0,0,0,0.85)!important}',
+                'body.theme-silent_hill .card{background:linear-gradient(160deg,rgba(32,27,22,0.92),rgba(16,13,11,0.95));padding:0.42em;border:1px solid #4a3d2d;box-shadow:inset 0 0 0 1px rgba(201,163,94,0.12),0 0.7em 1.5em rgba(0,0,0,0.75)}',
+                'body.theme-silent_hill .card__view{border:2px solid #5a4933;background:#0e0c0a;box-shadow:inset 0 0 1.4em rgba(0,0,0,0.9)}',
+                'body.theme-silent_hill .card__img{filter:grayscale(0.55) sepia(0.28) contrast(1.12) brightness(0.84)}',
+                'body.theme-silent_hill .card.focus .card__img,body.theme-silent_hill .card.hover .card__img{filter:sepia(0.1) contrast(1.06) brightness(1.04)}',
+                'body.theme-silent_hill .card.focus{border-color:#c9a35e!important;box-shadow:0 0 1.8em rgba(201,163,94,0.35),inset 0 0 1.2em rgba(201,163,94,0.18)!important}',
+                'body.theme-silent_hill .card__title{color:#ded6c6!important;font-family:Georgia,serif;letter-spacing:0.04em}',
+                'body.theme-silent_hill .items-line__title{color:#c9a35e;text-transform:uppercase;letter-spacing:0.16em;border-bottom:1px solid rgba(201,163,94,0.35);padding-bottom:0.25em}',
+                'body.theme-silent_hill .items-line__title::before{content:"[ INV // ";opacity:0.7}',
+                'body.theme-silent_hill .items-line__title::after{content:" ]";opacity:0.7}'
             ]
         },
 
@@ -1029,10 +1035,10 @@
         tokyo_rain: {
             name: '🌧 Tokyo Midnight Rain',
             cat: 'cinema',
-            desc: 'Ночной дождь в Сибуе: влажные отражения боке, неоновый дождь и живая погода Open-Meteo',
+            desc: 'Ночной дождь в Сибуе: влажные отражения боке, неоновый дождь и ночное лоу-фай радио',
             sound: 'rain',
             fx: 'rain',
-            api: 'weather',
+            api: 'radio',
             asset: 'cyber_rain.jpg',
             vars: { accent: '#38bdf8', accent2: '#f472b6', bg: '#080c14', panel: 'rgba(14,22,36,0.82)', cardBg: '#0d1524', text: '#e0f2fe', radius: '0.9em', ring: '0.22em', glow: '0 0 1.5em rgba(56,189,248,0.55)', title: '0 2px 8px rgba(0,0,0,0.9)', font: 'system-ui, sans-serif' },
             h: { shape: 'wide', menu: 'left', head: 'classic', btns: 'row', badges: 'floating' },
@@ -1046,10 +1052,10 @@
         solarpunk_garden: {
             name: '🌿 Solarpunk Greenhouse',
             cat: 'cinema',
-            desc: 'Оранжерея будущего: изумруд, медовое солнце, карточки в форме листа и дневная погода',
+            desc: 'Оранжерея будущего: изумруд, медовое солнце, карточки в форме листа и живая ботаника',
             sound: 'nature',
             fx: 'none',
-            api: 'weather',
+            api: 'none',
             asset: 'solarpunk_leaves.jpg',
             vars: { accent: '#52e596', accent2: '#ffd166', bg: '#0f1f17', panel: '#182f23', cardBg: '#14281d', text: '#e9fff1', radius: '1.8em 0.35em 1.8em 0.35em', ring: '0.22em', glow: '0 0 1.4em rgba(82,229,150,0.45)', title: '0 2px 6px rgba(0,0,0,0.75)', font: 'Trebuchet MS, sans-serif' },
             h: { shape: 'leaf', menu: 'pill', head: 'centered', btns: 'pill', badges: 'floating' },
@@ -1117,10 +1123,10 @@
         nordic_aurora: {
             name: '❄️ Nordic Frost & Aurora',
             cat: 'cinema',
-            desc: 'Ледяное стекло Скандинавии: северное сияние, падающий снег и температура из Open-Meteo',
+            desc: 'Ледяное стекло Скандинавии: северное сияние, падающий снег и морозная оптика',
             sound: 'ice',
             fx: 'snow',
-            api: 'weather',
+            api: 'none',
             vars: { accent: '#7af0ff', accent2: '#a78bfa', bg: '#09131e', panel: 'rgba(18,34,52,0.82)', cardBg: '#102032', text: '#e6f9ff', radius: '1.1em', ring: '0.22em', glow: '0 0 1.7em rgba(122,240,255,0.65)', title: '0 2px 8px rgba(0,0,0,0.8)', font: '"Segoe UI", sans-serif' },
             h: { shape: 'poster', menu: 'left', head: 'compact', btns: 'pill', badges: 'floating' },
             v: { shape: 'square', menu: 'top', head: 'centered', btns: 'column', badges: 'bottom-bar' },
@@ -1140,15 +1146,15 @@
         /* Apps (12) */
         'app_netflix', 'app_spotify', 'app_youtube', 'app_steam', 'app_ps5', 'app_switch',
         'app_macos_aqua', 'app_win98', 'app_discord', 'app_telegram', 'app_appletv', 'app_tiktok',
-        /* Cyber & Sci-Fi (10) */
+        /* Cyber & Sci-Fi (9) */
         'cyber_netrunner', 'matrix_terminal', 'nasa_mission', 'lcars_trek', 'steampunk_brass',
-        'dune_arrakis', 'blueprint_cad', 'synthwave_84', 'portal_aperture', 'hologram_hud',
+        'dune_arrakis', 'blueprint_cad', 'synthwave_84', 'portal_aperture',
         /* Art & Paper (10) */
         'polaroid_studio', 'manga_ink', 'art_deco_gatsby', 'ukiyoe_wave', 'vintage_newspaper',
         'stained_glass', 'tarot_arcana', 'bauhaus_grid', 'watercolor_pastel', 'chalkboard_cafe',
-        /* Cinema & Nature (8) */
-        'cinema_ticket', 'crimson_noir', 'tokyo_rain', 'solarpunk_garden', 'deep_abyss',
-        'casino_vegas', 'lava_magma', 'nordic_aurora'
+        /* Cinema, Horror & Nature (9) */
+        'silent_hill', 'cinema_ticket', 'crimson_noir', 'tokyo_rain', 'solarpunk_garden',
+        'deep_abyss', 'casino_vegas', 'lava_magma', 'nordic_aurora'
     ];
 
     // =========================================================================
@@ -1206,8 +1212,13 @@
             sonar:         { type: 'sine',     f1: 1180, f2: 1180, sel: [1180, 1570], back: 780, dur: 0.11 },
             casino:        { type: 'triangle', f1: 1850, f2: 2200, sel: [1500, 2000, 2500], back: 950, dur: 0.028 },
             ember:         { type: 'sawtooth', f1: 190,  f2: 260,  sel: [220, 330], back: 145, dur: 0.07, noise: true },
-            ice:           { type: 'sine',     f1: 1568, f2: 2093, sel: [1319, 1760, 2093], back: 988, dur: 0.08 }
+            ice:           { type: 'sine',     f1: 1568, f2: 2093, sel: [1319, 1760, 2093], back: 988, dur: 0.08 },
+            silenthill:    { type: 'triangle', f1: 310,  f2: 195,  sel: [196, 233, 146], back: 110, dur: 0.065, noise: true }
         };
+
+        var staticNode = null;
+        var staticGain = null;
+        var staticOn = false;
 
         function getCtx() {
             if (ctx) {
@@ -1259,7 +1270,7 @@
             var c = getCtx();
             if (!c) return;
             try {
-                var len = Math.max(64, Math.floor(c.sampleRate * Math.min(0.04, dur)));
+                var len = Math.max(64, Math.floor(c.sampleRate * Math.min(0.08, dur)));
                 var buf = c.createBuffer(1, len, c.sampleRate);
                 var data = buf.getChannelData(0);
                 for (var i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
@@ -1273,9 +1284,75 @@
             } catch (e) {}
         }
 
+        function playStaticBurst(mult) {
+            if (!isEnabled()) return;
+            noiseTick(getVolume() * (mult || 0.75), 0.07);
+        }
+
+        function playExamine() {
+            if (!isEnabled()) return;
+            var vol = getVolume();
+            tone(293, 220, 'triangle', 0.14, vol * 0.9, 0);
+            tone(440, 392, 'sine', 0.22, vol * 0.7, 0.06);
+            noiseTick(vol * 0.5, 0.05);
+        }
+
+        function stopRadioStatic() {
+            staticOn = false;
+            try {
+                if (staticNode) { staticNode.stop(); staticNode.disconnect(); }
+            } catch (e) {}
+            try {
+                if (staticGain) staticGain.disconnect();
+            } catch (e2) {}
+            staticNode = null;
+            staticGain = null;
+        }
+
+        function toggleRadioStatic() {
+            if (staticOn) {
+                stopRadioStatic();
+                return false;
+            }
+            var c = getCtx();
+            if (!c) return false;
+            try {
+                var len = Math.floor(c.sampleRate * 1.5);
+                var buf = c.createBuffer(1, len, c.sampleRate);
+                var data = buf.getChannelData(0);
+                var b0 = 0;
+                for (var i = 0; i < len; i++) {
+                    var white = Math.random() * 2 - 1;
+                    b0 = 0.92 * b0 + white * 0.08;
+                    data[i] = (b0 * 2.2 + white * 0.22) * (Math.random() > 0.992 ? 1.4 : 0.75);
+                }
+                var src = c.createBufferSource();
+                src.buffer = buf;
+                src.loop = true;
+                var filter = c.createBiquadFilter();
+                filter.type = 'bandpass';
+                filter.frequency.value = 1100;
+                filter.Q.value = 1.4;
+                var gain = c.createGain();
+                gain.gain.value = getVolume() * 0.26;
+                src.connect(filter);
+                filter.connect(gain);
+                gain.connect(c.destination);
+                src.start();
+                staticNode = src;
+                staticGain = gain;
+                staticOn = true;
+                return true;
+            } catch (e) {
+                staticOn = false;
+                return false;
+            }
+        }
+
         function play(kind, themeId) {
             if (!isEnabled()) return;
-            var t = THEMES[themeId || getSavedTheme()] || THEMES.winamp_classic;
+            var id = themeId || getSavedTheme();
+            var t = THEMES[id] || THEMES.winamp_classic;
             var p = PROFILES[t.sound] || PROFILES.winamp;
             var vol = getVolume();
 
@@ -1285,6 +1362,7 @@
                 lastFocusAt = now;
                 tone(p.f1, p.f2, p.type, p.dur, vol * 0.6, 0);
                 if (p.noise) noiseTick(vol * 0.5, p.dur);
+                if (id === 'silent_hill' && staticOn) playStaticBurst(0.45);
             } else if (kind === 'select') {
                 tone(p.f2, p.f2 * 1.25, p.type, p.dur * 1.4, vol, 0);
                 if (p.noise) noiseTick(vol * 0.7, p.dur);
@@ -1295,6 +1373,7 @@
                 for (var i = 0; i < notes.length; i++) {
                     tone(notes[i], notes[i], p.type, p.dur * 1.7, vol * 0.85, i * 0.055);
                 }
+                if (id === 'silent_hill') noiseTick(vol * 0.6, 0.08);
             }
         }
 
@@ -1302,11 +1381,19 @@
             getCtx();
         }
 
-        return { play: play, unlock: unlock };
+        return {
+            play: play,
+            unlock: unlock,
+            playStaticBurst: playStaticBurst,
+            playExamine: playExamine,
+            toggleRadioStatic: toggleRadioStatic,
+            stopRadioStatic: stopRadioStatic,
+            isRadioStaticOn: function () { return staticOn; }
+        };
     })();
 
     // =========================================================================
-    // ЖИВЫЕ ВИДЖЕТЫ ОТКРЫТЫХ API + HUD-ПАНЕЛЬ
+    // ЖИВЫЕ ВИДЖЕТЫ ОТКРЫТЫХ API + HUD-ПАНЕЛЬ (только осмысленные API)
     // =========================================================================
     var ApiHudEngine = (function () {
         var cache = {};
@@ -1318,8 +1405,7 @@
         var FALLBACKS = {
             radio:   '📻 RADIO: SomaFM Groove Salad · 128 kbps',
             tvmaze:  '📺 ON AIR: Evening Cinema Block · HD',
-            weather: '🌤 METEO: +18°C · Clear Sky · Wind 3.2 m/s',
-            hn:      '⚡ NETFEED: Show HN: Retro Winamp UI Engine v3',
+            hn:      '⚡ NETFEED: Show HN: Radical Themes Shell Engine',
             ghzen:   '💻 ZEN: Keep it logically awesome.',
             iss:     '🛰 ISS ORBIT: 51.6°N 38.9°E · 420 km · 27,580 km/h',
             facts:   '🗞 FACT: First public cinema screening took place in 1895.',
@@ -1375,15 +1461,7 @@
                 cb(out);
             };
 
-            if (kind === 'weather') {
-                httpGetJson('https://api.open-meteo.com/v1/forecast?latitude=55.75&longitude=37.62&current_weather=true', function (d) {
-                    if (d && d.current_weather) {
-                        var cw = d.current_weather;
-                        return save('🌤 ' + cw.temperature + '°C · WIND ' + cw.windspeed + ' km/h');
-                    }
-                    save(null);
-                });
-            } else if (kind === 'iss') {
+            if (kind === 'iss') {
                 httpGetJson('https://api.wheretheiss.at/v1/satellites/25544', function (d) {
                     if (d && typeof d.latitude === 'number') {
                         return save('🛰 ISS ' + d.latitude.toFixed(1) + '°, ' + d.longitude.toFixed(1) + '° · ' + Math.round(d.altitude) + ' km · ' + Math.round(d.velocity) + ' km/h');
@@ -1540,10 +1618,12 @@
             if (canvas && canvas.parentNode) return canvas;
             if (!document.body) return null;
             canvas = document.createElement('canvas');
+            if (!canvas || typeof canvas.getContext !== 'function') { canvas = null; return null; }
             canvas.id = 'rt-fx-canvas';
             canvas.style.cssText = 'position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:1;opacity:0.35;';
             document.body.insertBefore(canvas, document.body.firstChild);
             ctx = canvas.getContext('2d');
+            if (!ctx) return null;
             resize();
             window.addEventListener('resize', resize);
             return canvas;
@@ -1575,6 +1655,16 @@
                 }
             } else if (mode === 'sonar') {
                 state = [0];
+            } else if (mode === 'fog') {
+                for (var f = 0; f < 10; f++) {
+                    state.push({
+                        x: Math.random() * w,
+                        y: Math.random() * h,
+                        vx: (0.25 + Math.random() * 0.45) * (f % 2 === 0 ? 1 : -1),
+                        r: Math.max(w, h) * (0.22 + Math.random() * 0.22),
+                        a: 0.05 + Math.random() * 0.06
+                    });
+                }
             }
         }
 
@@ -1653,6 +1743,19 @@
                 ctx.lineTo(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad);
                 ctx.stroke();
                 state[0] = (ang + 0.08) % (Math.PI * 2);
+            } else if (mode === 'fog') {
+                ctx.clearRect(0, 0, w, h);
+                for (var fg = 0; fg < state.length; fg++) {
+                    var fp = state[fg];
+                    var grad = ctx.createRadialGradient(fp.x, fp.y, 4, fp.x, fp.y, fp.r);
+                    grad.addColorStop(0, 'rgba(182,175,162,' + fp.a + ')');
+                    grad.addColorStop(1, 'rgba(182,175,162,0)');
+                    ctx.fillStyle = grad;
+                    ctx.fillRect(fp.x - fp.r, fp.y - fp.r, fp.r * 2, fp.r * 2);
+                    fp.x += fp.vx;
+                    if (fp.x - fp.r > w) fp.x = -fp.r;
+                    if (fp.x + fp.r < 0) fp.x = w + fp.r;
+                }
             }
         }
 
@@ -1660,7 +1763,7 @@
             if (timer) { clearInterval(timer); timer = null; }
             mode = nextMode || 'none';
             var animOn = readFlag('radical_theme_anim', true);
-            var supported = mode === 'matrix' || mode === 'stars' || mode === 'rain' || mode === 'embers' || mode === 'snow' || mode === 'sonar';
+            var supported = mode === 'matrix' || mode === 'stars' || mode === 'rain' || mode === 'embers' || mode === 'snow' || mode === 'sonar' || mode === 'fog';
 
             if (!supported || !animOn || isWeakDevice()) {
                 if (canvas) canvas.style.display = 'none';
@@ -1670,10 +1773,1143 @@
             if (!ensureCanvas()) return;
             canvas.style.display = 'block';
             initParticles();
-            timer = setInterval(tick, 65);
+            timer = setInterval(tick, mode === 'fog' ? 95 : 65);
         }
 
         return { setMode: setMode };
+    })();
+
+    // =========================================================================
+    // ЖИВОЙ ИНТЕРНЕТ-РАДИОПЛЕЕР (для Winamp / Spotify / Pip-Boy / Walkman)
+    // =========================================================================
+    var RadioPlayer = (function () {
+        var audio = null;
+        var playing = false;
+        var stIdx = 0;
+        var listeners = [];
+
+        var STATIONS = [
+            { name: 'SomaFM Groove Salad', genre: 'Ambient / Chill', url: 'https://ice1.somafm.com/groovesalad-128-mp3' },
+            { name: 'SomaFM Secret Agent', genre: 'Lounge / Noir',   url: 'https://ice1.somafm.com/secretagent-128-mp3' },
+            { name: 'SomaFM DEF CON',      genre: 'Cyber / Synth',   url: 'https://ice1.somafm.com/defcon-128-mp3' },
+            { name: 'SomaFM Drone Zone',   genre: 'Atmospheric',     url: 'https://ice1.somafm.com/dronezone-128-mp3' },
+            { name: 'SomaFM Space Station',genre: 'Space / Retro',   url: 'https://ice1.somafm.com/spacestation-128-mp3' }
+        ];
+
+        function notify() {
+            for (var i = 0; i < listeners.length; i++) {
+                try { listeners[i](playing, STATIONS[stIdx]); } catch (e) {}
+            }
+        }
+
+        function ensureAudio() {
+            if (audio) return audio;
+            try {
+                audio = document.createElement('audio');
+                audio.preload = 'none';
+                audio.volume = 0.45;
+                audio.addEventListener('error', function () {
+                    playing = false;
+                    notify();
+                });
+            } catch (e) { audio = null; }
+            return audio;
+        }
+
+        function play(idx) {
+            if (typeof idx === 'number') stIdx = ((idx % STATIONS.length) + STATIONS.length) % STATIONS.length;
+            var a = ensureAudio();
+            if (!a) return false;
+            try {
+                a.src = STATIONS[stIdx].url;
+                var p = a.play();
+                playing = true;
+                if (p && typeof p.then === 'function') {
+                    p.then(null, function () { playing = false; notify(); });
+                }
+                notify();
+                return true;
+            } catch (e) {
+                playing = false;
+                notify();
+                return false;
+            }
+        }
+
+        function stop() {
+            playing = false;
+            if (audio) {
+                try { audio.pause(); audio.removeAttribute('src'); } catch (e) {}
+            }
+            notify();
+        }
+
+        function toggle() {
+            if (playing) { stop(); return false; }
+            return play(stIdx);
+        }
+
+        function next() {
+            stIdx = (stIdx + 1) % STATIONS.length;
+            if (playing) play(stIdx);
+            else notify();
+        }
+
+        function prev() {
+            stIdx = (stIdx - 1 + STATIONS.length) % STATIONS.length;
+            if (playing) play(stIdx);
+            else notify();
+        }
+
+        function subscribe(fn) {
+            if (typeof fn === 'function') listeners.push(fn);
+        }
+
+        return {
+            play: play,
+            stop: stop,
+            toggle: toggle,
+            next: next,
+            prev: prev,
+            subscribe: subscribe,
+            isPlaying: function () { return playing; },
+            currentStation: function () { return STATIONS[stIdx]; }
+        };
+    })();
+
+    // =========================================================================
+    // ТРЕКЕР ФОКУСА КАРТОЧКИ (синхронизирует оболочки с выбранным фильмом)
+    // =========================================================================
+    var FocusTracker = (function () {
+        var current = { title: 'Cinema Stream', vote: '8.4', year: '2026', img: '', index: 1, el: null };
+        var callbacks = [];
+        var bound = false;
+        var scanTimer = null;
+
+        function extractFromCard(card) {
+            if (!card) return null;
+            var titleNode = card.querySelector('.card__title');
+            var voteNode = card.querySelector('.card__vote');
+            var ageNode = card.querySelector('.card__age');
+            var imgNode = card.querySelector('.card__img');
+            var title = titleNode ? String(titleNode.textContent || '').trim() : '';
+            if (!title) title = card.getAttribute('data-title') || 'Unknown Reel';
+            var allCards = document.querySelectorAll('.card');
+            var idx = 1;
+            for (var i = 0; i < allCards.length; i++) {
+                if (allCards[i] === card) { idx = i + 1; break; }
+            }
+            return {
+                title: title,
+                vote: voteNode ? String(voteNode.textContent || '').trim() : '',
+                year: ageNode ? String(ageNode.textContent || '').trim() : '',
+                img: imgNode && imgNode.src ? imgNode.src : '',
+                index: idx,
+                el: card
+            };
+        }
+
+        function notify() {
+            for (var i = 0; i < callbacks.length; i++) {
+                try { callbacks[i](current); } catch (e) {}
+            }
+        }
+
+        function scan() {
+            var focused = document.querySelector('.card.focus, .card.hover');
+            if (!focused) focused = document.querySelector('.card');
+            if (focused) {
+                var info = extractFromCard(focused);
+                if (info && (info.title !== current.title || info.el !== current.el)) {
+                    current = info;
+                    notify();
+                }
+            }
+        }
+
+        function scheduleScan() {
+            if (scanTimer) return;
+            scanTimer = setTimeout(function () {
+                scanTimer = null;
+                scan();
+            }, 60);
+        }
+
+        function bind() {
+            if (bound) return;
+            bound = true;
+            document.addEventListener('keydown', scheduleScan, true);
+            document.addEventListener('mouseover', function (ev) {
+                var cur = ev.target;
+                var depth = 0;
+                while (cur && cur.nodeType === 1 && depth < 5) {
+                    if (cur.classList && cur.classList.contains('card')) {
+                        var info = extractFromCard(cur);
+                        if (info) { current = info; notify(); }
+                        break;
+                    }
+                    cur = cur.parentNode;
+                    depth++;
+                }
+            }, true);
+            document.addEventListener('click', scheduleScan, true);
+        }
+
+        return {
+            bind: bind,
+            scan: scan,
+            getCurrent: function () { return current; },
+            subscribe: function (fn) { if (typeof fn === 'function') callbacks.push(fn); }
+        };
+    })();
+
+    // =========================================================================
+    // ДЕКОРАТОР КАРТОЧЕК (реальные DOM-элементы внутри карточек под каждый скин)
+    // =========================================================================
+    var CardDecorator = (function () {
+        var observer = null;
+        var activeTheme = null;
+        var rafPending = false;
+        var SUITS = ['♠ A', '♥ K', '♦ Q', '♣ J', '♠ 10', '♥ 9'];
+        var ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX', 'XXI'];
+
+        function clearAll() {
+            var oldMeta = document.querySelectorAll('.rt-card-meta, .rt-card-sub');
+            for (var i = 0; i < oldMeta.length; i++) {
+                if (oldMeta[i].parentNode) oldMeta[i].parentNode.removeChild(oldMeta[i]);
+            }
+            var cards = document.querySelectorAll('.card[data-rt-deco]');
+            for (var j = 0; j < cards.length; j++) cards[j].removeAttribute('data-rt-deco');
+        }
+
+        function pad2(n) { return n < 10 ? ('0' + n) : String(n); }
+
+        function buildOverlayForTheme(themeId, idx) {
+            var meta = document.createElement('div');
+            meta.className = 'rt-card-meta rt-card-meta--' + themeId;
+
+            if (themeId === 'silent_hill') {
+                var slot = document.createElement('span');
+                slot.className = 'rt-meta-tl';
+                slot.textContent = 'SLOT ' + pad2(idx + 1);
+                var bot = document.createElement('span');
+                bot.className = 'rt-meta-bot';
+                bot.textContent = (idx % 3 === 0 ? 'KEY ITEM' : 'REEL') + ' · [EXAMINE]';
+                meta.appendChild(slot);
+                meta.appendChild(bot);
+                return meta;
+            }
+            if (themeId === 'matrix_terminal') {
+                var hex = '0x' + ((idx + 10) * 7).toString(16).toUpperCase() + '.DAT';
+                var tl = document.createElement('span');
+                tl.className = 'rt-meta-tl';
+                tl.textContent = hex;
+                var bt = document.createElement('span');
+                bt.className = 'rt-meta-bot';
+                bt.textContent = '-rwxr-xr-x  ' + (420 + (idx * 37) % 900) + 'MB';
+                meta.appendChild(tl);
+                meta.appendChild(bt);
+                return meta;
+            }
+            if (themeId === 'app_win98') {
+                var wtl = document.createElement('span');
+                wtl.className = 'rt-meta-tl';
+                wtl.textContent = '🎞 .MKV';
+                var wbt = document.createElement('span');
+                wbt.className = 'rt-meta-bot';
+                wbt.textContent = 'reel_' + pad2(idx + 1) + '.avi · 1.' + (idx % 8 + 1) + ' GB';
+                meta.appendChild(wtl);
+                meta.appendChild(wbt);
+                return meta;
+            }
+            if (themeId === 'pipboy_3000') {
+                var ptl = document.createElement('span');
+                ptl.className = 'rt-meta-tl';
+                ptl.textContent = 'HT-' + pad2(idx + 1);
+                var pbt = document.createElement('span');
+                pbt.className = 'rt-meta-bot';
+                pbt.textContent = 'HOLOTAPE · WT 0.5';
+                meta.appendChild(ptl);
+                meta.appendChild(pbt);
+                return meta;
+            }
+            if (themeId === 'app_youtube') {
+                var dur = document.createElement('span');
+                dur.className = 'rt-meta-br';
+                dur.textContent = (1 + (idx % 2)) + ':' + pad2(12 + (idx * 7) % 45) + ':' + pad2((idx * 13) % 59);
+                var hd = document.createElement('span');
+                hd.className = 'rt-meta-tl';
+                hd.textContent = '4K';
+                meta.appendChild(hd);
+                meta.appendChild(dur);
+                return meta;
+            }
+            if (themeId === 'app_netflix') {
+                if (idx % 3 === 0) {
+                    var top = document.createElement('span');
+                    top.className = 'rt-meta-tr';
+                    top.textContent = 'TOP 10';
+                    meta.appendChild(top);
+                }
+                var match = document.createElement('span');
+                match.className = 'rt-meta-bot';
+                match.textContent = (92 + (idx % 8)) + '% совпадение';
+                meta.appendChild(match);
+                return meta;
+            }
+            if (themeId === 'vhs_club') {
+                var st = document.createElement('span');
+                st.className = 'rt-meta-bot';
+                st.textContent = '№' + (104 + idx) + ' · ПРОКАТ 24Ч';
+                meta.appendChild(st);
+                return meta;
+            }
+            if (themeId === 'casino_vegas') {
+                var suit = SUITS[idx % SUITS.length];
+                var ctl = document.createElement('span');
+                ctl.className = 'rt-meta-tl';
+                ctl.textContent = suit;
+                var cbr = document.createElement('span');
+                cbr.className = 'rt-meta-br';
+                cbr.textContent = suit;
+                meta.appendChild(ctl);
+                meta.appendChild(cbr);
+                return meta;
+            }
+            if (themeId === 'tarot_arcana') {
+                var ttl = document.createElement('span');
+                ttl.className = 'rt-meta-tl';
+                ttl.textContent = ROMAN[idx % ROMAN.length];
+                var tbt = document.createElement('span');
+                tbt.className = 'rt-meta-bot';
+                tbt.textContent = 'MAJOR ARCANA';
+                meta.appendChild(ttl);
+                meta.appendChild(tbt);
+                return meta;
+            }
+            if (themeId === 'cinema_ticket') {
+                var ckt = document.createElement('span');
+                ckt.className = 'rt-meta-bot';
+                ckt.textContent = 'ADMIT ONE · ROW ' + String.fromCharCode(65 + (idx % 6)) + ' · #' + (idx + 1);
+                meta.appendChild(ckt);
+                return meta;
+            }
+            if (themeId === 'polaroid_studio') {
+                var tape = document.createElement('span');
+                tape.className = 'rt-meta-tape';
+                meta.appendChild(tape);
+                return meta;
+            }
+            if (themeId === 'blueprint_cad') {
+                var cad = document.createElement('span');
+                cad.className = 'rt-meta-bot';
+                cad.textContent = 'DWG-' + pad2(idx + 1) + ' // X:' + (100 + idx * 12);
+                meta.appendChild(cad);
+                return meta;
+            }
+            if (themeId === 'manga_ink') {
+                var mg = document.createElement('span');
+                mg.className = 'rt-meta-tl';
+                mg.textContent = '第' + (idx + 1) + '話';
+                meta.appendChild(mg);
+                return meta;
+            }
+            if (themeId === 'cyber_netrunner') {
+                var cy = document.createElement('span');
+                cy.className = 'rt-meta-tl';
+                cy.textContent = 'ICE // 0x' + (160 + idx).toString(16).toUpperCase();
+                meta.appendChild(cy);
+                return meta;
+            }
+            if (themeId === 'nasa_mission') {
+                var ns = document.createElement('span');
+                ns.className = 'rt-meta-tl';
+                ns.textContent = 'STS-' + (101 + idx);
+                meta.appendChild(ns);
+                return meta;
+            }
+            if (themeId === 'winamp_classic' || themeId === 'winamp_gold' || themeId === 'winamp_alien') {
+                var wa = document.createElement('span');
+                wa.className = 'rt-meta-tl';
+                wa.textContent = pad2(idx + 1) + '.MP3 · 128k';
+                meta.appendChild(wa);
+                return meta;
+            }
+            if (themeId === 'app_telegram') {
+                var tg = document.createElement('span');
+                tg.className = 'rt-meta-br';
+                tg.textContent = '21:' + pad2((10 + idx * 3) % 60) + ' ✓✓';
+                meta.appendChild(tg);
+                return meta;
+            }
+            if (themeId === 'app_discord') {
+                var dc = document.createElement('span');
+                dc.className = 'rt-meta-bot';
+                dc.textContent = '🔥 ' + (5 + (idx * 3) % 24) + '   🍿 ' + (2 + (idx * 2) % 15);
+                meta.appendChild(dc);
+                return meta;
+            }
+            if (themeId === 'gameboy_dmg') {
+                var gb = document.createElement('span');
+                gb.className = 'rt-meta-tl';
+                gb.textContent = 'DMG-' + pad2(idx + 1);
+                meta.appendChild(gb);
+                return meta;
+            }
+            return null;
+        }
+
+        function buildSubForTheme(themeId, idx) {
+            if (themeId === 'app_youtube') {
+                var sub = document.createElement('div');
+                sub.className = 'rt-card-sub';
+                sub.textContent = '● Lampa Cinema · ' + ((idx % 9) + 1) + '.' + (idx % 7) + 'M просмотров';
+                return sub;
+            }
+            if (themeId === 'app_spotify') {
+                var sp = document.createElement('div');
+                sp.className = 'rt-card-sub';
+                sp.textContent = 'Плейлист · Cinema OST #' + (idx + 1);
+                return sp;
+            }
+            if (themeId === 'app_win98') {
+                var w = document.createElement('div');
+                w.className = 'rt-card-sub';
+                w.textContent = 'Video Clip · ' + (680 + (idx * 45) % 900) + ' MB';
+                return w;
+            }
+            if (themeId === 'silent_hill') {
+                var sh = document.createElement('div');
+                sh.className = 'rt-card-sub';
+                sh.textContent = '[ITEM #' + pad2(idx + 1) + ']';
+                return sh;
+            }
+            return null;
+        }
+
+        function decorateNow() {
+            rafPending = false;
+            if (!activeTheme) return;
+            var cards = document.querySelectorAll('.card');
+            for (var i = 0; i < cards.length; i++) {
+                var c = cards[i];
+                if (c.getAttribute('data-rt-deco') === activeTheme) continue;
+                var prev = c.querySelectorAll('.rt-card-meta, .rt-card-sub');
+                for (var p = 0; p < prev.length; p++) {
+                    if (prev[p].parentNode) prev[p].parentNode.removeChild(prev[p]);
+                }
+                var view = c.querySelector('.card__view');
+                if (view) {
+                    var overlay = buildOverlayForTheme(activeTheme, i);
+                    if (overlay) view.appendChild(overlay);
+                }
+                var sub = buildSubForTheme(activeTheme, i);
+                if (sub) c.appendChild(sub);
+                c.setAttribute('data-rt-deco', activeTheme);
+            }
+        }
+
+        function scheduleDecorate() {
+            if (rafPending) return;
+            rafPending = true;
+            if (typeof requestAnimationFrame === 'function') requestAnimationFrame(decorateNow);
+            else setTimeout(decorateNow, 50);
+        }
+
+        function attach(themeId) {
+            if (activeTheme !== themeId) clearAll();
+            activeTheme = themeId;
+            decorateNow();
+            if (!observer && typeof MutationObserver === 'function' && document.body) {
+                observer = new MutationObserver(function (muts) {
+                    if (!activeTheme) return;
+                    for (var i = 0; i < muts.length; i++) {
+                        if (muts[i].addedNodes && muts[i].addedNodes.length) {
+                            scheduleDecorate();
+                            break;
+                        }
+                    }
+                });
+                observer.observe(document.body, { childList: true, subtree: true });
+            }
+        }
+
+        function detach() {
+            activeTheme = null;
+            if (observer) { try { observer.disconnect(); } catch (e) {} observer = null; }
+            clearAll();
+        }
+
+        return { attach: attach, detach: detach, refresh: decorateNow };
+    })();
+
+    // =========================================================================
+    // ПОСТРОИТЕЛЬ ОБОЛОЧЕК (реальные DOM-интерфейсы ОС, игр и приложений)
+    // =========================================================================
+    var ShellBuilder = (function () {
+        var rootEl = null;
+        var currentTheme = null;
+        var focusTargetNodes = [];
+        var win98StartOpen = false;
+        var pipboyAmber = false;
+        var pipboyTab = 'STAT';
+        var shFlashlight = true;
+        var clockTimer = null;
+        var flashlightBound = false;
+        var radioSubBound = false;
+
+        function el(tag, cls, text) {
+            var n = document.createElement(tag);
+            if (cls) n.className = cls;
+            if (typeof text !== 'undefined' && text !== null) n.textContent = text;
+            return n;
+        }
+
+        function triggerLampaAction(act) {
+            SoundEngine.play('select');
+            try {
+                if (act === 'gallery') { openGallery(); return; }
+                if (act === 'menu') {
+                    if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('menu');
+                    return;
+                }
+                if (act === 'back') {
+                    if (window.Lampa && Lampa.Activity) Lampa.Activity.backward();
+                    return;
+                }
+                if (act === 'search') {
+                    if (window.Lampa && Lampa.Search && typeof Lampa.Search.open === 'function') {
+                        Lampa.Search.open();
+                        return;
+                    }
+                    var sBtn = document.querySelector('.head__action.open--search, .head__action[data-action="search"], .menu__item[data-action="search"]');
+                    if (sBtn) { sBtn.click(); return; }
+                }
+                if (act === 'settings') {
+                    if (window.Lampa && Lampa.Settings && typeof Lampa.Settings.create === 'function') {
+                        Lampa.Settings.create('main');
+                        return;
+                    }
+                    var cfgBtn = document.querySelector('.head__action.open--settings, .menu__item[data-action="settings"]');
+                    if (cfgBtn) { cfgBtn.click(); return; }
+                }
+                if (act === 'home') {
+                    var homeItem = document.querySelector('.menu__item');
+                    if (homeItem) { homeItem.click(); return; }
+                }
+                if (act === 'activate_card') {
+                    var c = FocusTracker.getCurrent().el || document.querySelector('.card.focus, .card');
+                    if (c) c.click();
+                }
+            } catch (e) {}
+        }
+
+        function setClass(node, cls, on) {
+            if (!node || !node.classList) return;
+            if (on) node.classList.add(cls);
+            else node.classList.remove(cls);
+        }
+
+        function setShellFlags(hasTop, hasBottom) {
+            if (!document.body) return;
+            setClass(document.body, 'rt-has-top-shell', !!hasTop);
+            setClass(document.body, 'rt-has-bottom-shell', !!hasBottom);
+        }
+
+        function ensureRoot() {
+            if (rootEl && rootEl.parentNode) return rootEl;
+            if (!document.body) return null;
+            rootEl = document.createElement('div');
+            rootEl.id = 'rt-shell-root';
+            rootEl.className = 'rt-shell-root';
+            document.body.appendChild(rootEl);
+            return rootEl;
+        }
+
+        function closeExamineModal() {
+            var ex = document.getElementById('rt-sh-examine');
+            if (ex && ex.parentNode) ex.parentNode.removeChild(ex);
+        }
+
+        function openSilentHillExamine() {
+            closeExamineModal();
+            SoundEngine.playExamine();
+            var cur = FocusTracker.getCurrent();
+            var modal = el('div', 'rt-sh-examine');
+            modal.id = 'rt-sh-examine';
+
+            var box = el('div', 'rt-sh-examine__box');
+            var hdr = el('div', 'rt-sh-examine__hdr', 'INVENTORY // EXAMINE ITEM');
+            var body = el('div', 'rt-sh-examine__body');
+            if (cur.img) {
+                var img = document.createElement('img');
+                img.className = 'rt-sh-examine__img';
+                img.src = cur.img;
+                body.appendChild(img);
+            }
+            var info = el('div', 'rt-sh-examine__info');
+            info.appendChild(el('div', 'rt-sh-examine__title', cur.title || 'Unknown Tape'));
+            info.appendChild(el('div', 'rt-sh-examine__lore',
+                'Старая плёнка с потемневшей этикеткой, найденная в туманных коридорах Brookhaven. На корпусе процарапан индекс #' +
+                (cur.index || 1) + (cur.vote ? (' · Оценка: ' + cur.vote) : '') + '. Приёмник еле слышно трещит рядом.'));
+
+            var actions = el('div', 'rt-sh-examine__actions');
+            var useBtn = el('button', 'rt-sh-btn', '[ ИСПОЛЬЗОВАТЬ / СМОТРЕТЬ ]');
+            useBtn.type = 'button';
+            useBtn.addEventListener('click', function () {
+                closeExamineModal();
+                triggerLampaAction('activate_card');
+            });
+            var closeBtn = el('button', 'rt-sh-btn', '[ УБРАТЬ В ИНВЕНТАРЬ ]');
+            closeBtn.type = 'button';
+            closeBtn.addEventListener('click', function () {
+                SoundEngine.play('back');
+                closeExamineModal();
+            });
+            actions.appendChild(useBtn);
+            actions.appendChild(closeBtn);
+            info.appendChild(actions);
+            body.appendChild(info);
+
+            box.appendChild(hdr);
+            box.appendChild(body);
+            modal.appendChild(box);
+            modal.addEventListener('click', function (ev) {
+                if (ev.target === modal) closeExamineModal();
+            });
+            document.body.appendChild(modal);
+        }
+
+        function updateFlashlightPos(x, y) {
+            var fl = document.getElementById('rt-sh-flashlight');
+            if (!fl) return;
+            fl.style.setProperty('--rt-fl-x', x + 'px');
+            fl.style.setProperty('--rt-fl-y', y + 'px');
+        }
+
+        function bindFlashlightEvents() {
+            if (flashlightBound) return;
+            flashlightBound = true;
+            document.addEventListener('pointermove', function (ev) {
+                if (currentTheme === 'silent_hill' && shFlashlight) {
+                    updateFlashlightPos(ev.clientX, ev.clientY);
+                }
+            }, true);
+        }
+
+        function buildSilentHillShell(root) {
+            setShellFlags(true, true);
+            bindFlashlightEvents();
+
+            if (shFlashlight) {
+                var fl = el('div', 'rt-sh-flashlight');
+                fl.id = 'rt-sh-flashlight';
+                root.appendChild(fl);
+            }
+
+            var top = el('div', 'rt-shell-bar rt-shell-bar--top rt-sh-top');
+            var ecgWrap = el('div', 'rt-sh-ecg');
+            ecgWrap.innerHTML = '<svg viewBox="0 0 120 26" class="rt-sh-ecg__svg"><polyline fill="none" stroke="currentColor" stroke-width="2" points="0,14 22,14 28,14 33,4 38,22 43,10 48,14 75,14 82,14 87,3 92,23 97,9 102,14 120,14"/></svg>';
+            var statusLbl = el('span', 'rt-sh-status', 'STATUS: FINE');
+            ecgWrap.appendChild(statusLbl);
+
+            var titleSlot = el('span', 'rt-sh-item', 'ITEM: ' + FocusTracker.getCurrent().title);
+            focusTargetNodes.push({ node: titleSlot, prefix: 'ITEM: ', suffix: '' });
+
+            var controls = el('div', 'rt-sh-controls');
+            var flBtn = el('button', 'rt-shell-btn', '🔦 ФОНАРИК: ' + (shFlashlight ? 'ВКЛ' : 'ВЫКЛ'));
+            flBtn.type = 'button';
+            flBtn.addEventListener('click', function () {
+                SoundEngine.play('select');
+                shFlashlight = !shFlashlight;
+                flBtn.textContent = '🔦 ФОНАРИК: ' + (shFlashlight ? 'ВКЛ' : 'ВЫКЛ');
+                var existingFl = document.getElementById('rt-sh-flashlight');
+                if (shFlashlight && !existingFl) {
+                    var nfl = el('div', 'rt-sh-flashlight');
+                    nfl.id = 'rt-sh-flashlight';
+                    root.appendChild(nfl);
+                } else if (!shFlashlight && existingFl && existingFl.parentNode) {
+                    existingFl.parentNode.removeChild(existingFl);
+                }
+            });
+
+            var radBtn = el('button', 'rt-shell-btn', '📻 РАЦИЯ: ' + (SoundEngine.isRadioStaticOn() ? 'ПОМЕХИ' : 'ТИХО'));
+            radBtn.type = 'button';
+            radBtn.addEventListener('click', function () {
+                SoundEngine.unlock();
+                var on = SoundEngine.toggleRadioStatic();
+                radBtn.textContent = '📻 РАЦИЯ: ' + (on ? 'ПОМЕХИ' : 'ТИХО');
+            });
+
+            controls.appendChild(flBtn);
+            controls.appendChild(radBtn);
+            top.appendChild(ecgWrap);
+            top.appendChild(titleSlot);
+            top.appendChild(controls);
+
+            var bot = el('div', 'rt-shell-bar rt-shell-bar--bottom rt-sh-bot');
+            var bUse = el('button', 'rt-shell-btn', '[ USE / СМОТРЕТЬ ]');
+            bUse.type = 'button';
+            bUse.addEventListener('click', function () { triggerLampaAction('activate_card'); });
+
+            var bEx = el('button', 'rt-shell-btn', '[ EXAMINE / ОСМОТРЕТЬ ]');
+            bEx.type = 'button';
+            bEx.addEventListener('click', openSilentHillExamine);
+
+            var bMap = el('button', 'rt-shell-btn', '[ MAP / МЕНЮ ]');
+            bMap.type = 'button';
+            bMap.addEventListener('click', function () { triggerLampaAction('menu'); });
+
+            var bSkins = el('button', 'rt-shell-btn', '[ 50 ТЕМ ]');
+            bSkins.type = 'button';
+            bSkins.addEventListener('click', function () { triggerLampaAction('gallery'); });
+
+            bot.appendChild(bUse);
+            bot.appendChild(bEx);
+            bot.appendChild(bMap);
+            bot.appendChild(bSkins);
+
+            root.appendChild(top);
+            root.appendChild(bot);
+        }
+
+        function buildWin98Shell(root) {
+            setShellFlags(true, true);
+            win98StartOpen = false;
+
+            var top = el('div', 'rt-shell-bar rt-shell-bar--top rt-w98-addr');
+            top.appendChild(el('span', 'rt-w98-addr__lbl', 'Address'));
+            var pathBox = el('div', 'rt-w98-addr__box', '📁 C:\\Lampa\\Cinema\\' + FocusTracker.getCurrent().title);
+            focusTargetNodes.push({ node: pathBox, prefix: '📁 C:\\Lampa\\Cinema\\', suffix: '' });
+            var goSearch = el('button', 'rt-w98-btn', '🔍 Find...');
+            goSearch.type = 'button';
+            goSearch.addEventListener('click', function () { triggerLampaAction('search'); });
+            var goSkins = el('button', 'rt-w98-btn', '🎨 Skins');
+            goSkins.type = 'button';
+            goSkins.addEventListener('click', function () { triggerLampaAction('gallery'); });
+            top.appendChild(pathBox);
+            top.appendChild(goSearch);
+            top.appendChild(goSkins);
+
+            var startMenu = el('div', 'rt-w98-start');
+            startMenu.id = 'rt-win98-start';
+            startMenu.style.display = 'none';
+            var banner = el('div', 'rt-w98-start__side', 'Lampa 98');
+            var list = el('div', 'rt-w98-start__list');
+
+            function addStartItem(label, act) {
+                var item = el('button', 'rt-w98-start__item', label);
+                item.type = 'button';
+                item.addEventListener('click', function () {
+                    win98StartOpen = false;
+                    startMenu.style.display = 'none';
+                    triggerLampaAction(act);
+                });
+                list.appendChild(item);
+            }
+            addStartItem('🏠 Программы / Меню Lampa', 'menu');
+            addStartItem('🎬 Главная витрина', 'home');
+            addStartItem('🔍 Поиск фильмов...', 'search');
+            addStartItem('🎨 Мастерская скинов (50 Тем)', 'gallery');
+            addStartItem('⚙ Панель управления (Настройки)', 'settings');
+            addStartItem('▶ Запустить выбранный файл', 'activate_card');
+
+            startMenu.appendChild(banner);
+            startMenu.appendChild(list);
+
+            var bot = el('div', 'rt-shell-bar rt-shell-bar--bottom rt-w98-taskbar');
+            var startBtn = el('button', 'rt-w98-start-btn', '🪟 Пуск');
+            startBtn.type = 'button';
+            startBtn.addEventListener('click', function () {
+                SoundEngine.play('select');
+                win98StartOpen = !win98StartOpen;
+                startMenu.style.display = win98StartOpen ? 'flex' : 'none';
+                setClass(startBtn, 'active', win98StartOpen);
+            });
+
+            var task1 = el('button', 'rt-w98-task rt-w98-task--active', '📁 Cinema Explorer');
+            task1.type = 'button';
+            task1.addEventListener('click', function () { triggerLampaAction('home'); });
+
+            var task2 = el('button', 'rt-w98-task', '🎨 Themes.exe');
+            task2.type = 'button';
+            task2.addEventListener('click', function () { triggerLampaAction('gallery'); });
+
+            var tray = el('div', 'rt-w98-tray');
+            var selInfo = el('span', 'rt-w98-tray__sel', FocusTracker.getCurrent().title + '.mkv');
+            focusTargetNodes.push({ node: selInfo, prefix: '', suffix: '.mkv' });
+            var clock = el('span', 'rt-w98-tray__clock');
+            var updateClock = function () {
+                var d = new Date();
+                var hh = d.getHours() < 10 ? ('0' + d.getHours()) : d.getHours();
+                var mm = d.getMinutes() < 10 ? ('0' + d.getMinutes()) : d.getMinutes();
+                clock.textContent = '🔊 ' + hh + ':' + mm;
+            };
+            updateClock();
+            clockTimer = setInterval(updateClock, 15000);
+
+            tray.appendChild(selInfo);
+            tray.appendChild(clock);
+            bot.appendChild(startBtn);
+            bot.appendChild(task1);
+            bot.appendChild(task2);
+            bot.appendChild(tray);
+
+            root.appendChild(startMenu);
+            root.appendChild(top);
+            root.appendChild(bot);
+        }
+
+        function buildMatrixShell(root) {
+            setShellFlags(true, true);
+            var top = el('div', 'rt-shell-bar rt-shell-bar--top rt-mx-top');
+            top.appendChild(el('span', 'rt-mx-tag', 'ZION_OS v1.99 // TTY1 // 640K BASE MEM OK // CRT 60Hz // CARRIER DETECT'));
+            var fBtns = el('div', 'rt-mx-fkeys');
+            var makeF = function (txt, act) {
+                var b = el('button', 'rt-shell-btn', txt);
+                b.type = 'button';
+                b.addEventListener('click', function () { triggerLampaAction(act); });
+                return b;
+            };
+            fBtns.appendChild(makeF('F1 DIR', 'menu'));
+            fBtns.appendChild(makeF('F2 SKINS', 'gallery'));
+            fBtns.appendChild(makeF('F3 GREP', 'search'));
+            top.appendChild(fBtns);
+
+            var bot = el('div', 'rt-shell-bar rt-shell-bar--bottom rt-mx-bot');
+            var cmd = el('span', 'rt-mx-cmd', 'root@nebuchadnezzar:/mnt/cinema# ./mount "' + FocusTracker.getCurrent().title + '.dat"');
+            focusTargetNodes.push({ node: cmd, prefix: 'root@nebuchadnezzar:/mnt/cinema# ./mount "', suffix: '.dat"' });
+            var execBtn = el('button', 'rt-shell-btn', '[ EXEC ]');
+            execBtn.type = 'button';
+            execBtn.addEventListener('click', function () { triggerLampaAction('activate_card'); });
+            bot.appendChild(cmd);
+            bot.appendChild(execBtn);
+
+            root.appendChild(top);
+            root.appendChild(bot);
+        }
+
+        function applyPipboyPhosphor() {
+            if (!document.body || currentTheme !== 'pipboy_3000') return;
+            var col = pipboyAmber ? '#ffb000' : '#1aff5e';
+            var col2 = pipboyAmber ? '#ffe082' : '#b2ff59';
+            var bg = pipboyAmber ? '#140d02' : '#051108';
+            setVar('accent', col);
+            setVar('accent2', col2);
+            setVar('text', col);
+            setVar('bg', bg);
+            setVar('glow', '0 0 1.4em ' + (pipboyAmber ? 'rgba(255,176,0,0.65)' : 'rgba(26,255,94,0.65)'));
+        }
+
+        function buildPipboyShell(root) {
+            setShellFlags(true, true);
+            applyPipboyPhosphor();
+
+            var top = el('div', 'rt-shell-bar rt-shell-bar--top rt-pb-top');
+            var tabs = ['STAT', 'INV', 'DATA', 'MAP', 'RADIO'];
+            var subReadout = el('span', 'rt-pb-sub');
+            var refreshSub = function () {
+                var curTitle = FocusTracker.getCurrent().title;
+                if (pipboyTab === 'STAT') subReadout.textContent = 'HP 100/100 · AP 85/85 · RAD 0 · HOLOTAPE: ' + curTitle;
+                else if (pipboyTab === 'INV') subReadout.textContent = 'CAPS 420 · WT 18/190 · EQUIPPED: ' + curTitle;
+                else if (pipboyTab === 'DATA') subReadout.textContent = 'QUEST: WATCH "' + curTitle + '" · SIGNAL OK';
+                else if (pipboyTab === 'MAP') subReadout.textContent = 'SECTOR: MOJAVE CINEMA VAULT 21';
+                else subReadout.textContent = 'RADIO: ' + (RadioPlayer.isPlaying() ? ('▶ ' + RadioPlayer.currentStation().name) : 'PAUSED (CLICK TO TUNE)');
+            };
+            refreshSub();
+
+            var tabBtns = [];
+            for (var i = 0; i < tabs.length; i++) {
+                (function (tb) {
+                    var b = el('button', 'rt-shell-btn' + (pipboyTab === tb ? ' active' : ''), tb);
+                    b.type = 'button';
+                    b.addEventListener('click', function () {
+                        SoundEngine.play('select');
+                        pipboyTab = tb;
+                        for (var k = 0; k < tabBtns.length; k++) tabBtns[k].classList.remove('active');
+                        b.classList.add('active');
+                        if (tb === 'RADIO') RadioPlayer.toggle();
+                        else if (tb === 'MAP') triggerLampaAction('menu');
+                        refreshSub();
+                    });
+                    tabBtns.push(b);
+                    top.appendChild(b);
+                })(tabs[i]);
+            }
+
+            var phosBtn = el('button', 'rt-shell-btn', pipboyAmber ? '🟠 ЯНТАРЬ' : '🟢 ЗЕЛЁНЫЙ');
+            phosBtn.type = 'button';
+            phosBtn.addEventListener('click', function () {
+                SoundEngine.play('select');
+                pipboyAmber = !pipboyAmber;
+                phosBtn.textContent = pipboyAmber ? '🟠 ЯНТАРЬ' : '🟢 ЗЕЛЁНЫЙ';
+                applyPipboyPhosphor();
+            });
+            top.appendChild(phosBtn);
+
+            var bot = el('div', 'rt-shell-bar rt-shell-bar--bottom rt-pb-bot');
+            bot.appendChild(subReadout);
+            focusTargetNodes.push({ custom: refreshSub });
+
+            var skBtn = el('button', 'rt-shell-btn', '[ 50 ТЕМ ]');
+            skBtn.type = 'button';
+            skBtn.addEventListener('click', function () { triggerLampaAction('gallery'); });
+            bot.appendChild(skBtn);
+
+            root.appendChild(top);
+            root.appendChild(bot);
+        }
+
+        function buildRadioBarShell(root, titleLabel, isSpotify) {
+            setShellFlags(false, true);
+            var bar = el('div', 'rt-shell-bar rt-shell-bar--bottom ' + (isSpotify ? 'rt-sp-bar' : 'rt-wa-bar'));
+            var left = el('div', 'rt-player__left');
+            var trackLbl = el('span', 'rt-player__track');
+            var updateTrack = function () {
+                var st = RadioPlayer.currentStation();
+                if (RadioPlayer.isPlaying()) trackLbl.textContent = '♫ ' + st.name + ' (' + st.genre + ')';
+                else trackLbl.textContent = titleLabel + ' · ' + FocusTracker.getCurrent().title;
+            };
+            updateTrack();
+            focusTargetNodes.push({ custom: updateTrack });
+
+            var ctrls = el('div', 'rt-player__ctrls');
+            var prevB = el('button', 'rt-shell-btn', '⏮');
+            prevB.type = 'button';
+            prevB.addEventListener('click', function () { SoundEngine.play('select'); RadioPlayer.prev(); updateTrack(); });
+
+            var playB = el('button', 'rt-shell-btn rt-shell-btn--primary', RadioPlayer.isPlaying() ? '⏸' : '▶');
+            playB.type = 'button';
+            playB.addEventListener('click', function () {
+                SoundEngine.play('select');
+                var on = RadioPlayer.toggle();
+                playB.textContent = on ? '⏸' : '▶';
+                updateTrack();
+            });
+
+            var nextB = el('button', 'rt-shell-btn', '⏭');
+            nextB.type = 'button';
+            nextB.addEventListener('click', function () { SoundEngine.play('select'); RadioPlayer.next(); updateTrack(); });
+
+            var openB = el('button', 'rt-shell-btn', '🎨 Скины');
+            openB.type = 'button';
+            openB.addEventListener('click', function () { triggerLampaAction('gallery'); });
+
+            if (!radioSubBound) {
+                radioSubBound = true;
+                RadioPlayer.subscribe(function (isOn) {
+                    var btn = document.querySelector('#rt-shell-root .rt-shell-btn--primary');
+                    if (btn) btn.textContent = isOn ? '⏸' : '▶';
+                });
+            }
+
+            left.appendChild(trackLbl);
+            ctrls.appendChild(prevB);
+            ctrls.appendChild(playB);
+            ctrls.appendChild(nextB);
+            ctrls.appendChild(openB);
+            bar.appendChild(left);
+            bar.appendChild(ctrls);
+            root.appendChild(bar);
+        }
+
+        function buildSimpleChrome(root, opts) {
+            setShellFlags(!!opts.top, !!opts.bot);
+            if (opts.top) {
+                var tBar = el('div', 'rt-shell-bar rt-shell-bar--top ' + (opts.topCls || ''));
+                if (opts.topLeft) tBar.appendChild(el('span', 'rt-shell-brand', opts.topLeft));
+                if (opts.chips && opts.chips.length) {
+                    var chipWrap = el('div', 'rt-shell-chips');
+                    for (var i = 0; i < opts.chips.length; i++) {
+                        (function (ch) {
+                            var b = el('button', 'rt-shell-btn', ch.label);
+                            b.type = 'button';
+                            b.addEventListener('click', function () { triggerLampaAction(ch.act); });
+                            chipWrap.appendChild(b);
+                        })(opts.chips[i]);
+                    }
+                    tBar.appendChild(chipWrap);
+                }
+                if (opts.topFocus) {
+                    var tf = el('span', 'rt-shell-focus', FocusTracker.getCurrent().title);
+                    focusTargetNodes.push({ node: tf, prefix: opts.topFocusPrefix || '', suffix: '' });
+                    tBar.appendChild(tf);
+                }
+                root.appendChild(tBar);
+            }
+            if (opts.bot) {
+                var bBar = el('div', 'rt-shell-bar rt-shell-bar--bottom ' + (opts.botCls || ''));
+                if (opts.botText) {
+                    var bf = el('span', 'rt-shell-focus', opts.botText + FocusTracker.getCurrent().title);
+                    focusTargetNodes.push({ node: bf, prefix: opts.botText, suffix: '' });
+                    bBar.appendChild(bf);
+                }
+                if (opts.botChips && opts.botChips.length) {
+                    var bWrap = el('div', 'rt-shell-chips');
+                    for (var j = 0; j < opts.botChips.length; j++) {
+                        (function (bc) {
+                            var bb = el('button', 'rt-shell-btn', bc.label);
+                            bb.type = 'button';
+                            bb.addEventListener('click', function () { triggerLampaAction(bc.act); });
+                            bWrap.appendChild(bb);
+                        })(opts.botChips[j]);
+                    }
+                    bBar.appendChild(bWrap);
+                }
+                root.appendChild(bBar);
+            }
+        }
+
+        function mount(themeId, orient) {
+            unmount();
+            currentTheme = themeId;
+            var root = ensureRoot();
+            if (!root) return;
+
+            if (themeId === 'silent_hill') { buildSilentHillShell(root); return; }
+            if (themeId === 'app_win98') { buildWin98Shell(root); return; }
+            if (themeId === 'matrix_terminal') { buildMatrixShell(root); return; }
+            if (themeId === 'pipboy_3000') { buildPipboyShell(root); return; }
+
+            if (themeId === 'app_spotify') { buildRadioBarShell(root, '🟢 SPOTIFY', true); return; }
+            if (themeId === 'winamp_classic' || themeId === 'winamp_gold' || themeId === 'winamp_alien' ||
+                themeId === 'cassette_walkman' || themeId === 'ipod_2004' || themeId === 'synth_mpc' || themeId === 'synthwave_84') {
+                buildRadioBarShell(root, THEMES[themeId].name, false);
+                return;
+            }
+
+            if (themeId === 'app_youtube') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-yt-top', topLeft: '▶ YouTube',
+                    chips: [
+                        { label: '🔍 Поиск видео...', act: 'search' },
+                        { label: '🏠 Главная', act: 'home' },
+                        { label: '🎬 Фильмы', act: 'menu' },
+                        { label: '🎨 50 Тем', act: 'gallery' }
+                    ],
+                    topFocus: true, topFocusPrefix: 'Выбрано: '
+                });
+            } else if (themeId === 'app_netflix') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-nf-top', topLeft: 'NETFLIX',
+                    chips: [
+                        { label: 'Главная', act: 'home' },
+                        { label: 'Каталог', act: 'menu' },
+                        { label: '🔍 Поиск', act: 'search' },
+                        { label: '🎨 Скины', act: 'gallery' }
+                    ],
+                    topFocus: true, topFocusPrefix: '▶ '
+                });
+            } else if (themeId === 'app_macos_aqua') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-mac-top', topLeft: ' Finder   Файл   Вид   Окно',
+                    topFocus: true, topFocusPrefix: '',
+                    bot: true, botCls: 'rt-mac-dock',
+                    botChips: [
+                        { label: '🧭 Главная', act: 'home' },
+                        { label: '🎬 Меню', act: 'menu' },
+                        { label: '🔍 Поиск', act: 'search' },
+                        { label: '🎨 50 Тем', act: 'gallery' },
+                        { label: '⚙ Настройки', act: 'settings' }
+                    ]
+                });
+            } else if (themeId === 'app_discord') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-dc-top', topLeft: '# 🍿-cinema-lounge  |  Смотрим вместе',
+                    chips: [{ label: '🔍 Поиск', act: 'search' }, { label: '🎨 Темы', act: 'gallery' }],
+                    bot: true, botCls: 'rt-dc-bot', botText: '🟢 LampaUser #0001 · В эфире: ',
+                    botChips: [{ label: '🎙 Голос', act: 'menu' }, { label: '⚙', act: 'settings' }]
+                });
+            } else if (themeId === 'app_telegram') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-tg-top', topLeft: '✈️ Киноканал Lampa · 12.4K подписчиков',
+                    topFocus: true, topFocusPrefix: '📌 ',
+                    bot: true, botCls: 'rt-tg-bot', botText: 'Сообщение: ',
+                    botChips: [{ label: '🔍 Найти фильм...', act: 'search' }, { label: '🎨 Скины', act: 'gallery' }]
+                });
+            } else if (themeId === 'app_steam') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-stm-top', topLeft: 'STEAM BIG PICTURE',
+                    chips: [{ label: 'БИБЛИОТЕКА', act: 'home' }, { label: 'МЕНЮ', act: 'menu' }, { label: 'ПОИСК', act: 'search' }],
+                    bot: true, botCls: 'rt-stm-bot', botText: '▶ ',
+                    botChips: [{ label: '🅰 Открыть', act: 'activate_card' }, { label: '🅨 50 Тем', act: 'gallery' }]
+                });
+            } else if (themeId === 'app_ps5') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-ps5-top', topLeft: 'PlayStation 5  ·  Медиа',
+                    chips: [{ label: 'Библиотека', act: 'home' }, { label: '🔍 Поиск', act: 'search' }, { label: '⚙ Настройки', act: 'settings' }],
+                    bot: true, botCls: 'rt-ps5-bot', botText: '✕ Выбрать: ',
+                    botChips: [{ label: '△ 50 Тем', act: 'gallery' }]
+                });
+            } else if (themeId === 'app_switch') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-sw-top', topLeft: '🕹 Nintendo Switch  ·  100% 🔋',
+                    bot: true, botCls: 'rt-sw-bot', botText: 'Ⓐ ',
+                    botChips: [{ label: '➕ Сменить скин', act: 'gallery' }, { label: '🔍 Поиск', act: 'search' }]
+                });
+            } else if (themeId === 'app_appletv') {
+                buildSimpleChrome(root, {
+                    top: true, topCls: 'rt-atv-top', topLeft: 'tv+  Spatial',
+                    chips: [{ label: 'Смотреть сейчас', act: 'home' }, { label: 'Фильмы', act: 'menu' }, { label: '🔍 Поиск', act: 'search' }, { label: '50 Тем', act: 'gallery' }]
+                });
+            } else if (themeId === 'app_tiktok') {
+                buildSimpleChrome(root, {
+                    bot: true, botCls: 'rt-tt-bot', botText: '@lampa_cinema · ',
+                    botChips: [{ label: '❤️ 42K', act: 'activate_card' }, { label: '🔍 Поиск', act: 'search' }, { label: '🎨 Скины', act: 'gallery' }]
+                });
+            } else if (themeId === 'vhs_club') {
+                buildSimpleChrome(root, { top: true, topCls: 'rt-vhs-top', topLeft: '● REC   SP 00:42:18   VHS HI-FI', topFocus: true, topFocusPrefix: 'КАССЕТА: ' });
+            } else if (themeId === 'crt_trinitron') {
+                buildSimpleChrome(root, { top: true, topCls: 'rt-crt-top', topLeft: 'VIDEO 1  ·  CH-03  ·  STEREO', topFocus: true, topFocusPrefix: 'OSD: ' });
+            } else if (themeId === 'gameboy_dmg') {
+                buildSimpleChrome(root, { top: true, topCls: 'rt-gb-top', topLeft: '● BATTERY   DOT MATRIX WITH STEREO SOUND', topFocus: true, topFocusPrefix: 'ROM: ' });
+            } else if (themeId === 'cyber_netrunner') {
+                buildSimpleChrome(root, { top: true, topCls: 'rt-cy-top', topLeft: 'BREACH_PROTOCOL // RAM 16/16 // NC_NET', topFocus: true, topFocusPrefix: 'DAEMON: ' });
+            } else if (themeId === 'nasa_mission') {
+                buildSimpleChrome(root, { top: true, topCls: 'rt-nasa-top', topLeft: 'HOUSTON MCC // ORBITAL TELEMETRY', topFocus: true, topFocusPrefix: 'PAYLOAD: ' });
+            } else if (themeId === 'lcars_trek') {
+                buildSimpleChrome(root, { top: true, topCls: 'rt-lcars-top', topLeft: 'LCARS 47-ALPHA // MAIN VIEWER // STARDATE 2026.12', topFocus: true, topFocusPrefix: 'LOG: ' });
+            } else if (themeId === 'blueprint_cad') {
+                buildSimpleChrome(root, { top: true, topCls: 'rt-cad-top', topLeft: 'DWG: LAMPA-3.0  |  SCALE 1:1  |  LAYER: CINEMA', topFocus: true, topFocusPrefix: 'OBJ: ' });
+            } else if (themeId === 'cinema_ticket') {
+                buildSimpleChrome(root, { top: true, topCls: 'rt-tkt-top', topLeft: '★ PREMIERE HALL 1 · NOW SHOWING ★', topFocus: true, topFocusPrefix: 'FEATURE: ' });
+            } else {
+                setShellFlags(false, false);
+            }
+
+            if (orient === 'v' && root.firstChild) {
+                root.setAttribute('data-orient', 'v');
+            } else if (root) {
+                root.setAttribute('data-orient', 'h');
+            }
+        }
+
+        function unmount() {
+            currentTheme = null;
+            focusTargetNodes = [];
+            win98StartOpen = false;
+            if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+            closeExamineModal();
+            if (rootEl) rootEl.innerHTML = '';
+            setShellFlags(false, false);
+        }
+
+        function onFocusChange(info) {
+            if (!currentTheme) return;
+            for (var i = 0; i < focusTargetNodes.length; i++) {
+                var item = focusTargetNodes[i];
+                if (item.custom) item.custom(info);
+                else if (item.node) item.node.textContent = (item.prefix || '') + info.title + (item.suffix || '');
+            }
+            if (currentTheme === 'silent_hill' && shFlashlight && info.el) {
+                try {
+                    var r = info.el.getBoundingClientRect();
+                    if (r && r.width) updateFlashlightPos(r.left + r.width / 2, r.top + r.height / 2);
+                } catch (e) {}
+            }
+        }
+
+        return { mount: mount, unmount: unmount, onFocusChange: onFocusChange };
     })();
 
     // =========================================================================
@@ -1740,18 +2976,33 @@
             'body[data-rt-shape="leaf"] .card__view,body[data-rt-shape="leaf"] .card__img{border-radius:2.2em 0.35em 2.2em 0.35em!important}',
             'body[data-rt-shape="bubble"] .card__view,body[data-rt-shape="bubble"] .card__img{border-radius:1.4em 1.4em 1.4em 0.2em!important}',
 
+            /* ── ЖЁСТКАЯ ЗАЩИТА ГЕОМЕТРИИ .wrap / .wrap__content (исправляет пустой экран в горизонтали) ── */
+            'body.rt-on .wrap{display:flex!important;width:100%!important;min-height:100vh!important;box-sizing:border-box!important;position:relative!important}',
+            'body.rt-on .wrap__content{flex:1 1 auto!important;min-width:0!important;min-height:60vh!important;position:relative!important}',
+            'body.rt-on .wrap__content>.activity{min-height:60vh!important;width:100%!important}',
+            'body.rt-has-top-shell .wrap{padding-top:2.35em!important}',
+            'body.rt-has-bottom-shell .wrap{padding-bottom:2.8em!important}',
+            'body.rt-has-top-shell .head{top:2.2em!important}',
+            'body[data-rt-head="bottom"].rt-has-top-shell .head{top:auto!important}',
+            'body[data-rt-head="bottom"].rt-has-bottom-shell .head{bottom:2.7em!important}',
+
             /* ── ПОЛОЖЕНИЕ МЕНЮ (data-rt-menu) ── */
             '@media (min-width:768px){',
-            '  body[data-rt-menu="right"] .wrap{display:flex;flex-direction:row-reverse}',
-            '  body[data-rt-menu="top"] .wrap{display:flex;flex-direction:column}',
-            '  body[data-rt-menu="top"] .wrap__left{width:100%!important;height:auto!important;flex:0 0 auto}',
-            '  body[data-rt-menu="top"] .menu__list{display:flex!important;flex-direction:row;overflow-x:auto;gap:0.4em;padding:0.35em 1em}',
-            '  body[data-rt-menu="top"] .menu__item{flex:0 0 auto;padding:0.45em 0.9em!important}',
-            '  body[data-rt-menu="bottom"] .wrap{display:flex;flex-direction:column-reverse}',
-            '  body[data-rt-menu="bottom"] .wrap__left{width:100%!important;height:auto!important;flex:0 0 auto}',
-            '  body[data-rt-menu="bottom"] .menu__list{display:flex!important;flex-direction:row;justify-content:center;overflow-x:auto;gap:0.45em;padding:0.4em 1em}',
-            '  body[data-rt-menu="bottom"] .menu__item{flex:0 0 auto;padding:0.45em 0.9em!important}',
-            '  body[data-rt-menu="rail"] .wrap__left{width:4.4em!important}',
+            '  body[data-rt-menu="right"] .wrap{display:flex!important;flex-direction:row-reverse!important}',
+            '  body[data-rt-menu="right"] .wrap__left{flex:0 0 auto!important;position:relative!important}',
+            '  body[data-rt-menu="top"] .wrap{display:flex!important;flex-direction:column!important;height:100vh!important}',
+            '  body[data-rt-menu="bottom"] .wrap{display:flex!important;flex-direction:column-reverse!important;height:100vh!important}',
+            '  body[data-rt-menu="top"] .wrap__left,body[data-rt-menu="bottom"] .wrap__left{width:100%!important;min-width:100%!important;max-width:100%!important;height:auto!important;min-height:0!important;max-height:4.4em!important;flex:0 0 auto!important;position:relative!important;z-index:12!important;overflow:hidden!important}',
+            '  body[data-rt-menu="top"] .wrap__left{margin-top:3.4em!important}',
+            '  body[data-rt-menu="top"][data-rt-head="bottom"] .wrap__left{margin-top:0.25em!important}',
+            '  body[data-rt-menu="bottom"][data-rt-head="bottom"] .wrap__left{margin-bottom:3.4em!important}',
+            '  body[data-rt-menu="top"] .menu,body[data-rt-menu="bottom"] .menu{width:100%!important;height:auto!important;min-height:0!important;padding:0!important;position:relative!important}',
+            '  body[data-rt-menu="top"] .wrap__content,body[data-rt-menu="bottom"] .wrap__content{width:100%!important;flex:1 1 0%!important;min-height:55vh!important;height:auto!important;position:relative!important}',
+            '  body[data-rt-menu="top"] .menu__list{display:flex!important;flex-direction:row!important;align-items:center!important;overflow-x:auto!important;overflow-y:hidden!important;gap:0.4em!important;padding:0.35em 1em!important;margin:0!important}',
+            '  body[data-rt-menu="top"] .menu__item{flex:0 0 auto!important;padding:0.42em 0.9em!important;white-space:nowrap!important}',
+            '  body[data-rt-menu="bottom"] .menu__list{display:flex!important;flex-direction:row!important;justify-content:center!important;align-items:center!important;overflow-x:auto!important;overflow-y:hidden!important;gap:0.45em!important;padding:0.35em 1em!important;margin:0!important}',
+            '  body[data-rt-menu="bottom"] .menu__item{flex:0 0 auto!important;padding:0.42em 0.9em!important;white-space:nowrap!important}',
+            '  body[data-rt-menu="rail"] .wrap__left{width:4.4em!important;flex:0 0 auto!important}',
             '  body[data-rt-menu="rail"] .menu__text{display:none!important}',
             '  body[data-rt-menu="pill"] .menu{margin:0.7em;border-radius:1.6em;border:1px solid var(--rt-accent);overflow:hidden}',
             '}',
@@ -1783,13 +3034,82 @@
             'body.rt-orient-v .full-start,body.rt-orient-v .full-start-new{flex-direction:column!important;align-items:center!important;text-align:center}',
             'body.rt-orient-v .card__title{font-size:0.95em!important;line-height:1.25}',
 
-            /* ── HUD-ПОЛОСА И ЭКВАЛАЙЗЕР ── */
-            '.rt-hud-bar{position:fixed;right:1.2em;bottom:1em;z-index:35;display:none;align-items:center;gap:0.55em;padding:0.38em 0.85em;border-radius:999px;background:rgba(12,15,22,0.82);border:1px solid var(--rt-accent);color:var(--rt-text);font-size:0.76em;pointer-events:none;box-shadow:0 0.4em 1.2em rgba(0,0,0,0.45);max-width:70vw;white-space:nowrap;overflow:hidden}',
-            '.rt-hud-bar[data-orient="v"]{left:50%;right:auto;transform:translateX(-50%);bottom:0.65em;max-width:92vw;font-size:0.7em}',
+            '/* ── HUD-ПОЛОСА И ЭКВАЛАЙЗЕР ── */',
+            '.rt-hud-bar{position:fixed;right:1.2em;bottom:3.1em;z-index:35;display:none;align-items:center;gap:0.55em;padding:0.35em 0.8em;border-radius:999px;background:rgba(12,15,22,0.86);border:1px solid var(--rt-accent);color:var(--rt-text);font-size:0.74em;pointer-events:none;box-shadow:0 0.4em 1.2em rgba(0,0,0,0.45);max-width:70vw;white-space:nowrap;overflow:hidden}',
+            '.rt-hud-bar[data-orient="v"]{left:50%;right:auto;transform:translateX(-50%);bottom:3.1em;max-width:92vw;font-size:0.68em}',
             '.rt-hud__badge{font-weight:700;color:var(--rt-accent)}',
             '.rt-hud__text{overflow:hidden;text-overflow:ellipsis;opacity:0.9}',
             '.rt-hud__eq{display:inline-flex;align-items:flex-end;gap:2px;height:1em}',
             '.rt-hud__eq i{display:block;width:3px;height:50%;background:var(--rt-accent);border-radius:1px;transition:height 0.14s linear}',
+
+            /* ── РЕАЛЬНЫЕ DOM-ОБОЛОЧКИ (ShellBuilder) ── */
+            '.rt-shell-root{position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:40;font-family:var(--rt-font)}',
+            '.rt-shell-bar{position:fixed;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:0.6em;padding:0.32em 0.9em;pointer-events:auto;background:var(--rt-panel);color:var(--rt-text);border-color:var(--rt-accent);font-size:0.78em;box-sizing:border-box;z-index:42}',
+            '.rt-shell-bar--top{top:0;border-bottom:1px solid rgba(255,255,255,0.16)}',
+            '.rt-shell-bar--bottom{bottom:0;border-top:1px solid rgba(255,255,255,0.16)}',
+            '.rt-shell-brand{font-weight:800;white-space:nowrap;color:var(--rt-accent)}',
+            '.rt-shell-focus{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:0.9}',
+            '.rt-shell-chips,.rt-player__ctrls,.rt-sh-controls,.rt-mx-fkeys{display:flex;align-items:center;gap:0.35em;flex-wrap:nowrap;overflow-x:auto}',
+            '.rt-shell-btn{background:rgba(255,255,255,0.1);color:var(--rt-text);border:1px solid rgba(255,255,255,0.22);border-radius:0.35em;padding:0.22em 0.6em;font-size:0.9em;cursor:pointer;white-space:nowrap;font-family:inherit}',
+            '.rt-shell-btn:hover,.rt-shell-btn.active{background:var(--rt-accent);color:#000;border-color:var(--rt-accent);font-weight:700}',
+            '.rt-shell-btn--primary{background:var(--rt-accent);color:#000;font-weight:800;border-color:var(--rt-accent)}',
+
+            /* Win98 Taskbar & Interactive Start Menu */
+            '.rt-w98-addr{background:#c0c0c0!important;color:#000!important;border-bottom:2px solid #808080!important;padding:0.22em 0.6em!important}',
+            '.rt-w98-addr__lbl{font-weight:700;color:#222}',
+            '.rt-w98-addr__box{flex:1;background:#fff;color:#000;border:2px inset #808080;padding:0.12em 0.5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+            '.rt-w98-btn,.rt-w98-start-btn,.rt-w98-task{background:#c0c0c0;color:#000;border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #404040;border-bottom:2px solid #404040;padding:0.2em 0.6em;font-size:0.92em;cursor:pointer;font-family:Tahoma,sans-serif}',
+            '.rt-w98-start-btn{font-weight:800}',
+            '.rt-w98-start-btn.active,.rt-w98-task--active{border-top:2px solid #404040;border-left:2px solid #404040;border-right:2px solid #fff;border-bottom:2px solid #fff;background:#dfdfdf;font-weight:700}',
+            '.rt-w98-taskbar{background:#c0c0c0!important;color:#000!important;border-top:2px solid #fff!important;justify-content:flex-start!important}',
+            '.rt-w98-tray{margin-left:auto;display:flex;align-items:center;gap:0.6em;border:2px inset #808080;padding:0.15em 0.5em;background:#c0c0c0;color:#000}',
+            '.rt-w98-tray__sel{max-width:14em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+            '.rt-w98-start{position:fixed;left:0.25em;bottom:2.55em;z-index:50;background:#c0c0c0;color:#000;border-top:2px solid #fff;border-left:2px solid #fff;border-right:2px solid #404040;border-bottom:2px solid #404040;box-shadow:4px 4px 0 rgba(0,0,0,0.45);min-width:17.5em;pointer-events:auto}',
+            '.rt-w98-start__side{width:1.9em;background:linear-gradient(180deg,#000080,#1084d0);color:#fff;font-weight:800;writing-mode:vertical-rl;transform:rotate(180deg);display:flex;align-items:center;justify-content:flex-start;padding:0.6em 0.2em;letter-spacing:0.08em}',
+            '.rt-w98-start__list{flex:1;display:flex;flex-direction:column;padding:0.25em}',
+            '.rt-w98-start__item{background:transparent;border:none;text-align:left;padding:0.5em 0.7em;color:#000;cursor:pointer;font-size:0.9em;font-family:Tahoma,sans-serif}',
+            '.rt-w98-start__item:hover{background:#000080;color:#fff}',
+
+            /* Silent Hill Inventory, ECG, Flashlight & Examine Modal */
+            '.rt-sh-top,.rt-sh-bot{background:linear-gradient(180deg,rgba(24,20,16,0.96),rgba(14,12,10,0.96))!important;border-color:#6d583d!important;color:#ded6c6!important}',
+            '.rt-sh-ecg{display:flex;align-items:center;gap:0.45em;color:#4ade80}',
+            '.rt-sh-ecg__svg{width:5.5em;height:1.4em}',
+            '.rt-sh-status{font-weight:700;letter-spacing:0.1em;font-size:0.85em}',
+            '.rt-sh-item{color:#c9a35e;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:34vw}',
+            '.rt-sh-flashlight{position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:25;background:radial-gradient(circle 23vmax at var(--rt-fl-x,50%) var(--rt-fl-y,48%),rgba(255,228,175,0.06) 0%,rgba(20,16,12,0.22) 48%,rgba(5,4,3,0.68) 100%)}',
+            '.rt-sh-examine{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(4,3,2,0.82);z-index:90;display:flex;align-items:center;justify-content:center;padding:1.2em;pointer-events:auto}',
+            '.rt-sh-examine__box{background:#181410;border:2px solid #755d3e;box-shadow:0 0 2.5em #000,inset 0 0 1.8em rgba(0,0,0,0.9);max-width:38em;width:100%;color:#ded6c6;font-family:Georgia,serif}',
+            '.rt-sh-examine__hdr{background:#251e16;border-bottom:1px solid #59462f;padding:0.55em 1em;color:#c9a35e;letter-spacing:0.14em;font-weight:700;font-size:0.86em}',
+            '.rt-sh-examine__body{display:flex;gap:1em;padding:1em;align-items:flex-start;flex-wrap:wrap}',
+            '.rt-sh-examine__img{width:8em;border:2px solid #59462f;flex:0 0 auto}',
+            '.rt-sh-examine__info{flex:1;min-width:13em}',
+            '.rt-sh-examine__title{font-size:1.2em;font-weight:700;color:#fff4dc;margin-bottom:0.45em}',
+            '.rt-sh-examine__lore{font-size:0.86em;line-height:1.45;opacity:0.88;margin-bottom:0.9em}',
+            '.rt-sh-examine__actions{display:flex;gap:0.6em;flex-wrap:wrap}',
+            '.rt-sh-btn{background:#2b2319;color:#e6d5b8;border:1px solid #8c7049;padding:0.45em 0.9em;cursor:pointer;font-family:Georgia,serif;font-size:0.85em}',
+            '.rt-sh-btn:hover{background:#c9a35e;color:#111}',
+
+            /* Matrix 1999 CRT, Pip-Boy, Spotify, macOS Dock */
+            '.rt-mx-top,.rt-mx-bot{background:rgba(0,12,3,0.95)!important;border-color:#00ff41!important;color:#00ff41!important;font-family:"Courier New",monospace!important}',
+            '.rt-pb-top,.rt-pb-bot{background:rgba(6,18,9,0.95)!important;border-color:var(--rt-accent)!important;color:var(--rt-text)!important;font-family:Consolas,monospace!important}',
+            '.rt-sp-bar{background:#181818!important;border-top:1px solid #282828!important;padding:0.45em 1.1em!important}',
+            '.rt-mac-top{background:rgba(28,32,42,0.88)!important;border-bottom:1px solid rgba(255,255,255,0.16)!important}',
+            '.rt-mac-dock{left:50%!important;right:auto!important;transform:translateX(-50%)!important;bottom:0.45em!important;border-radius:1.1em!important;border:1px solid rgba(255,255,255,0.22)!important;background:rgba(32,38,50,0.88)!important;width:auto!important;padding:0.35em 0.7em!important}',
+
+            /* ── ДЕКОРАТОР КАРТОЧЕК (.rt-card-meta / .rt-card-sub) ── */
+            '.rt-card-meta{position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:4;font-size:0.66em}',
+            '.rt-meta-tl{position:absolute;left:0.4em;top:0.4em;background:rgba(0,0,0,0.78);color:var(--rt-accent);padding:0.12em 0.42em;border-radius:0.25em;font-weight:700;letter-spacing:0.04em}',
+            '.rt-meta-tr{position:absolute;right:0.4em;top:0.4em;background:#e50914;color:#fff;padding:0.12em 0.42em;border-radius:0.2em;font-weight:800}',
+            '.rt-meta-br{position:absolute;right:0.4em;bottom:0.45em;background:rgba(0,0,0,0.82);color:#fff;padding:0.12em 0.4em;border-radius:0.25em;font-weight:700}',
+            '.rt-meta-bot{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,0.78);color:var(--rt-text);padding:0.2em 0.45em;text-align:center;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+            '.rt-meta-tape{position:absolute;left:50%;top:-0.35em;width:3.6em;height:1.1em;transform:translateX(-50%) rotate(-3deg);background:rgba(255,244,196,0.72);box-shadow:0 1px 3px rgba(0,0,0,0.3)}',
+            '.rt-card-sub{font-size:0.72em;opacity:0.76;margin-top:0.18em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--rt-text)}',
+            'body.theme-silent_hill .rt-meta-tl{background:#1d1711;border:1px solid #8a6d43;color:#c9a35e;font-family:Georgia,serif}',
+            'body.theme-silent_hill .rt-meta-bot{background:rgba(16,12,9,0.92);border-top:1px solid #6b5437;color:#ded6c6;letter-spacing:0.06em}',
+            'body.theme-app_win98 .rt-meta-tl,body.theme-app_win98 .rt-meta-bot{background:#c0c0c0;color:#000;border-top:1px solid #fff;border-bottom:1px solid #404040}',
+            'body.theme-casino_vegas .rt-meta-tl,body.theme-casino_vegas .rt-meta-br{background:#fff;color:#111;border:1px solid #d4af37}',
+            'body.theme-vhs_club .rt-meta-bot{background:#ffe600;color:#111;font-family:Impact,sans-serif}',
+            'body.theme-matrix_terminal .rt-meta-tl,body.theme-matrix_terminal .rt-meta-bot{background:rgba(0,14,4,0.9);color:#00ff41;border:1px solid rgba(0,255,65,0.45);font-family:monospace}',
 
             /* ── ГАЛЕРЕЯ 50 ТЕМ ── */
             '.rt-gal{display:flex;flex-direction:column;height:100%;width:100%;box-sizing:border-box;padding:1.1em 1.4em;overflow:hidden}',
@@ -1931,6 +3251,24 @@
         if (size && size !== 'theme' && SIZES[size]) setVar('size', SIZES[size].value);
     }
 
+    function verifyLayoutGeometry() {
+        try {
+            var wrap = document.querySelector('.wrap');
+            var content = document.querySelector('.wrap__content');
+            if (!wrap || !content || typeof content.getBoundingClientRect !== 'function') return;
+            var cr = content.getBoundingClientRect();
+            if (cr.height < 120 || cr.width < 120) {
+                logWarn('Сработала авто-защита геометрии .wrap__content', { width: cr.width, height: cr.height });
+                wrap.style.display = 'flex';
+                wrap.style.minHeight = '100vh';
+                content.style.flex = '1 1 auto';
+                content.style.minHeight = '60vh';
+                content.style.minWidth = '200px';
+                content.style.width = '100%';
+            }
+        } catch (e) {}
+    }
+
     function applyTheme(id, silent) {
         if (!THEMES[id]) id = 'winamp_classic';
         if (!document.body) return;
@@ -1940,7 +3278,7 @@
         var layout = orient === 'v' ? (t.v || t.h) : (t.h || t.v);
 
         var classes = (document.body.className || '').split(/\s+/).filter(function (c) {
-            return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v';
+            return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell';
         });
 
         classes.push('rt-on');
@@ -1957,9 +3295,27 @@
         document.body.setAttribute('data-rt-btns', layout.btns || 'row');
         document.body.setAttribute('data-rt-badges', layout.badges || 'default');
 
+        if (id !== 'silent_hill') SoundEngine.stopRadioStatic();
+        if (t.api !== 'radio' && id !== 'app_spotify' && id !== 'winamp_classic' && id !== 'winamp_gold' &&
+            id !== 'winamp_alien' && id !== 'cassette_walkman' && id !== 'ipod_2004' && id !== 'synth_mpc' &&
+            id !== 'synthwave_84' && id !== 'pipboy_3000') {
+            RadioPlayer.stop();
+        }
+
         applyVars(id);
         CanvasFX.setMode(t.fx || 'none');
         ApiHudEngine.update(id, orient);
+
+        if (readFlag('radical_theme_shells', true)) {
+            ShellBuilder.mount(id, orient);
+            CardDecorator.attach(id);
+            FocusTracker.scan();
+        } else {
+            ShellBuilder.unmount();
+            CardDecorator.detach();
+        }
+
+        setTimeout(verifyLayoutGeometry, 80);
 
         try { localStorage.setItem(ACTIVE_KEY, id); } catch (e) {}
         try { Lampa.Storage.set('radical_theme', id, true); } catch (e2) {}
@@ -2472,7 +3828,17 @@
             param: { name: 'radical_theme_api', type: 'trigger', 'default': true },
             field: {
                 name: 'Живые виджеты (Открытые API)',
-                description: 'Погода, телеметрия МКС, радио, новости, факты и эфир в HUD-строке'
+                description: 'Радио, телеметрия МКС, эфир ТВ, новости и факты в HUD-строке'
+            },
+            onChange: function () { refresh(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'radical_themes',
+            param: { name: 'radical_theme_shells', type: 'trigger', 'default': true },
+            field: {
+                name: 'DOM-оболочки и декор карточек',
+                description: 'Панель Пуск Win98, терминал Matrix, инвентарь Silent Hill, Pip-Boy и мета-слои приложений'
             },
             onChange: function () { refresh(); }
         });
@@ -2530,7 +3896,7 @@
             field: { name: 'Вернуть стандартную Lampa', description: 'Отключает скин, эффекты и HUD-панель' },
             onChange: function () {
                 document.body.className = (document.body.className || '').split(/\s+/).filter(function (c) {
-                    return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v';
+                    return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell';
                 }).join(' ');
                 ['data-rt-theme', 'data-rt-orient', 'data-rt-shape', 'data-rt-menu', 'data-rt-head', 'data-rt-btns', 'data-rt-badges'].forEach(function (a) {
                     document.body.removeAttribute(a);
@@ -2538,6 +3904,10 @@
                 ['accent', 'accent2', 'bg', 'panel', 'cardBg', 'text', 'radius', 'ring', 'glow', 'title', 'size', 'font'].forEach(function (v) { setVar(v, null); });
                 CanvasFX.setMode('none');
                 ApiHudEngine.stop();
+                SoundEngine.stopRadioStatic();
+                RadioPlayer.stop();
+                ShellBuilder.unmount();
+                CardDecorator.detach();
                 var hud = document.getElementById('rt-hud-bar');
                 if (hud) hud.style.display = 'none';
                 try { localStorage.removeItem(ACTIVE_KEY); } catch (e) {}
@@ -2600,14 +3970,16 @@
             Lampa.Manifest.plugins = {
                 type: 'other',
                 version: PLUGIN_VERSION,
-                name: 'Radical Themes 3.0',
-                description: '50 уникальных скинов в духе Winamp: формы карточек, панели, H/V вариации, звуки и открытые API'
+                name: 'Radical Themes 3.1',
+                description: '50 уникальных скинов с DOM-оболочками (Win98, Matrix, Pip-Boy, Silent Hill, приложения), H/V вариациями, звуками и радио'
             };
         }
 
         try {
             injectStyles();
             registerSettings();
+            FocusTracker.bind();
+            FocusTracker.subscribe(ShellBuilder.onFocusChange);
             if (Lampa.Component && typeof Lampa.Component.add === 'function') {
                 Lampa.Component.add(GALLERY_COMPONENT, ThemeGalleryComponent);
             }
