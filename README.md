@@ -24,23 +24,12 @@
   - Иконка в шапке и интеграция с `Lampa.SettingsApi`.
 - **Установка**: [https://sekant242.github.io/tvSA/ladd/export.js](https://sekant242.github.io/tvSA/ladd/export.js)
 
-### 3. Ladd Themes (`ladd/themes.js`, v3.1.0)
-- **Назначение**: Радикальная переработка интерфейса Lampa с реальными DOM-оболочками — **50 уникальных тем**.
-- **Категории**:
-  - **Winamp & Ретро (10)**: **Winamp 2.9 Classic** (полноэкранный `<canvas>`-интерфейс 3 окон: плеер с LCD/перемоткой фильмов и категорий, эквалайзер-радио, плейлист с мини-постерами), MMD3 Chrome, Bio-Alien, Walkman TPS-L2, Видеосалон 1991, Game Boy DMG-01, Sony Trinitron CRT, iPod Classic 2004, Pip-Boy 3000 (CRT с осциллографом, прицелом VATS и переключателем Зелёный/Янтарный фосфор), Akai MPC Studio.
-  - **Полная перестройка на `<canvas>` (`CanvasStage`)**: каждая из 50 тем рисует экран каталога с нуля как «чистый лист» в своей уникальной геометрии — 3 окна Winamp, комната с фонариком Silent Hill, сонар с точками-фильмами, доска с приколотыми Polaroid, веер Таро, консоль Game Boy с кнопками, iPod Cover Flow, рабочий стол Win98, лента TikTok, шестерни Steampunk и др. (с авто-скрытием на странице фильма/плеера/меню).
-  - **Другие приложения (12)**: Netflix Cinema, Spotify Stage (нижний плеер с живым радио), YouTube Dark (строка поиска и прогресс), Steam Big Picture, PlayStation 5 XMB, Nintendo Switch, macOS Aqua Glass (строка меню + нижний Dock), Windows 98 Classic (панель задач и рабочее меню «Пуск»), Discord Nitro, Telegram Night, Apple TV+ Spatial, TikTok Neon Split.
-  - **Кибер & Sci-Fi (9)**: Cyberpunk Netrunner, Matrix Code Rain (терминал 1999 года с файлами `.DAT` и командной строкой), NASA Mission Control, Starfleet LCARS, Steampunk Brasswork, Arrakis Spice Sand, AutoCAD Blueprint, Outrun Synthwave 84, Aperture Science Lab.
-  - **Арт & Бумага (10)**: Polaroid Instax, Manga / Comic Ink, Art Deco 1925, Ukiyo-e Woodblock, The Cinema Times, Gothic Stained Glass, Arcane Tarot Deck, Bauhaus 1923, Aquarelle Canvas, Bistro Chalkboard.
-  - **Кино, Хоррор & Природа (9)**: **Silent Hill Inventory** (фильмы как слоты инвентаря с ЭКГ-монитором, фонариком в тумане, помехами рации и окном осмотра `[EXAMINE]`), Premiere Ticket Stub, Sin City Crimson, Tokyo Midnight Rain, Solarpunk Greenhouse, Abyssal Submarine, Velvet Casino Royale, Obsidian Magma, Nordic Frost & Aurora.
-- **Особенности**:
-  - `ShellBuilder`, `CardDecorator` и `FocusTracker`: монтируют интерактивные панели ОС/приложений, слоты инвентаря, файловые метки и синхронизируют выбранный фильм с оболочкой.
-  - 21 форма карточек, перестановка меню/шапки/кнопок/бейджей и защита геометрии `.wrap__content` от схлопывания в горизонтальном режиме.
-  - Явная **горизонтальная и вертикальная вариация** для каждой из 50 тем (`Авто` / `Горизонтальная` / `Вертикальная`).
-  - Встроенный процедурный синтезатор звуков WebAudio (включая помехи рации и звуки инвентаря Silent Hill), живой интернет-радиоплеер (`RadioPlayer`) и Canvas-эффекты (Matrix, туман, звёзды, дождь, снег, искры, сонар, эквалайзер).
-  - Осмысленные открытые API без лишних виджетов (МКС `wheretheiss.at`, Radio Browser / SomaFM, TVMaze, Hacker News, GitHub Zen, Spaceflight News, UselessFacts, CoinGecko).
-  - Встроенная визуальная галерея «50 Тем» с фильтрами, поиском, предпросмотром форм и случайным выбором.
-  - Публичный API `window.RadicalThemes` (`apply`, `refresh`, `list`, `current`, `orientation`, `setOrientation`, `openGallery`, `playSound`, `getThemeMeta`).
+### 3. Ladd Themes (`ladd/themes.js`, v4.0.0)
+- **Назначение**: Чистый каркас плагина оформления Lampa (все прежние 50 тем и ассеты удалены).
+- **Возможности каркаса**:
+  - Пустой реестр тем (`THEMES = {}`, `ORDER = []`) и метод `RadicalThemes.register(id, def)` для регистрации новых тем.
+  - Полноэкранный `CanvasHost` (`<canvas id="rt-stage-canvas">`) с автоматическим скрытием на страницах фильма/плеера/настроек/модалок.
+  - Подключение к `Lampa.SettingsApi`, `Lampa.Head`, `Lampa.Menu`, `ThemeGalleryComponent` и `DevLog`.
 - **Установка**: [https://sekant242.github.io/tvSA/ladd/themes.js](https://sekant242.github.io/tvSA/ladd/themes.js)
 
 ### 4. Ladd DevLog (`ladd/devlog.js`, v2.2.0)

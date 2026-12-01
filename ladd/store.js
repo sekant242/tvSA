@@ -124,25 +124,21 @@
             id: 'themes',
             file: 'ladd/themes.js',
             name: 'Оформление',
-            version: '3.1.0',
+            version: '4.0.0',
             author: 'tvSA',
             cat: 'Оформление',
             emoji: '🎨',
             color: '#a77bff',
             flag: '__lampa_radical_themes__',
-            tagline: '50 скинов с DOM-оболочками и перестройкой интерфейса',
-            short: '50 тем: Silent Hill, Win98 с «Пуск», Matrix 1999, Pip-Boy, YouTube, Netflix, Spotify и радио.',
-            desc: 'Радикальная перестройка Lampa: 50 уникальных тем с реальными DOM-оболочками (панель «Пуск» Win98, '
-                + 'терминал Matrix 1999 с файлами, Pip-Boy с вкладками и переключением фосфора, инвентарь Silent Hill '
-                + 'с ЭКГ, фонариком, рацией и осмотром [EXAMINE]), декораторами карточек, H/V вариациями, '
-                + 'звуками WebAudio и живым интернет-радиоплеером.',
+            tagline: 'Чистый Canvas-каркас для тем оформления',
+            short: 'Темы очищены: минимальный каркас с подключением к Lampa и Canvas-хостом для новых тем.',
+            desc: 'Чистый каркас плагина оформления Lampa (v4.0.0). Все прежние темы удалены; '
+                + 'доступны настройки Lampa, галерея и полноэкранный Canvas-хост (CanvasHost) с API RadicalThemes.register().',
             features: [
-                '50 уникальных тем + визуальная галерея',
-                'Реальные DOM-оболочки ОС, игр и приложений',
-                'Silent Hill: фильмы как предметы инвентаря с ЭКГ и фонариком',
-                '21 форма карточек, декораторы и перестановка панелей/кнопок',
-                'Горизонтальная и вертикальная вариация у каждой темы',
-                'Звуковой движок WebAudio, Canvas-эффекты и живое радио'
+                'Пустой реестр тем (все прежние темы очищены)',
+                'Полноэкранный CanvasHost для рисования новых тем с нуля',
+                'API регистрации RadicalThemes.register(id, def)',
+                'Интеграция с Lampa SettingsApi, Head, Menu и DevLog'
             ],
             open: function () {
                 if (window.RadicalThemes && typeof window.RadicalThemes.openGallery === 'function') {
