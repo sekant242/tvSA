@@ -1,12 +1,16 @@
 /**
- * WAP-браузер для Lampa (v1.1.1)
+ * WAP-браузер для Lampa (v1.2.0)
  *
  * • Каталог сайтов, которые живут без картинок и скриптов: текстовые новости,
  *   DuckDuckGo Lite, Википедия, погода, Hacker News и легенды WAP.
- * • Два режима: «встроенное окно» (как есть) и «текстовый режим» — страница
- *   превращается в аккуратный текст со ссылками под номерами.
- * • Навигация пультом: стрелки — движение, OK — вход, цифры 1–9 — быстрый
- *   переход по плиткам и ссылкам, «Назад» — история, долгое OK — меню сайта.
+ * • Два режима: «текстовый режим» (страница превращается в аккуратный текст
+ *   со ссылками под номерами) и «встроенное окно» — безопасный просмотр HTML
+ *   в песочнице srcdoc без ошибки net::ERR_BLOCKED_BY_RESPONSE (X-Frame-Options / CSP).
+ * • Умная загрузка: нативный HTTP-запрос Lampa на Android + цепочка CORS-прокси
+ *   (AllOrigins JSON, CORS.lol, CodeTabs, Jina Reader, напрямую) с автоподбором.
+ * • Навигация пультом: стрелки — движение и панель инструментов, OK — вход,
+ *   цифры 1–9 — быстрый переход по плиткам и ссылкам, «Назад» — история,
+ *   долгое OK — меню сайта.
  * • Закладки, история посещений и «Топ активных» — на этом устройстве.
  */
 (function () {
@@ -15,7 +19,7 @@
     if (window.__lampa_wap_plugin__) return;
     window.__lampa_wap_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.1.1';
+    var PLUGIN_VERSION = '1.2.0';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -105,7 +109,7 @@
     ];
 
     // =========================================================================
-    // ХРАНИЛИЩЕ
+    // ХРАНИЛИЩЕ И УТИЛИТЫ
     // =========================================================================
     function store(name, def) {
         try {
@@ -122,7 +126,7 @@
         try {
             if (window.Lampa && Lampa.Storage && typeof Lampa.Storage.field === 'function') {
                 var v = Lampa.Storage.field(name);
-                if (typeof v !== 'undefined' && v !== null) return v;
+                if (typeof v !== 'undefined' && v !== null && v !== '') return v;
             }
         } catch (e) {}
         return def;
@@ -147,9 +151,46 @@
             .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
+    function jsString(s) {
+        return '"' + String(s === null || typeof s === 'undefined' ? '' : s)
+            .replace(/\\/g, '\\\\')
+            .replace(/"/g, '\\"')
+            .replace(/\r/g, '\\r')
+            .replace(/\n/g, '\\n')
+            .replace(/</g, '\\u003c')
+            .replace(/>/g, '\\u003e')
+            .replace(/\u2028/g, '\\u2028')
+            .replace(/\u2029/g, '\\u2029') + '"';
+    }
+
     function hostOf(url) {
         var m = /^(?:[a-z]+:)?\/\/([^/:?#]+)/i.exec(String(url || ''));
         return (m ? m[1] : String(url || '')).replace(/^www\./i, '');
+    }
+
+    function openExternalUrl(url) {
+        if (!url || !/^https?:\/\//i.test(String(url))) return false;
+        try {
+            if (
+                window.Lampa
+                && Lampa.Platform
+                && typeof Lampa.Platform.is === 'function'
+                && Lampa.Platform.is('android')
+                && typeof window.AndroidJS !== 'undefined'
+                && typeof window.AndroidJS.openBrowser === 'function'
+            ) {
+                window.AndroidJS.openBrowser(url);
+                return true;
+            }
+        } catch (e) {}
+
+        try {
+            var w = window.open(url, '_blank', 'noopener,noreferrer');
+            if (w) return true;
+        } catch (e2) {}
+
+        noty('Откройте вручную: ' + url);
+        return false;
     }
 
     function bookmarks() {
@@ -227,33 +268,156 @@
 
     function mode() {
         var m = field(K.mode, 'text');
-        if (m !== 'frame' && m !== 'text' && m !== 'ask') m = 'ask';
+        if (m !== 'frame' && m !== 'text' && m !== 'ask') m = 'text';
         return m;
     }
 
-    // ---- прокси для чтения --------------------------------------------------
-    // Сайты не отдают страницу напрямую (CORS), поэтому читаем через один из
-    // публичных прокси. «Авто» пробует их по очереди и запоминает рабочий.
+    // =========================================================================
+    // ПРОКСИ И ЗАГРУЗКА СТРАНИЦ
+    // =========================================================================
+    // На Android Lampa умеет делать нативный HTTP-запрос (Lampa.Reguest.native)
+    // без ограничений CORS/CORP. На остальных платформах используем цепочку
+    // прокси с автоподбором (AllOrigins JSON-обёртка не пробрасывает заголовки
+    // Cross-Origin-Resource-Policy / X-Frame-Options, вызывающие ERR_BLOCKED_BY_RESPONSE).
+    function hasAndroidNative() {
+        try {
+            return !!(
+                window.Lampa
+                && Lampa.Reguest
+                && Lampa.Platform
+                && typeof Lampa.Platform.is === 'function'
+                && Lampa.Platform.is('android')
+                && typeof window.AndroidJS !== 'undefined'
+                && typeof window.AndroidJS.httpReq === 'function'
+            );
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function decodeBase64Text(b64, contentType) {
+        var bin = '';
+        try { bin = atob(String(b64 || '').replace(/\s+/g, '')); } catch (e) { return ''; }
+
+        var charsetMatch = /charset\s*=\s*["']?([a-z0-9._-]+)/i.exec(String(contentType || ''));
+        var charset = charsetMatch ? charsetMatch[1].toLowerCase() : 'utf-8';
+
+        if (typeof TextDecoder === 'function' && typeof Uint8Array === 'function') {
+            try {
+                var bytes = new Uint8Array(bin.length);
+                for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                return new TextDecoder(charset).decode(bytes);
+            } catch (e2) {
+                try {
+                    var bytesUtf = new Uint8Array(bin.length);
+                    for (var j = 0; j < bin.length; j++) bytesUtf[j] = bin.charCodeAt(j);
+                    return new TextDecoder('utf-8').decode(bytesUtf);
+                } catch (e3) {}
+            }
+        }
+
+        try { return decodeURIComponent(escape(bin)); } catch (e4) { return bin; }
+    }
+
+    function unwrapAllOrigins(text) {
+        var raw = String(text || '');
+        var trimmed = raw.replace(/^\s+/, '');
+
+        // Если ответ пришёл в JSON-обёртке /get — распаковываем и проверяем статус
+        if (trimmed.charAt(0) === '{') {
+            try {
+                var parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object' && ('contents' in parsed || 'status' in parsed)) {
+                    var st = parsed.status || {};
+                    var code = parseInt(st.http_code, 10) || 0;
+                    var body = parsed.contents;
+
+                    if (body === null || typeof body === 'undefined') {
+                        return { ok: false, reason: code ? ('HTTP ' + code) : 'пустой ответ' };
+                    }
+
+                    body = String(body);
+
+                    // AllOrigins иногда отдаёт data:...;base64,... (например, для windows-1251)
+                    if (/^data:[^,]*;base64,/i.test(body)) {
+                        var header = body.slice(0, body.indexOf(','));
+                        var b64 = body.slice(body.indexOf(',') + 1);
+                        var decoded = decodeBase64Text(b64, st.content_type || header);
+                        if (decoded) body = decoded;
+                    }
+
+                    if (code >= 400 && body.replace(/\s+/g, '').length < 300) {
+                        return { ok: false, reason: 'HTTP ' + code };
+                    }
+
+                    if (!body.replace(/\s+/g, '')) {
+                        return { ok: false, reason: 'пустой ответ' };
+                    }
+
+                    return { ok: true, text: body, finalUrl: st.url || '' };
+                }
+            } catch (e) {}
+        }
+
+        // Совместимость со старым /raw или текстовыми моками
+        if (!trimmed) return { ok: false, reason: 'пустой ответ' };
+        return { ok: true, text: raw, finalUrl: '' };
+    }
+
+    function unwrapJina(text) {
+        var raw = String(text || '');
+        var trimmed = raw.replace(/^\s+/, '');
+        if (!trimmed) return { ok: false, reason: 'пустой ответ' };
+
+        // Jina иногда возвращает JSON-ошибку со статусом 200
+        if (trimmed.charAt(0) === '{') {
+            try {
+                var obj = JSON.parse(raw);
+                if (obj && (obj.code >= 400 || obj.status >= 400 || obj.error)) {
+                    return { ok: false, reason: String(obj.code || obj.status || 'ошибка') };
+                }
+            } catch (e) {}
+        }
+
+        return { ok: true, text: raw, finalUrl: '' };
+    }
+
     var PROXIES = {
+        'native': {
+            name: 'Android (напрямую)',
+            timeout: 12000,
+            build: function (u) { return u; }
+        },
         allorigins: {
             name: 'AllOrigins',
-            build: function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); }
+            timeout: 12000,
+            build: function (u) { return 'https://api.allorigins.win/get?url=' + encodeURIComponent(u); },
+            unwrap: unwrapAllOrigins
+        },
+        corslol: {
+            name: 'CORS.lol',
+            timeout: 10000,
+            build: function (u) { return 'https://api.cors.lol/?url=' + encodeURIComponent(u); }
         },
         codetabs: {
             name: 'CodeTabs',
+            timeout: 10000,
             build: function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
         },
         jina: {
             name: 'Jina Reader',
-            build: function (u) { return 'https://r.jina.ai/' + u; }
+            timeout: 16000,
+            build: function (u) { return 'https://r.jina.ai/' + u; },
+            unwrap: unwrapJina
         },
         direct: {
             name: 'Напрямую',
+            timeout: 8000,
             build: function (u) { return u; }
         }
     };
 
-    var AUTO_ORDER = ['allorigins', 'codetabs', 'jina', 'direct'];
+    var AUTO_ORDER = ['allorigins', 'corslol', 'codetabs', 'jina', 'direct'];
     var proxyMemory = '';
 
     function proxyMode() {
@@ -294,12 +458,14 @@
     }
 
     function proxyQueue() {
-        var mode = proxyMode();
+        var pm = proxyMode();
 
-        if (mode === 'custom') return ['custom'];
-        if (mode !== 'auto') return [mode];
+        if (pm === 'custom') return ['custom'];
+        if (pm !== 'auto') return [pm];
 
         var queue = AUTO_ORDER.slice(0);
+        if (hasAndroidNative()) queue.unshift('native');
+
         if (proxyMemory && queue.indexOf(proxyMemory) > 0) {
             queue = [proxyMemory].concat(queue.filter(function (id) { return id !== proxyMemory; }));
         }
@@ -309,10 +475,69 @@
     // =========================================================================
     // HTTP
     // =========================================================================
+    function nativeGet(url, opts, cb) {
+        opts = opts || {};
+        var finished = false;
+        var timer = null;
+        var net = null;
+
+        function done(err, status, text) {
+            if (finished) return;
+            finished = true;
+            if (timer) { clearTimeout(timer); timer = null; }
+            try { if (net && typeof net.clear === 'function') net.clear(); } catch (e) {}
+            try { cb(err, status, text); } catch (e2) { logError('Ошибка в обработчике native WAP', { host: hostOf(url), error: e2.message }); }
+        }
+
+        if (!hasAndroidNative()) {
+            done(new Error('native unavailable'), 0, '');
+            return { abort: function () {} };
+        }
+
+        try {
+            net = new Lampa.Reguest();
+            var ms = opts.timeout || 12000;
+            if (typeof net.timeout === 'function') net.timeout(ms);
+
+            timer = setTimeout(function () {
+                done(new Error('timeout'), 0, '');
+            }, ms + 1500);
+
+            net.native(
+                url,
+                function (data) {
+                    var str = typeof data === 'string' ? data : (data ? JSON.stringify(data) : '');
+                    done(null, str ? 200 : 0, str);
+                },
+                function (err) {
+                    var status = (err && (err.status || err.decode_code)) || 0;
+                    var msg = (err && (err.decode_error || err.responseText || err.message)) || 'native error';
+                    done(new Error(String(msg)), status, '');
+                },
+                false,
+                { dataType: 'text', timeout: ms }
+            );
+        } catch (e3) {
+            done(e3, 0, '');
+        }
+
+        return {
+            abort: function () {
+                finished = true;
+                if (timer) { clearTimeout(timer); timer = null; }
+                try { if (net && typeof net.clear === 'function') net.clear(); } catch (e4) {}
+            }
+        };
+    }
+
     function httpGet(url, opts, cb) {
         opts = opts || {};
         if (typeof window.__wap_loader__ === 'function') {
             try { return window.__wap_loader__(url, opts, cb); } catch (e) { return cb(e, 0, ''); }
+        }
+
+        if (opts.useNative) {
+            return nativeGet(url, opts, cb);
         }
 
         var xhr = new XMLHttpRequest();
@@ -326,7 +551,7 @@
 
         try {
             xhr.open('GET', url, true);
-            xhr.timeout = opts.timeout || 15000;
+            xhr.timeout = opts.timeout || 12000;
             xhr.responseType = 'text';
         } catch (e2) { return cb(e2, 0, ''); }
 
@@ -337,6 +562,92 @@
         try { xhr.send(); } catch (e3) { done(e3, 0, ''); }
 
         return xhr;
+    }
+
+    function fetchThroughChain(url, ok, fail) {
+        var queue = proxyQueue();
+        var tried = [];
+        var cancelled = false;
+        var currentReq = null;
+
+        function attempt(index) {
+            if (cancelled) return;
+
+            if (index >= queue.length) {
+                return fail('Проверены: ' + (tried.join(', ') || '—') + '.');
+            }
+
+            var id = queue[index];
+            var proxy = PROXIES[id];
+            var label = id === 'custom' ? 'свой прокси' : (proxy ? proxy.name : id);
+            var target = buildProxyUrl(id, url);
+            var timeout = (proxy && proxy.timeout) || 12000;
+            var started = Date.now();
+
+            logDebug('Загрузка через ' + label, { host: hostOf(url) });
+
+            currentReq = httpGet(target, { timeout: timeout, useNative: id === 'native', proxyId: id }, function (err, status, text) {
+                if (cancelled) return;
+                currentReq = null;
+
+                if (!err && status && status < 400 && text) {
+                    var body = text;
+                    var finalUrl = url;
+
+                    if (proxy && typeof proxy.unwrap === 'function') {
+                        var unwrapped = proxy.unwrap(text);
+                        if (!unwrapped.ok) {
+                            logWarn('Ответ отклонён (' + label + ')', {
+                                host: hostOf(url),
+                                reason: unwrapped.reason,
+                                ms: Date.now() - started
+                            });
+                            tried.push(label + ' (' + unwrapped.reason + ')');
+                            attempt(index + 1);
+                            return;
+                        }
+                        body = unwrapped.text;
+                        if (unwrapped.finalUrl && /^https?:\/\//i.test(unwrapped.finalUrl)) {
+                            finalUrl = unwrapped.finalUrl;
+                        }
+                    } else if (!String(body).replace(/\s+/g, '')) {
+                        tried.push(label + ' (пустой ответ)');
+                        attempt(index + 1);
+                        return;
+                    }
+
+                    if (PROXIES[id]) proxyMemory = id;
+                    logInfo('Страница получена', {
+                        host: hostOf(url),
+                        via: label,
+                        status: status,
+                        bytes: body.length,
+                        ms: Date.now() - started
+                    });
+                    return ok(body, label, finalUrl);
+                }
+
+                logWarn('Загрузка не удалась через ' + label, {
+                    host: hostOf(url),
+                    status: status,
+                    error: err && err.message,
+                    ms: Date.now() - started
+                });
+
+                tried.push(label + (err ? (err.message === 'timeout' ? ' (таймаут)' : ' (нет ответа)') : ' (' + status + ')'));
+                attempt(index + 1);
+            });
+        }
+
+        attempt(0);
+
+        return {
+            abort: function () {
+                cancelled = true;
+                try { if (currentReq && typeof currentReq.abort === 'function') currentReq.abort(); } catch (e) {}
+                currentReq = null;
+            }
+        };
     }
 
     // =========================================================================
@@ -373,9 +684,20 @@
             .replace(/&lt;/g, '<')
             .replace(/&gt;/g, '>')
             .replace(/&mdash;/g, '—')
+            .replace(/&ndash;/g, '–')
+            .replace(/&hellip;/g, '…')
             .replace(/&laquo;/g, '«')
             .replace(/&raquo;/g, '»')
-            .replace(/&#(\d+);/g, function (m, code) { return String.fromCharCode(parseInt(code, 10)); });
+            .replace(/&copy;/g, '©')
+            .replace(/&bull;/g, '•')
+            .replace(/&#x([0-9a-f]+);/gi, function (m, hex) {
+                var code = parseInt(hex, 16);
+                return isNaN(code) ? m : String.fromCharCode(code);
+            })
+            .replace(/&#(\d+);/g, function (m, code) {
+                var n = parseInt(code, 10);
+                return isNaN(n) ? m : String.fromCharCode(n);
+            });
     }
 
     function stripTags(html) {
@@ -395,6 +717,7 @@
         var out = { title: '', blocks: [], links: [] };
         var lines = String(text || '').split(/\r?\n/);
         var buffer = [];
+        var seenLinks = {};
 
         function flush() {
             var text2 = buffer.join(' ').replace(/\s+/g, ' ').trim();
@@ -426,8 +749,13 @@
             while ((m = linkRe.exec(line))) {
                 flush();
                 matched = true;
-                out.links.push({ title: m[1].replace(/\s+/g, ' ').trim(), url: m[2] });
-                out.blocks.push({ type: 'link', text: m[1].trim(), url: m[2] });
+                var linkTitle = m[1].replace(/\s+/g, ' ').trim();
+                var linkUrl = m[2];
+                if (!seenLinks[linkUrl]) {
+                    seenLinks[linkUrl] = true;
+                    out.links.push({ title: linkTitle, url: linkUrl });
+                }
+                out.blocks.push({ type: 'link', text: linkTitle, url: linkUrl });
             }
 
             if (matched) {
@@ -441,6 +769,74 @@
         }
 
         flush();
+        return out;
+    }
+
+    function xmlTag(block, tag) {
+        var re = new RegExp('<' + tag + '\\b[^>]*>([\\s\\S]*?)<\\/' + tag + '>', 'i');
+        var m = re.exec(block);
+        return m ? stripTags(m[1]).replace(/\s+/g, ' ').trim() : '';
+    }
+
+    function parseXml(xml, base) {
+        var out = { title: '', blocks: [], links: [] };
+
+        // Курсы валют ЦБ РФ (ValCurs)
+        if (/<ValCurs\b/i.test(xml)) {
+            var dateMatch = /Date\s*=\s*["']([^"']+)["']/i.exec(xml);
+            out.title = 'Курсы валют ЦБ' + (dateMatch ? (' на ' + dateMatch[1]) : '');
+            out.blocks.push({ type: 'h', text: out.title });
+
+            var valRe = /<Valute\b[^>]*>([\s\S]*?)<\/Valute>/gi;
+            var vm;
+            while ((vm = valRe.exec(xml))) {
+                var chunk = vm[1];
+                var code = xmlTag(chunk, 'CharCode');
+                var nominal = xmlTag(chunk, 'Nominal');
+                var vname = xmlTag(chunk, 'Name');
+                var val = xmlTag(chunk, 'Value');
+                if (code && val) {
+                    out.blocks.push({
+                        type: 'text',
+                        text: code + ' — ' + (nominal ? (nominal + ' ') : '') + vname + ': ' + val + ' ₽'
+                    });
+                }
+            }
+            return out;
+        }
+
+        // RSS / Atom ленты
+        if (/<(?:rss|feed)\b/i.test(xml)) {
+            var channelTitle = xmlTag(xml, 'title');
+            if (channelTitle) out.title = channelTitle.substring(0, 120);
+
+            var itemRe = /<(?:item|entry)\b[^>]*>([\s\S]*?)<\/(?:item|entry)>/gi;
+            var im;
+            while ((im = itemRe.exec(xml))) {
+                var entry = im[1];
+                var t = xmlTag(entry, 'title');
+                var desc = xmlTag(entry, 'description') || xmlTag(entry, 'summary');
+                var link = xmlTag(entry, 'link');
+                if (!link) {
+                    var hrefM = /<link\b[^>]*href\s*=\s*["']([^"']+)["']/i.exec(entry);
+                    if (hrefM) link = hrefM[1];
+                }
+                if (t) out.blocks.push({ type: 'h', text: t });
+                if (desc) out.blocks.push({ type: 'text', text: desc.substring(0, 300) });
+                if (link) {
+                    var abs = absoluteUrl(link, base);
+                    if (abs) out.links.push({ title: t || hostOf(abs), url: abs });
+                }
+            }
+            return out;
+        }
+
+        // Прочий XML
+        var lines = stripTags(xml.replace(/></g, '>\n<')).split(/\n+/);
+        for (var i = 0; i < lines.length && out.blocks.length < 300; i++) {
+            var line = lines[i].trim();
+            if (line) out.blocks.push({ type: 'text', text: line });
+        }
         return out;
     }
 
@@ -460,16 +856,20 @@
             .replace(/<nav[\s\S]*?<\/nav>/gi, ' ')
             .replace(/<!--[\s\S]*?-->/g, ' ');
 
-        // ссылки
-        var re = /<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+        // ссылки (поддерживаем href в двойных, одинарных и без кавычек)
+        var re = /<a\b[^>]*\bhref\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s"'<>]+))[^>]*>([\s\S]*?)<\/a>/gi;
         var m;
+        var seenLinks = {};
         var plain = body;
 
         while ((m = re.exec(body))) {
-            var href = absoluteUrl(m[1], base);
-            var text = stripTags(m[2]).replace(/\s+/g, ' ').trim();
+            var rawHref = m[1] || m[2] || m[3] || '';
+            var href = absoluteUrl(rawHref, base);
+            var text = stripTags(m[4]).replace(/\s+/g, ' ').trim();
             if (!href || !text || text.length < 2) continue;
             if (/^(javascript:|mailto:|tel:)/i.test(href)) continue;
+            if (seenLinks[href]) continue;
+            seenLinks[href] = true;
             out.links.push({ title: text, url: href });
         }
 
@@ -493,8 +893,12 @@
     function parseResponse(raw, base) {
         var text = String(raw || '');
 
-        // уже готовая страница?
-        if (/<html|<body|<!doctype/i.test(text)) return parseHtml(text, base);
+        if (/^\s*<\?xml\b|^\s*<ValCurs\b|^\s*<(?:rss|feed)\b/i.test(text)) {
+            return parseXml(text, base);
+        }
+
+        // уже готовая HTML-страница или HTML-фрагмент?
+        if (/<html|<body|<!doctype|<head|<title\b|<table|<div\b|<p[\s>]|<a\b|<h[1-6][\s>]/i.test(text)) return parseHtml(text, base);
 
         if (/^#\s|^Title:|\[[^\]]+\]\(https?:/m.test(text)) return parseMarkdown(text, base);
 
@@ -517,6 +921,185 @@
     }
 
     // =========================================================================
+    // БЕЗОПАСНОЕ ВСТРОЕННОЕ ОКНО (srcdoc — обход ERR_BLOCKED_BY_RESPONSE)
+    // =========================================================================
+    // Большинство сайтов присылают X-Frame-Options: DENY/SAMEORIGIN или
+    // CSP frame-ancestors, из-за чего прямой <iframe src="..."> выдаёт
+    // net::ERR_BLOCKED_BY_RESPONSE. Мы загружаем HTML через цепочку прокси /
+    // Android native, очищаем от frame-buster скриптов и вложенных фреймов,
+    // добавляем <base> и перехватчик кликов/форм через postMessage, и рендерим
+    // в srcdoc-песочнице.
+    function frameBridgeScript(token, baseUrl) {
+        return '<script data-wap-bridge="1">(function(){'
+            + 'var T=' + jsString(token) + ',B=' + jsString(baseUrl) + ';'
+            + 'function abs(u){'
+            + '  if(!u)return "";'
+            + '  var h=String(u).replace(/^\\s+|\\s+$/g,"");'
+            + '  if(!h||h.charAt(0)==="#"||/^(javascript:|mailto:|tel:|data:|blob:)/i.test(h))return "";'
+            + '  try{var a=document.createElement("a");a.href=h;return a.href||"";}catch(e){return h;}'
+            + '}'
+            + 'function nav(u,t){'
+            + '  if(!u||!/^https?:\\/\\//i.test(u))return;'
+            + '  try{window.parent.postMessage({wapNav:T,url:u,title:String(t||"").slice(0,120)},"*");}catch(e){}'
+            + '}'
+            + 'function reportTop(){'
+            + '  var y=window.pageYOffset||(document.documentElement&&document.documentElement.scrollTop)||(document.body&&document.body.scrollTop)||0;'
+            + '  try{window.parent.postMessage({wapScrollState:T,atTop:y<=2},"*");}catch(e){}'
+            + '}'
+            + 'document.addEventListener("click",function(ev){'
+            + '  var el=ev.target;'
+            + '  while(el&&el.nodeType===1&&el.tagName!=="A")el=el.parentNode;'
+            + '  if(!el||el.tagName!=="A")return;'
+            + '  var raw=el.getAttribute("href")||"";'
+            + '  if(raw.charAt(0)==="#")return;'
+            + '  var href=abs(raw);'
+            + '  if(!href)return;'
+            + '  ev.preventDefault();'
+            + '  var txt=(el.textContent||el.innerText||"").replace(/\\s+/g," ").replace(/^\\s+|\\s+$/g,"");'
+            + '  nav(href,txt);'
+            + '},true);'
+            + 'document.addEventListener("submit",function(ev){'
+            + '  var f=ev.target;'
+            + '  if(!f||f.tagName!=="FORM")return;'
+            + '  var act=abs(f.getAttribute("action")||B)||B;'
+            + '  var parts=[],els=f.elements||[];'
+            + '  for(var i=0;i<els.length;i++){'
+            + '    var c=els[i];'
+            + '    if(!c.name||c.disabled)continue;'
+            + '    var tp=String(c.type||"").toLowerCase();'
+            + '    if((tp==="checkbox"||tp==="radio")&&!c.checked)continue;'
+            + '    if(tp==="submit"||tp==="button"||tp==="reset"||tp==="file")continue;'
+            + '    parts.push(encodeURIComponent(c.name)+"="+encodeURIComponent(c.value||""));'
+            + '  }'
+            + '  ev.preventDefault();'
+            + '  var sep=act.indexOf("?")>=0?"&":"?";'
+            + '  nav(parts.length?(act+sep+parts.join("&")):act,document.title||"");'
+            + '},true);'
+            + 'window.addEventListener("message",function(ev){'
+            + '  if(!ev||!ev.data||ev.data.wapScroll!==T)return;'
+            + '  var dy=Number(ev.data.dy)||0;'
+            + '  try{window.scrollBy(0,dy);}catch(e){}'
+            + '  reportTop();'
+            + '},false);'
+            + 'window.addEventListener("scroll",reportTop,false);'
+            + '})();</script>';
+    }
+
+    function renderParsedAsHtml(parsed, fallbackTitle, rawPlain, isPlainPre) {
+        var title = parsed.title || fallbackTitle || '';
+        var chunks = [];
+
+        if (title) chunks.push('<h1>' + esc(title) + '</h1>');
+
+        if (isPlainPre) {
+            chunks.push('<pre class="wap-doc-pre">' + esc(rawPlain) + '</pre>');
+        } else {
+            for (var i = 0; i < parsed.blocks.length; i++) {
+                var b = parsed.blocks[i];
+                if (b.type === 'h') {
+                    chunks.push('<h3>' + esc(b.text) + '</h3>');
+                } else if (b.type === 'link' && b.url) {
+                    chunks.push('<p><a href="' + esc(b.url) + '">' + esc(b.text || b.url) + '</a></p>');
+                } else if (b.text) {
+                    chunks.push('<p>' + esc(b.text) + '</p>');
+                }
+            }
+
+            if (parsed.links && parsed.links.length) {
+                var hasInlineLink = false;
+                for (var k = 0; k < parsed.blocks.length; k++) {
+                    if (parsed.blocks[k].type === 'link') { hasInlineLink = true; break; }
+                }
+                if (!hasInlineLink) {
+                    chunks.push('<h3>Ссылки</h3><ol>');
+                    for (var j = 0; j < parsed.links.length && j < 80; j++) {
+                        chunks.push('<li><a href="' + esc(parsed.links[j].url) + '">'
+                            + esc(parsed.links[j].title || hostOf(parsed.links[j].url)) + '</a></li>');
+                    }
+                    chunks.push('</ol>');
+                }
+            }
+        }
+
+        return '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title>'
+            + '<style>'
+            + 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#fff;color:#1a1a1a;line-height:1.55;margin:16px;font-size:16px}'
+            + 'h1{font-size:1.4em;margin:0 0 0.7em}h3{font-size:1.1em;margin:1.1em 0 0.4em}'
+            + 'p{margin:0 0 0.75em}a{color:#0b57d0;text-decoration:underline}ol{padding-left:1.4em}li{margin:0.35em 0}'
+            + '.wap-doc-pre{white-space:pre-wrap;font-family:ui-monospace,Consolas,monospace;font-size:14px;line-height:1.4;background:#f5f6f8;padding:12px;border-radius:8px;overflow-x:auto}'
+            + '</style></head><body>' + chunks.join('\n') + '</body></html>';
+    }
+
+    function prepareFrameHtml(raw, baseUrl, fallbackTitle, token) {
+        var text = String(raw || '');
+        var isXml = /^\s*<\?xml\b|^\s*<ValCurs\b|^\s*<(?:rss|feed)\b/i.test(text);
+        var isHtml = !isXml && /<html|<body|<!doctype|<head|<table|<div\b|<p[\s>]|<a\b/i.test(text);
+
+        var html = text;
+        if (!isHtml) {
+            var parsed = parseResponse(text, baseUrl);
+            var isMarkdown = /^#\s|^Title:|\[[^\]]+\]\(https?:/m.test(text);
+            html = renderParsedAsHtml(parsed, fallbackTitle, text, !isXml && !isMarkdown);
+        }
+
+        // Удаляем скрипты, вложенные фреймы/объекты и запрещающие мета-теги,
+        // чтобы страница не могла вызвать ERR_BLOCKED_BY_RESPONSE или угнать окно
+        html = html
+            .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, '')
+            .replace(/<script\b[^>]*\/?>/gi, '')
+            .replace(/<\/?noscript\b[^>]*>/gi, '')
+            .replace(/<iframe\b[^>]*>[\s\S]*?<\/iframe\s*>/gi, '')
+            .replace(/<iframe\b[^>]*\/?>/gi, '')
+            .replace(/<object\b[^>]*>[\s\S]*?<\/object\s*>/gi, '')
+            .replace(/<embed\b[^>]*\/?>/gi, '')
+            .replace(/<base\b[^>]*>/gi, '')
+            .replace(/<meta\b[^>]*http-equiv\s*=\s*["']?(?:content-security-policy|x-frame-options|refresh)["']?[^>]*>/gi, '');
+
+        // Очищаем inline on*-обработчики, target=_top/_blank и javascript:-ссылки внутри тегов
+        html = html.replace(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi, function (whole, tag, attrs) {
+            if (!attrs) return whole;
+            var cleaned = attrs
+                .replace(/\s+on[a-z]+\s*=\s*"[^"]*"/gi, '')
+                .replace(/\s+on[a-z]+\s*=\s*'[^']*'/gi, '')
+                .replace(/\s+on[a-z]+\s*=\s*[^\s"'>]+/gi, '')
+                .replace(/\s+target\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+)/gi, '')
+                .replace(/\b(href|action|formaction)\s*=\s*"\s*(?:javascript|vbscript):[^"]*"/gi, '$1="#"')
+                .replace(/\b(href|action|formaction)\s*=\s*'\s*(?:javascript|vbscript):[^']*'/gi, '$1=\'#\'')
+                .replace(/\b(href|action|formaction)\s*=\s*(?:javascript|vbscript):[^\s"'>]+/gi, '$1="#"');
+            return '<' + tag + cleaned + '>';
+        });
+
+        var headInject = '<meta charset="utf-8">'
+            + '<meta name="referrer" content="no-referrer">'
+            + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+            + '<base href="' + esc(baseUrl) + '">'
+            + '<style data-wap-base="1">'
+            + 'html,body{max-width:100%;overflow-x:hidden;word-wrap:break-word;box-sizing:border-box}'
+            + 'body{background:#fff;color:#111;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.45;margin:12px}'
+            + 'img,video,table,pre{max-width:100%;height:auto}a{cursor:pointer}'
+            + '</style>';
+
+        if (/<head\b[^>]*>/i.test(html)) {
+            html = html.replace(/<head\b[^>]*>/i, function (m) { return m + headInject; });
+        } else if (/<html\b[^>]*>/i.test(html)) {
+            html = html.replace(/<html\b[^>]*>/i, function (m) { return m + '<head>' + headInject + '</head>'; });
+        } else {
+            html = '<!doctype html><html><head>' + headInject + '</head><body>' + html + '</body></html>';
+        }
+
+        var bridge = frameBridgeScript(token || 'wap', baseUrl);
+        if (/<\/body\s*>/i.test(html)) {
+            html = html.replace(/<\/body\s*>/i, bridge + '</body>');
+        } else if (/<\/html\s*>/i.test(html)) {
+            html = html.replace(/<\/html\s*>/i, bridge + '</html>');
+        } else {
+            html += bridge;
+        }
+
+        return html;
+    }
+
+    // =========================================================================
     // СТИЛИ
     // =========================================================================
     function baseCSS() {
@@ -528,6 +1111,7 @@
             '.wap-hint{font-size:0.76em;opacity:0.45;margin-left:auto}',
             '.wap-chips{display:flex;gap:0.4em;flex-wrap:wrap;margin-bottom:0.7em}',
             '.wap-chip{padding:0.35em 0.8em;border-radius:2em;background:rgba(255,255,255,0.07);font-size:0.82em;cursor:pointer;border:0.12em solid transparent}',
+            '.wap-chip--active{background:rgba(255,255,255,0.13)}',
             '.wap-chip.focus{background:rgba(255,255,255,0.18);border-color:var(--wap-accent,#fff)}',
             '.wap-tiles{display:flex;flex-wrap:wrap;align-content:flex-start;overflow-y:auto;flex:1;min-height:0}',
             '.wap-tile{position:relative;width:calc(25% - 0.7em);margin:0.35em;box-sizing:border-box;padding:0.8em;border-radius:1em;',
@@ -550,7 +1134,7 @@
             '.wap-link__t{min-width:0;overflow:hidden;text-overflow:ellipsis}',
             '.wap-notice{padding:1em 1.2em;border-radius:0.8em;background:rgba(255,255,255,0.07);margin-bottom:0.8em;font-size:0.9em;line-height:1.45}',
             '.wap-bar{display:flex;gap:0.4em;flex-wrap:wrap;margin-bottom:0.6em}',
-            '.wap-btn{padding:0.4em 0.9em;border-radius:0.7em;background:rgba(255,255,255,0.08);font-size:0.82em;cursor:pointer;border:0.12em solid transparent}',
+            '.wap-btn{padding:0.4em 0.9em;border-radius:0.7em;background:rgba(255,255,255,0.08);font-size:0.82em;cursor:pointer;border:0.12em solid transparent;margin-bottom:0.35em}',
             '.wap-btn.focus{background:rgba(255,255,255,0.18);border-color:var(--wap-accent,#fff)}',
             '@media (max-width:1100px){.wap-tile{width:calc(33.33% - 0.7em)}}',
             '@media (max-width:700px){',
@@ -837,6 +1421,7 @@
                 { title: '▶ Открыть', action: 'open' },
                 { title: mode() === 'text' ? '🖼 Открыть во встроенном окне' : '📄 Открыть текстовым режимом', action: 'other' },
                 { title: isBookmarked(site.url) ? '✖ Убрать из закладок' : '⭐ В закладки', action: 'mark' },
+                { title: '🔗 Открыть во внешнем браузере', action: 'external' },
                 { title: 'ℹ️ Адрес: ' + hostOf(site.url), action: 'none' }
             ];
 
@@ -846,9 +1431,10 @@
                     title: site.name || hostOf(site.url),
                     items: items,
                     onSelect: function (item) {
-                        if (item.action === 'open') openSite(site);
-                        if (item.action === 'other') openSite(site, mode() === 'text' ? 'frame' : 'text');
+                        if (item.action === 'open') { openSite(site); return; }
+                        if (item.action === 'other') { openSite(site, mode() === 'text' ? 'frame' : 'text'); return; }
                         if (item.action === 'mark') { toggleBookmark(site); buildTiles(); }
+                        if (item.action === 'external') { openExternalUrl(site.url); }
                         try { Lampa.Controller.toggle(backCtrl); } catch (e) {}
                     },
                     onBack: function () {
@@ -860,11 +1446,14 @@
 
         function controller() {
             return {
-                toggle: function () { if (zone === 'chips') chipNav.focus(chipNav.index < 0 ? 0 : chipNav.index, true); else nav.focus(nav.index < 0 ? 0 : nav.index, true); },
+                toggle: function () {
+                    if (zone === 'chips') chipNav.focus(chipNav.index < 0 ? 0 : chipNav.index, true);
+                    else nav.focus(nav.index < 0 ? 0 : nav.index, true);
+                },
                 update: function () {},
                 up: function () {
                     if (zone === 'chips') return;
-                    if (nav.move('up') < 0 && tab !== 'search') toChips();
+                    if (nav.move('up') < 0) toChips();
                 },
                 down: function () {
                     if (zone === 'chips') { toTiles(); return; }
@@ -884,7 +1473,11 @@
                 },
                 long: function () {
                     if (zone !== 'tiles') return;
-                    var site = sites[nav.index];
+                    var el = nav.current();
+                    if (!el) return;
+                    var idxAttr = el.getAttribute ? el.getAttribute('data-index') : null;
+                    if (idxAttr === null || idxAttr === '') return;
+                    var site = sites[parseInt(idxAttr, 10)];
                     if (site) siteMenu(site);
                 },
                 back: function () {
@@ -937,13 +1530,13 @@
             Lampa.Controller.add(SCREEN_HOME, controller());
             Lampa.Controller.toggle(SCREEN_HOME);
 
-            // цифры — быстрый переход к плитке
+            // цифры — быстрый переход к плитке по data-index
             bindDigits(function (n) {
                 if (zone !== 'tiles') return false;
                 if (n < 1 || n > sites.length) return false;
-                var el = nav.items[n - 1];
-                if (!el || !el.classList || el.className.indexOf('wap-tile') < 0) return false;
-                openSite(sites[n - 1]);
+                var site = sites[n - 1];
+                if (!site) return false;
+                openSite(site);
                 return true;
             });
         };
@@ -1011,18 +1604,16 @@
         var m = forcedMode || site.mode || mode();
 
         if (m === 'ask') {
-            // спрашиваем только один раз за сессию, дальше запоминаем выбор
             try {
                 var backCtrl = (Lampa.Controller.enabled() && Lampa.Controller.enabled().name) || SCREEN_HOME;
                 Lampa.Select.show({
                     title: site.name || hostOf(site.url),
                     items: [
                         { title: '📄 Текстовый режим (быстро, без картинок)', mode: 'text' },
-                        { title: '🖼 Встроенное окно (как на компьютере)', mode: 'frame' }
+                        { title: '🖼 Встроенное окно (как страница)', mode: 'frame' }
                     ],
                     onSelect: function (item) {
                         openSite(site, item.mode);
-                        try { Lampa.Controller.toggle(backCtrl); } catch (e) {}
                     },
                     onBack: function () {
                         try { Lampa.Controller.toggle(backCtrl); } catch (e) {}
@@ -1053,7 +1644,7 @@
     // =========================================================================
     // ЭКРАН: СТРАНИЦА
     // =========================================================================
-    var history = [];
+    var frameSeq = 0;
 
     function WapPageComponent(object) {
         var _this = this;
@@ -1068,16 +1659,51 @@
         var textBox = document.createElement('div');
         var frameEl = null;
         var nav = new IndexNav([], 1);
+        var barNav = new IndexNav([], 5);
+        var pageHistory = [];
         var pageUrl = url;
         var pageTitle = name;
         var titleEl = null;
         var currentMode = startMode;
-        var loading = false;
-        var zone = 'text';
+        var loadGen = 0;
+        var activeReq = null;
+        var destroyed = false;
+        var zone = startMode === 'frame' ? 'frame' : 'text';
+        var contentZone = zone;
+        var frameAtTop = true;
+        var frameToken = 'wap_' + (++frameSeq) + '_' + Math.floor(Math.random() * 1e9);
 
         function setSub(text) { subLine.textContent = text || ''; }
 
+        function abortActive() {
+            if (activeReq && typeof activeReq.abort === 'function') {
+                try { activeReq.abort(); } catch (e) {}
+            }
+            activeReq = null;
+        }
+
+        function clearFocus(box) {
+            if (!box || !box.querySelectorAll) return;
+            var els = box.querySelectorAll('.focus');
+            for (var i = 0; i < els.length; i++) els[i].classList.remove('focus');
+        }
+
+        function toBar() {
+            zone = 'bar';
+            clearFocus(bodyBox);
+            if (barNav.items.length) barNav.focus(barNav.index < 0 ? 0 : barNav.index, true);
+        }
+
+        function toContent() {
+            zone = contentZone;
+            clearFocus(bar);
+            if ((zone === 'text' || zone === 'error') && nav.items.length) {
+                nav.focus(nav.index < 0 ? 0 : nav.index, true);
+            }
+        }
+
         function buildBar() {
+            var prevIdx = barNav.index;
             bar.innerHTML = '';
             var defs = [
                 { label: '⬅ Назад', action: back },
@@ -1086,6 +1712,7 @@
                 { label: '⭐ Закладка', action: function () { toggleBookmark({ url: pageUrl, name: pageTitle }); } },
                 { label: '🏠 Домой', action: function () { Lampa.Activity.backward(); } }
             ];
+            var btns = [];
 
             for (var i = 0; i < defs.length; i++) {
                 (function (def) {
@@ -1095,17 +1722,22 @@
                     el.addEventListener('click', function () { def.action(); });
                     el.addEventListener('hover:enter', function () { def.action(); });
                     bar.appendChild(el);
+                    btns.push(el);
                 })(defs[i]);
             }
+
+            barNav = new IndexNav(btns, btns.length);
+            if (zone === 'bar') barNav.focus(prevIdx >= 0 ? prevIdx : 0, true);
         }
 
         function back() {
-            if (history.length) {
-                var prev = history.pop();
-                logDebug('Возврат в истории', { to: hostOf(prev.url), left: history.length - 1 });
+            if (pageHistory.length) {
+                var prev = pageHistory.pop();
+                logDebug('Возврат в истории', { to: hostOf(prev.url), left: pageHistory.length });
                 pageUrl = prev.url;
                 pageTitle = prev.title;
-                render();
+                if (titleEl) titleEl.textContent = pageTitle;
+                render(true);
                 return;
             }
             Lampa.Activity.backward();
@@ -1126,111 +1758,103 @@
         function goTo(link) {
             if (!link || !link.url) return;
             logInfo('Переход по ссылке', { title: link.title || hostOf(link.url), host: hostOf(link.url) });
-            history.push({ url: pageUrl, title: pageTitle });
+            pageHistory.push({ url: pageUrl, title: pageTitle });
             pageUrl = link.url;
             pageTitle = link.title || hostOf(link.url);
+            if (titleEl) titleEl.textContent = pageTitle;
             setSub(pageTitle);
             render(true);
         }
 
-        // ---- загрузка через цепочку прокси ----------------------------------
-        function loadPage(url, ok, fail) {
-            var queue = proxyQueue();
-            var tried = [];
+        function onFrameMessage(ev) {
+            if (destroyed || !ev || !ev.data) return;
+            if (frameEl && frameEl.contentWindow && ev.source !== frameEl.contentWindow) return;
 
-            function attempt(index) {
-                if (index >= queue.length) {
-                    return fail('Проверены: ' + (tried.join(', ') || '—') + '.');
-                }
-
-                var id = queue[index];
-                var label = id === 'custom' ? 'свой прокси' : (PROXIES[id] ? PROXIES[id].name : id);
-                var target = buildProxyUrl(id, url);
-                var started = Date.now();
-
-                logDebug('Загрузка через ' + label, { host: hostOf(url) });
-
-                httpGet(target, { timeout: 12000 }, function (err, status, text) {
-                    if (!err && status && status < 400 && text) {
-                        if (PROXIES[id]) proxyMemory = id;
-                        logInfo('Страница получена', {
-                            host: hostOf(url),
-                            via: label,
-                            status: status,
-                            bytes: text.length,
-                            ms: Date.now() - started
-                        });
-                        return ok(text, label);
-                    }
-
-                    logWarn('Загрузка не удалась через ' + label, {
-                        host: hostOf(url),
-                        status: status,
-                        error: err && err.message,
-                        ms: Date.now() - started
-                    });
-
-                    tried.push(label + (err ? ' (нет ответа)' : ' (' + status + ')'));
-                    attempt(index + 1);
-                });
+            if (ev.data.wapScrollState === frameToken) {
+                frameAtTop = !!ev.data.atTop;
+                return;
             }
 
-            attempt(0);
+            if (ev.data.wapNav === frameToken) {
+                var nextUrl = String(ev.data.url || '').trim();
+                if (!/^https?:\/\//i.test(nextUrl)) return;
+                goTo({ url: nextUrl, title: ev.data.title || hostOf(nextUrl) });
+            }
         }
 
         // ---- текстовый режим -------------------------------------------------
         function renderText() {
-            if (loading) return;
-            loading = true;
-            setSub('Загрузка: ' + hostOf(pageUrl));
-
+            abortActive();
+            var myGen = ++loadGen;
             var target = pageUrl;
 
+            contentZone = 'text';
+            if (zone !== 'bar') zone = 'text';
+            setSub('Загрузка: ' + hostOf(target));
+
+            textBox.innerHTML = '';
+            var waitEl = document.createElement('div');
+            waitEl.className = 'wap-notice';
+            waitEl.textContent = 'Загрузка: ' + hostOf(target) + '…';
+            textBox.appendChild(waitEl);
+            nav = new IndexNav([], 1);
+
             function fail(errText) {
-                logWarn('Страница не получена ни одним способом — показана подсказка', { host: hostOf(pageUrl), details: errText });
-                loading = false;
+                if (destroyed || myGen !== loadGen) return;
+                logWarn('Страница не получена ни одним способом — показана подсказка', { host: hostOf(target), details: errText });
+                contentZone = 'error';
+                if (zone !== 'bar') zone = 'error';
                 textBox.innerHTML = '';
 
                 var notice = document.createElement('div');
                 notice.className = 'wap-notice';
                 notice.innerHTML = '<b>' + esc(pageTitle) + '</b><br>' + esc(errText) + '<br><br>'
-                    + 'Проверены все способы загрузки. Можно открыть страницу во встроенном окне '
-                    + '(работает, если сайт разрешает встраивание) или выбрать другой прокси в настройках: '
-                    + 'Настройки → WAP-браузер → «Как получать страницы».';
+                    + 'Проверены все способы загрузки. Можно повторить попытку, открыть сайт во внешнем браузере '
+                    + 'или сменить способ загрузки в настройках: Настройки → WAP-браузер → «Как получать страницы».';
                 textBox.appendChild(notice);
-
-                var open = document.createElement('div');
-                open.className = 'wap-btn';
-                open.textContent = '🖼 Открыть во встроенном окне';
-                open.addEventListener('click', function () { switchMode(); });
-                textBox.appendChild(open);
 
                 var retry = document.createElement('div');
                 retry.className = 'wap-btn';
                 retry.textContent = '🔄 Попробовать снова';
                 retry.addEventListener('click', function () { renderText(); });
+                retry.addEventListener('hover:enter', function () { renderText(); });
                 textBox.appendChild(retry);
 
-                nav = new IndexNav([open, retry], 1);
-                nav.focus(0, true);
+                var ext = document.createElement('div');
+                ext.className = 'wap-btn';
+                ext.textContent = '🔗 Открыть во внешнем браузере';
+                ext.addEventListener('click', function () { openExternalUrl(pageUrl); });
+                ext.addEventListener('hover:enter', function () { openExternalUrl(pageUrl); });
+                textBox.appendChild(ext);
+
+                var direct = document.createElement('div');
+                direct.className = 'wap-btn';
+                direct.textContent = '🌐 Прямой iframe (если сайт разрешает встраивание)';
+                direct.addEventListener('click', function () { renderDirectFrame(); });
+                direct.addEventListener('hover:enter', function () { renderDirectFrame(); });
+                textBox.appendChild(direct);
+
+                nav = new IndexNav([retry, ext, direct], 1);
+                if (zone !== 'bar') nav.focus(0, true);
             }
 
-            function parseAndRender(raw) {
-                loading = false;
-                var parsed = parseResponse(raw, target);
+            function parseAndRender(raw, viaLabel, finalUrl) {
+                if (destroyed || myGen !== loadGen) return;
+                var base = finalUrl || target;
+                var parsed = parseResponse(raw, base);
 
                 if (!parsed.title) parsed.title = pageTitle;
                 if (parsed.title && parsed.title.length < 120) {
                     pageTitle = parsed.title;
-                    setSub(pageTitle);
                     if (titleEl) titleEl.textContent = pageTitle;
                 }
+                setSub(hostOf(base) + (viaLabel ? (' · ' + viaLabel) : ''));
                 _this.activity.title = pageTitle;
 
                 textBox.innerHTML = '';
+                textBox.scrollTop = 0;
                 var items = [];
 
-                // текст и ссылки вперемешку: ссылки — отдельными пунктами в конце блока
                 var blocks = parsed.blocks.slice(0, 260);
                 var links = parsed.links.slice(0, 60);
                 var linkShown = 0;
@@ -1243,12 +1867,7 @@
                         continue; // ссылки выводим отдельным списком ниже
                     }
 
-                    var el;
-                    if (b.type === 'h') {
-                        el = document.createElement('h3');
-                    } else {
-                        el = document.createElement('p');
-                    }
+                    var el = b.type === 'h' ? document.createElement('h3') : document.createElement('p');
                     el.textContent = b.text;
                     textBox.appendChild(el);
                 }
@@ -1295,10 +1914,10 @@
                 }
 
                 nav = new IndexNav(items, 1);
-                if (items.length) nav.focus(0, true);
+                if (zone !== 'bar' && items.length) nav.focus(0, true);
 
                 logInfo('Страница разобрана', {
-                    host: hostOf(pageUrl),
+                    host: hostOf(base),
                     title: pageTitle,
                     blocks: parsed.blocks.length,
                     links: links.length,
@@ -1308,39 +1927,173 @@
                 window.__wap_links__ = linkAt;
             }
 
-            loadPage(target, parseAndRender, function (details) {
+            activeReq = fetchThroughChain(target, parseAndRender, function (details) {
                 fail('Не удалось получить страницу. ' + details);
             });
         }
 
-        // ---- встроенное окно --------------------------------------------------
+        // ---- безопасное встроенное окно (через srcdoc, без ERR_BLOCKED_BY_RESPONSE)
+        function writeFrameDocument(iframe, docHtml) {
+            if ('srcdoc' in iframe) {
+                iframe.setAttribute('sandbox', 'allow-scripts allow-forms');
+                iframe.removeAttribute('src');
+                iframe.srcdoc = docHtml;
+                return;
+            }
+
+            // Fallback для старых Smart TV браузеров без поддержки srcdoc
+            iframe.removeAttribute('sandbox');
+            iframe.src = 'about:blank';
+            setTimeout(function () {
+                if (destroyed) return;
+                try {
+                    var doc = iframe.contentDocument || (iframe.contentWindow && iframe.contentWindow.document);
+                    if (doc) {
+                        doc.open();
+                        doc.write(docHtml);
+                        doc.close();
+                    }
+                } catch (e) {
+                    logWarn('Не удалось записать документ во встроенное окно', { error: e.message });
+                }
+            }, 30);
+        }
+
         function renderFrame() {
+            abortActive();
+            var myGen = ++loadGen;
+            var target = pageUrl;
+
+            frameAtTop = true;
+            contentZone = 'frame';
+            if (zone !== 'bar') zone = 'frame';
+
             bodyBox.innerHTML = '';
             textBox.style.display = 'none';
 
-            if (!frameEl) {
-                frameEl = document.createElement('iframe');
-                frameEl.className = 'wap-frame';
-                frameEl.setAttribute('referrerpolicy', 'no-referrer');
-                frameEl.setAttribute('allow', 'fullscreen');
-            } else if (frameEl.parentNode) {
-                frameEl.parentNode.removeChild(frameEl);
-            }
+            var waitEl = document.createElement('div');
+            waitEl.className = 'wap-notice';
+            waitEl.textContent = 'Загрузка встроенного окна: ' + hostOf(target) + '…';
+            bodyBox.appendChild(waitEl);
+            setSub('Загрузка окна: ' + hostOf(target));
 
+            activeReq = fetchThroughChain(
+                target,
+                function (raw, viaLabel, finalUrl) {
+                    if (destroyed || myGen !== loadGen) return;
+
+                    var base = finalUrl || target;
+                    var titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(raw);
+                    if (titleMatch) {
+                        var t = stripTags(titleMatch[1]).substring(0, 120);
+                        if (t) {
+                            pageTitle = t;
+                            if (titleEl) titleEl.textContent = pageTitle;
+                            _this.activity.title = pageTitle;
+                        }
+                    }
+
+                    var docHtml = prepareFrameHtml(raw, base, pageTitle, frameToken);
+
+                    bodyBox.innerHTML = '';
+                    frameEl = document.createElement('iframe');
+                    frameEl.className = 'wap-frame';
+                    frameEl.setAttribute('referrerpolicy', 'no-referrer');
+                    bodyBox.appendChild(frameEl);
+                    writeFrameDocument(frameEl, docHtml);
+
+                    logInfo('Встроенное окно (srcdoc)', { host: hostOf(base), via: viaLabel, bytes: docHtml.length });
+                    setSub(hostOf(base) + ' · встроенное окно (' + viaLabel + ') · OK — меню');
+                },
+                function (details) {
+                    if (destroyed || myGen !== loadGen) return;
+                    logWarn('Встроенное окно не загрузилось', { host: hostOf(target), details: details });
+                    contentZone = 'error';
+                    if (zone !== 'bar') zone = 'error';
+                    bodyBox.innerHTML = '';
+
+                    var notice = document.createElement('div');
+                    notice.className = 'wap-notice';
+                    notice.innerHTML = '<b>' + esc(pageTitle) + '</b><br>'
+                        + 'Не удалось получить страницу для встроенного окна. ' + esc(details) + '<br><br>'
+                        + 'Напрямую большинство сайтов запрещают встраивание (ошибка ERR_BLOCKED_BY_RESPONSE), '
+                        + 'поэтому страница загружается через прокси. Попробуйте повторить, сменить прокси '
+                        + 'в настройках или открыть сайт во внешнем браузере.';
+                    bodyBox.appendChild(notice);
+
+                    var retry = document.createElement('div');
+                    retry.className = 'wap-btn';
+                    retry.textContent = '🔄 Попробовать снова';
+                    retry.addEventListener('click', function () { renderFrame(); });
+                    retry.addEventListener('hover:enter', function () { renderFrame(); });
+                    bodyBox.appendChild(retry);
+
+                    var toText = document.createElement('div');
+                    toText.className = 'wap-btn';
+                    toText.textContent = '📄 Открыть текстовым режимом';
+                    toText.addEventListener('click', function () {
+                        currentMode = 'text';
+                        buildBar();
+                        render(true);
+                    });
+                    toText.addEventListener('hover:enter', function () {
+                        currentMode = 'text';
+                        buildBar();
+                        render(true);
+                    });
+                    bodyBox.appendChild(toText);
+
+                    var ext = document.createElement('div');
+                    ext.className = 'wap-btn';
+                    ext.textContent = '🔗 Открыть во внешнем браузере';
+                    ext.addEventListener('click', function () { openExternalUrl(pageUrl); });
+                    ext.addEventListener('hover:enter', function () { openExternalUrl(pageUrl); });
+                    bodyBox.appendChild(ext);
+
+                    var direct = document.createElement('div');
+                    direct.className = 'wap-btn';
+                    direct.textContent = '🌐 Прямой iframe (только для сайтов без X-Frame-Options)';
+                    direct.addEventListener('click', function () { renderDirectFrame(); });
+                    direct.addEventListener('hover:enter', function () { renderDirectFrame(); });
+                    bodyBox.appendChild(direct);
+
+                    nav = new IndexNav([retry, toText, ext, direct], 1);
+                    if (zone !== 'bar') nav.focus(0, true);
+                }
+            );
+        }
+
+        // ---- явный прямой iframe (только по запросу пользователя) ------------
+        function renderDirectFrame() {
+            abortActive();
+            ++loadGen;
+            currentMode = 'frame';
+            contentZone = 'frame';
+            if (zone !== 'bar') zone = 'frame';
+            buildBar();
+
+            bodyBox.innerHTML = '';
+            textBox.style.display = 'none';
+
+            frameEl = document.createElement('iframe');
+            frameEl.className = 'wap-frame';
+            frameEl.setAttribute('referrerpolicy', 'no-referrer');
+            frameEl.setAttribute('allow', 'fullscreen');
             frameEl.src = pageUrl;
-            logInfo('Встроенное окно', { host: hostOf(pageUrl) });
+
+            logInfo('Прямой iframe (по запросу)', { host: hostOf(pageUrl) });
             bodyBox.appendChild(frameEl);
-            setSub(hostOf(pageUrl) + ' · встроенное окно · если пусто — сайт запрещает встраивание, нажмите «📄 Текст»');
+            setSub(hostOf(pageUrl) + ' · прямой iframe · если ERR_BLOCKED_BY_RESPONSE — нажмите «📄 Текст»');
         }
 
         function render(force) {
             if (currentMode === 'frame') {
                 renderFrame();
-                zone = 'frame';
                 return;
             }
 
-            zone = 'text';
+            contentZone = 'text';
+            if (zone !== 'bar') zone = 'text';
             textBox.style.display = '';
             bodyBox.innerHTML = '';
             bodyBox.appendChild(textBox);
@@ -1351,30 +2104,58 @@
         function controller() {
             return {
                 toggle: function () {
-                    if (zone === 'text' && nav.items.length) nav.focus(nav.index < 0 ? 0 : nav.index, true);
+                    if (zone === 'bar' && barNav.items.length) {
+                        barNav.focus(barNav.index < 0 ? 0 : barNav.index, true);
+                    } else if ((zone === 'text' || zone === 'error') && nav.items.length) {
+                        nav.focus(nav.index < 0 ? 0 : nav.index, true);
+                    }
                 },
                 update: function () {},
                 up: function () {
-                    if (zone === 'frame') { scrollFrame(-1); return; }
-                    if (nav.move('up') < 0) scrollBy(-120);
+                    if (zone === 'bar') return;
+                    if (zone === 'frame') {
+                        if (frameAtTop) { toBar(); return; }
+                        scrollFrame(-1);
+                        return;
+                    }
+                    if (nav.move('up') >= 0) return;
+                    if (zone === 'text' && textBox.scrollTop > 5) {
+                        scrollBy(-140);
+                        return;
+                    }
+                    toBar();
                 },
                 down: function () {
+                    if (zone === 'bar') { toContent(); return; }
                     if (zone === 'frame') { scrollFrame(1); return; }
-                    if (nav.move('down') < 0) scrollBy(120);
+                    if (nav.move('down') < 0 && zone === 'text') scrollBy(140);
                 },
                 left: function () {
-                    if (zone === 'text') scrollBy(-120);
+                    if (zone === 'bar') { barNav.move('left'); return; }
+                    if (zone === 'frame') { toBar(); return; }
+                    if (zone === 'text') {
+                        if (textBox.scrollTop > 5) scrollBy(-180);
+                        else toBar();
+                    }
                 },
                 right: function () {
-                    if (zone === 'text') scrollBy(120);
+                    if (zone === 'bar') { barNav.move('right'); return; }
+                    if (zone === 'frame') { toBar(); return; }
+                    if (zone === 'text') scrollBy(180);
                 },
                 enter: function () {
+                    if (zone === 'bar') {
+                        var b = barNav.current();
+                        if (b) b.click();
+                        return;
+                    }
                     if (zone === 'frame') { openInFrameMenu(); return; }
                     var el = nav.current();
                     if (el) el.click();
                 },
                 long: function () {
-                    if (zone === 'frame') return openInFrameMenu();
+                    if (zone === 'frame' || zone === 'bar') return openInFrameMenu();
+                    if (zone !== 'text') return;
                     var el = nav.current();
                     if (!el) return;
                     var link = null;
@@ -1389,27 +2170,28 @@
                             items: [
                                 { title: '▶ Открыть', action: 'open' },
                                 { title: '🖼 Открыть во встроенном окне', action: 'frame' },
-                                { title: '⭐ В закладки', action: 'mark' }
+                                { title: '⭐ В закладки', action: 'mark' },
+                                { title: '🔗 Открыть во внешнем браузере', action: 'external' }
                             ],
                             onSelect: function (item) {
                                 if (item.action === 'open') goTo(link);
                                 if (item.action === 'frame') {
-                                    var save = currentMode;
                                     currentMode = 'frame';
-                                    history.push({ url: pageUrl, title: pageTitle });
-                                    pageUrl = link.url;
-                                    pageTitle = link.title || hostOf(link.url);
-                                    render(true);
-                                    currentMode = save === 'frame' ? 'text' : currentMode;
+                                    buildBar();
+                                    goTo(link);
                                 }
                                 if (item.action === 'mark') toggleBookmark({ url: link.url, name: link.title });
+                                if (item.action === 'external') openExternalUrl(link.url);
                                 try { Lampa.Controller.toggle(SCREEN_PAGE); } catch (e) {}
                             },
                             onBack: function () { try { Lampa.Controller.toggle(SCREEN_PAGE); } catch (e) {} }
                         });
                     } catch (e) { noty('Меню недоступно'); }
                 },
-                back: function () { back(); }
+                back: function () {
+                    if (zone === 'bar' && contentZone === 'frame') { toContent(); return; }
+                    back();
+                }
             };
         }
 
@@ -1418,10 +2200,14 @@
         }
 
         function scrollFrame(dir) {
+            if (dir > 0) frameAtTop = false;
             try {
-                frameEl.contentWindow.scrollBy(0, dir * 150);
+                if (frameEl && frameEl.contentWindow) {
+                    frameEl.contentWindow.postMessage({ wapScroll: frameToken, dy: dir * 160 }, '*');
+                    try { frameEl.contentWindow.scrollBy(0, dir * 160); } catch (e2) {}
+                }
             } catch (e) {
-                scrollBy(dir * 150);
+                scrollBy(dir * 160);
             }
         }
 
@@ -1429,19 +2215,23 @@
             try {
                 var items = [
                     { title: '🔄 Обновить', action: 'reload' },
-                    { title: '📄 Текстовый режим', action: 'text' },
+                    { title: currentMode === 'frame' ? '📄 Текстовый режим' : '🖼 Встроенное окно', action: 'switch' },
                     { title: '⭐ В закладки', action: 'mark' },
-                    { title: '🌐 Открыть адрес…', action: 'url' }
+                    { title: '🌐 Открыть адрес…', action: 'url' },
+                    { title: '🔗 Открыть во внешнем браузере', action: 'external' },
+                    { title: '⚡ Прямой iframe (без прокси)', action: 'direct' }
                 ];
 
                 Lampa.Select.show({
                     title: pageTitle,
                     items: items,
                     onSelect: function (item) {
-                        if (item.action === 'reload') renderFrame();
-                        if (item.action === 'text') { currentMode = 'text'; buildBar(); render(true); }
+                        if (item.action === 'reload') render(true);
+                        if (item.action === 'switch') switchMode();
                         if (item.action === 'mark') toggleBookmark({ url: pageUrl, name: pageTitle });
                         if (item.action === 'url') askUrl();
+                        if (item.action === 'external') openExternalUrl(pageUrl);
+                        if (item.action === 'direct') renderDirectFrame();
                         try { Lampa.Controller.toggle(SCREEN_PAGE); } catch (e) {}
                     },
                     onBack: function () { try { Lampa.Controller.toggle(SCREEN_PAGE); } catch (e) {} }
@@ -1455,9 +2245,10 @@
                     if (!value) return;
                     var u = String(value).trim();
                     if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
-                    history.push({ url: pageUrl, title: pageTitle });
+                    pageHistory.push({ url: pageUrl, title: pageTitle });
                     pageUrl = u;
                     pageTitle = hostOf(u);
+                    if (titleEl) titleEl.textContent = pageTitle;
                     render(true);
                 });
             } catch (e) {}
@@ -1492,7 +2283,9 @@
             html.appendChild(bar);
             html.appendChild(bodyBox);
 
-            render();
+            window.addEventListener('message', onFrameMessage, false);
+
+            render(true);
 
             _this.activity.loader(false);
             _this.activity.toggle();
@@ -1516,7 +2309,11 @@
         this.stop = function () { unbindDigits(); };
         this.render = function (js) { return js ? html : (window.$ ? $(html) : html); };
         this.destroy = function () {
+            destroyed = true;
+            abortActive();
             unbindDigits();
+            window.removeEventListener('message', onFrameMessage, false);
+            window.__wap_links__ = null;
             if (frameEl && frameEl.parentNode) frameEl.parentNode.removeChild(frameEl);
             if (html.parentNode) html.parentNode.removeChild(html);
         };
@@ -1557,14 +2354,14 @@
                 type: 'select',
                 values: {
                     text: '📄 Текстом — быстро и без мусора',
-                    frame: '🖼 Встроенное окно — как есть',
+                    frame: '🖼 Встроенное окно — в песочнице без ERR_BLOCKED_BY_RESPONSE',
                     ask: '❓ Спрашивать каждый раз'
                 },
                 'default': 'text'
             },
             field: {
                 name: 'Режим по умолчанию',
-                description: 'Текстовый режим превращает страницу в аккуратный текст со ссылками под номерами'
+                description: 'Оба режима загружают страницы безопасно без ошибки ERR_BLOCKED_BY_RESPONSE'
             }
         });
 
@@ -1575,7 +2372,9 @@
                 type: 'select',
                 values: {
                     auto: '🤖 Авто — пробовать по очереди (советуем)',
+                    'native': '📱 Android (напрямую через Lampa)',
                     allorigins: 'AllOrigins',
+                    corslol: 'CORS.lol',
                     codetabs: 'CodeTabs',
                     jina: 'Jina Reader',
                     direct: 'Напрямую, без прокси',
@@ -1585,9 +2384,10 @@
             },
             field: {
                 name: 'Как получать страницы',
-                description: 'Сайты не отдают текст напрямую (CORS). «Авто» сам подберёт рабочий прокси'
+                description: 'На Android сначала пробуется нативный запрос, иначе — цепочка CORS-прокси'
             },
             onChange: function (value) {
+                proxyMemory = '';
                 logInfo('Способ получения страниц: ' + value);
             }
         });
@@ -1644,36 +2444,22 @@
 
     function testConnection() {
         var url = 'https://example.com';
-        var tried = [];
         var queue = proxyQueue();
 
         logInfo('Проверка подключения', { queue: queue.join(' → ') });
         noty('Проверяю подключение…');
 
-        function attempt(index) {
-            if (index >= queue.length) {
-                logError('Проверка подключения: ни один способ не сработал', { tried: tried });
-                noty('Не получилось: ' + tried.join(', ') + '. Проверьте интернет или смените прокси');
-                return;
+        fetchThroughChain(
+            url,
+            function (text, label) {
+                logInfo('Проверка подключения: работает ' + label, { bytes: text.length });
+                noty('Работает: ' + label);
+            },
+            function (details) {
+                logError('Проверка подключения: ни один способ не сработал', { details: details });
+                noty('Не получилось. ' + details + ' Проверьте интернет или смените прокси');
             }
-
-            var id = queue[index];
-            var label = id === 'custom' ? 'свой прокси' : (PROXIES[id] ? PROXIES[id].name : id);
-
-            httpGet(buildProxyUrl(id, url), { timeout: 10000 }, function (err, status, text) {
-                if (!err && status && status < 400 && text) {
-                    if (PROXIES[id]) proxyMemory = id;
-                    logInfo('Проверка подключения: работает ' + label, { status: status, bytes: text.length });
-                    noty('Работает: ' + label);
-                    return;
-                }
-                logWarn('Проверка подключения: не сработал ' + label, { status: status, error: err && err.message });
-                tried.push(label);
-                attempt(index + 1);
-            });
-        }
-
-        attempt(0);
+        );
     }
 
     function openWap(tab) {
@@ -1719,7 +2505,7 @@
                 type: 'other',
                 version: PLUGIN_VERSION,
                 name: 'WAP Browser',
-                description: 'Браузер лёгких сайтов для пульта: текст, ссылки под номерами, закладки'
+                description: 'Браузер лёгких сайтов для пульта: текст, безопасное окно без ERR_BLOCKED_BY_RESPONSE, закладки'
             };
         }
 
@@ -1747,6 +2533,7 @@
             version: PLUGIN_VERSION,
             mode: mode(),
             proxy: proxyMode(),
+            androidNative: hasAndroidNative(),
             bookmarks: bookmarks().length
         });
     }
@@ -1757,6 +2544,8 @@
         sites: topSites,
         open: openWap,
         parse: parseResponse,
+        prepareFrame: prepareFrameHtml,
+        proxies: PROXIES,
         toggleBookmark: toggleBookmark,
         bookmarks: bookmarks
     };
