@@ -27,7 +27,7 @@
 ### 3. Ladd Themes (`ladd/themes.js`, v3.1.0)
 - **Назначение**: Радикальная переработка интерфейса Lampa с реальными DOM-оболочками — **50 уникальных тем**.
 - **Категории**:
-  - **Winamp & Ретро (10)**: Winamp 2.9 Classic, MMD3 Chrome, Bio-Alien, Walkman TPS-L2, Видеосалон 1991, Game Boy DMG-01, Sony Trinitron CRT, iPod Classic 2004, Pip-Boy 3000 (вкладки STAT/INV/DATA/MAP/RADIO и переключатель Зелёный/Янтарный фосфор), Akai MPC Studio.
+  - **Winamp & Ретро (10)**: **Winamp 2.9 Classic** (полноэкранный интерфейс плеера: главное окно с LCD и перемоткой фильмов/категорий, эквалайзер-радио, плейлист с мини-постерами), MMD3 Chrome, Bio-Alien, Walkman TPS-L2, Видеосалон 1991, Game Boy DMG-01, Sony Trinitron CRT, iPod Classic 2004, Pip-Boy 3000 (вкладки STAT/INV/DATA/MAP/RADIO и переключатель Зелёный/Янтарный фосфор), Akai MPC Studio.
   - **Другие приложения (12)**: Netflix Cinema, Spotify Stage (нижний плеер с живым радио), YouTube Dark (строка поиска и прогресс), Steam Big Picture, PlayStation 5 XMB, Nintendo Switch, macOS Aqua Glass (строка меню + нижний Dock), Windows 98 Classic (панель задач и рабочее меню «Пуск»), Discord Nitro, Telegram Night, Apple TV+ Spatial, TikTok Neon Split.
   - **Кибер & Sci-Fi (9)**: Cyberpunk Netrunner, Matrix Code Rain (терминал 1999 года с файлами `.DAT` и командной строкой), NASA Mission Control, Starfleet LCARS, Steampunk Brasswork, Arrakis Spice Sand, AutoCAD Blueprint, Outrun Synthwave 84, Aperture Science Lab.
   - **Арт & Бумага (10)**: Polaroid Instax, Manga / Comic Ink, Art Deco 1925, Ukiyo-e Woodblock, The Cinema Times, Gothic Stained Glass, Arcane Tarot Deck, Bauhaus 1923, Aquarelle Canvas, Bistro Chalkboard.
