@@ -1,15 +1,15 @@
 /**
- * Мобильный телефон + WAP-браузер для Lampa (v2.0.0)
+ * Телефон / Планшет + WAP-браузер для Lampa (v2.1.0)
  *
- * • Лаунчер в стиле старого кнопочного телефона (экран со статус-баром,
- *   обоями/темами, меню 3×3, софт-клавишами и управлением с пульта + цифры 1–9).
- * • Стандартные приложения телефона: Калькулятор, Заметки, Секундомер,
- *   Календарь, Экран-фонарик, Темы и инфо.
- * • Вкладка «Игры» — интеграция всех 20 игр из плагина Games20 (ladd/games.js)
- *   с отображением рекордов и автоподгрузкой модуля при первом запуске.
- * • Встроенный WAP-браузер: 28 живых классических WAP-сайтов с картинками,
- *   GIF-анимациями, Java-играми, порталами, рабочими зеркалами и переработанными
- *   закладками в безопасном srcdoc-окне без ошибки net::ERR_BLOCKED_BY_RESPONSE.
+ * • Автоопределение устройства при открытии: на вертикальных экранах
+ *   открывается вертикальный смартфон, на горизонтальных (ТВ, монитор, планшет) —
+ *   широкий горизонтальный дисплей планшета.
+ * • Раздельные настройки оформления: «Цветовые темы» (6 палитр) и
+ *   «Устройства» (Авто, Планшет, Смартфон, Кнопочный ретро, КПК / Palmtop).
+ * • Закладки WAP-браузера работают прямо внутри интерфейса телефона/планшета
+ *   (добавление, редактирование, переименование, зеркала, сортировка, удаление).
+ * • Стандартные приложения: WAP-браузер, Закладки, Игры (все 20 игр Games20),
+ *   Калькулятор, Заметки, Секундомер, Календарь, Фонарик, Темы и устройства.
  */
 (function () {
     'use strict';
@@ -17,7 +17,7 @@
     if (window.__lampa_wap_plugin__) return;
     window.__lampa_wap_plugin__ = true;
 
-    var PLUGIN_VERSION = '2.0.0';
+    var PLUGIN_VERSION = '2.1.0';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -72,6 +72,7 @@
         proxyCustom: 'wap_proxy_custom',
         start: 'wap_start',
         theme: 'wap_phone_theme',
+        device: 'wap_phone_device',
         carrier: 'wap_phone_carrier',
         notes: 'wap_phone_notes',
         gamesRecords: 'games20_records'
@@ -119,12 +120,53 @@
         { id: 'guess',     title: 'Угадай число',    emoji: '🔮', desc: 'угадай за минимум попыток' }
     ];
 
+    // Цветовые темы (независимы от выбранного устройства/корпуса)
     var PHONE_THEMES = [
-        { id: 'nokia',   name: 'Nokia Blue (S40)',    emoji: '💙', desc: 'классический синий градиент 2006' },
-        { id: 'walkman', name: 'Walkman Orange',      emoji: '🧡', desc: 'чёрно-оранжевый стиль Sony Ericsson' },
-        { id: 'matrix',  name: 'Матрица LCD',         emoji: '💚', desc: 'монохромный зелёный экран' },
-        { id: 'silver',  name: 'Металлик Графит',     emoji: '🩶', desc: 'строгий тёмно-серый корпус' },
-        { id: 'sunset',  name: 'Закат 2007',          emoji: '💜', desc: 'фиолетово-малиновые обои' }
+        { id: 'nokia',   name: 'Классический синий',  emoji: '💙', desc: 'глубокий синий градиент и голубой акцент' },
+        { id: 'walkman', name: 'Оранжевый неон',      emoji: '🧡', desc: 'тёмный уголь и яркий янтарно-оранжевый' },
+        { id: 'matrix',  name: 'Зелёная матрица',     emoji: '💚', desc: 'тёмно-изумрудный экран и неоновый зелёный' },
+        { id: 'silver',  name: 'Графит / Серебро',    emoji: '🩶', desc: 'строгий тёмно-серый металлик' },
+        { id: 'sunset',  name: 'Закат / Фиолетовый',  emoji: '💜', desc: 'фиолетово-малиновый градиент' },
+        { id: 'light',   name: 'Светлый дневной',     emoji: '🤍', desc: 'чистый светлый экран для дневного режима' }
+    ];
+
+    // Корпуса / типы устройств (независимы от цветовой темы)
+    var PHONE_DEVICES = [
+        {
+            id: 'auto',
+            name: 'Авто по экрану',
+            emoji: '📐',
+            orientation: 'auto',
+            desc: 'вертикальный смартфон на портретных экранах, планшет на горизонтальных'
+        },
+        {
+            id: 'tablet',
+            name: 'Планшет (горизонтальный)',
+            emoji: '📟',
+            orientation: 'landscape',
+            desc: 'широкий горизонтальный дисплей, тонкие рамки, сетка 5×2 и 2 колонки'
+        },
+        {
+            id: 'smartphone',
+            name: 'Смартфон (вертикальный)',
+            emoji: '📱',
+            orientation: 'portrait',
+            desc: 'современный вертикальный корпус с островком камеры и полосой жестов'
+        },
+        {
+            id: 'nokia',
+            name: 'Кнопочный ретро (вертикальный)',
+            emoji: '☎️',
+            orientation: 'portrait',
+            desc: 'классический корпус 2006 года: динамик, LED и зелёная/красная клавиши'
+        },
+        {
+            id: 'cyber',
+            name: 'КПК / Palmtop (горизонтальный)',
+            emoji: '💻',
+            orientation: 'landscape',
+            desc: 'широкий ретро-КПК с металлическими рамками и индикатором сети'
+        }
     ];
 
     // =========================================================================
@@ -484,6 +526,57 @@
 
     function setPhoneTheme(id) {
         save(K.theme, id);
+    }
+
+    function detectAutoDevice() {
+        var w = 0;
+        var h = 0;
+        try {
+            w = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 0;
+            h = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
+        } catch (e) {}
+
+        if (w > 0 && h > 0) {
+            return (h > w) ? 'smartphone' : 'tablet';
+        }
+
+        try {
+            if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.screen === 'function') {
+                if (Lampa.Platform.screen('mobile')) return 'smartphone';
+            }
+        } catch (e2) {}
+
+        return 'tablet';
+    }
+
+    function phoneDevice() {
+        var v = store(K.device, 'auto');
+        for (var i = 0; i < PHONE_DEVICES.length; i++) {
+            if (PHONE_DEVICES[i].id === v) return v;
+        }
+        return 'auto';
+    }
+
+    function setPhoneDevice(id) {
+        save(K.device, id);
+    }
+
+    function resolvedDevice() {
+        var pref = phoneDevice();
+        return pref === 'auto' ? detectAutoDevice() : pref;
+    }
+
+    function isHorizontalDevice(devId) {
+        var d = devId || resolvedDevice();
+        return d === 'tablet' || d === 'cyber';
+    }
+
+    function deviceLabel(devId) {
+        var target = devId || resolvedDevice();
+        for (var i = 0; i < PHONE_DEVICES.length; i++) {
+            if (PHONE_DEVICES[i].id === target) return PHONE_DEVICES[i].name;
+        }
+        return target;
     }
 
     function phoneCarrier() {
@@ -1477,19 +1570,56 @@
             '.wap-btn.focus{background:rgba(255,255,255,0.2);border-color:var(--wap-accent,#fff)}',
             '.wap-err-actions{display:flex;flex-direction:column;gap:0.4em;max-width:34em}',
 
-            /* ── Оболочка мобильного телефона (Launcher) ── */
-            '.wph-wrap{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;padding:0.8em 1.2em;overflow:hidden}',
-            '.wph-chassis{display:flex;flex-direction:column;width:min(36em,94vw);height:min(92vh,46em);max-height:100%;',
+            /* ── Оболочка устройства (Устройства: Планшет / Смартфон / Кнопочный / КПК) ── */
+            '.wph-wrap{display:flex;align-items:center;justify-content:center;width:100%;height:100%;box-sizing:border-box;padding:0.75em 1.1em;overflow:hidden}',
+            '.wph-chassis{display:flex;flex-direction:column;width:min(31em,94vw);height:min(92vh,47em);max-height:100%;',
             '  background:linear-gradient(165deg,#2b303a 0%,#181b22 48%,#111319 100%);',
-            '  border-radius:2em;padding:0.75em 0.9em 0.7em;box-sizing:border-box;',
-            '  border:0.14em solid rgba(255,255,255,0.16);box-shadow:0 1.4em 3.6em rgba(0,0,0,0.65),inset 0 0.08em 0 rgba(255,255,255,0.2)}',
-            '.wph-top{display:flex;align-items:center;justify-content:center;gap:0.8em;padding:0.1em 0 0.55em;position:relative}',
+            '  border-radius:2em;padding:0.75em 0.85em 0.65em;box-sizing:border-box;',
+            '  border:0.14em solid rgba(255,255,255,0.16);box-shadow:0 1.4em 3.6em rgba(0,0,0,0.65),inset 0 0.08em 0 rgba(255,255,255,0.2);',
+            '  transition:width 0.2s ease,height 0.2s ease,border-radius 0.2s ease}',
+
+            /* Горизонтальный планшет */
+            '.wph-chassis[data-device="tablet"]{flex-direction:row;align-items:stretch;width:min(62em,95vw);height:min(88vh,40em);',
+            '  border-radius:1.65em;padding:0.7em 0.9em;background:linear-gradient(145deg,#22262e 0%,#14171d 55%,#0e1015 100%)}',
+            '.wph-chassis[data-device="tablet"] .wph-top{flex-direction:column;justify-content:center;padding:0 0.6em 0 0.1em;gap:0.7em}',
+            '.wph-chassis[data-device="tablet"] .wph-speaker{width:0.55em;height:0.55em;border-radius:50%;background:radial-gradient(circle,#38bdf8 15%,#0b1320 65%)}',
+            '.wph-chassis[data-device="tablet"] .wph-led{display:none}',
+            '.wph-chassis[data-device="tablet"] .wph-brand{display:none}',
+            '.wph-chassis[data-device="tablet"] .wph-hwbar{flex-direction:column;justify-content:center;padding:0 0.1em 0 0.6em;gap:0.5em}',
+            '.wph-chassis[data-device="tablet"] .wph-hw-call,.wph-chassis[data-device="tablet"] .wph-hw-end{display:none}',
+            '.wph-chassis[data-device="tablet"] .wph-hw-dpad{width:0.35em;height:4.4em;padding:0;border-radius:0.4em;font-size:0;background:rgba(255,255,255,0.25);border:0}',
+
+            /* Горизонтальный КПК / Palmtop */
+            '.wph-chassis[data-device="cyber"]{flex-direction:row;align-items:stretch;width:min(58em,95vw);height:min(86vh,39em);',
+            '  border-radius:1.25em;padding:0.75em 0.95em;background:linear-gradient(150deg,#3d4452 0%,#242934 52%,#171b22 100%);',
+            '  border-color:rgba(148,163,184,0.35)}',
+            '.wph-chassis[data-device="cyber"] .wph-top{flex-direction:column;justify-content:space-between;padding:0.5em 0.65em 0.5em 0.1em}',
+            '.wph-chassis[data-device="cyber"] .wph-speaker{width:0.38em;height:3.8em;border-radius:0.25em}',
+            '.wph-chassis[data-device="cyber"] .wph-brand{position:static;writing-mode:vertical-rl;transform:rotate(180deg);letter-spacing:0.24em}',
+            '.wph-chassis[data-device="cyber"] .wph-hwbar{flex-direction:column;justify-content:center;padding:0 0.1em 0 0.65em;gap:0.75em}',
+            '.wph-chassis[data-device="cyber"] .wph-hw-call,.wph-chassis[data-device="cyber"] .wph-hw-end{width:0.65em;height:2.2em}',
+            '.wph-chassis[data-device="cyber"] .wph-hw-dpad{padding:0.55em 0.32em;border-radius:0.8em;font-size:0.65em;writing-mode:vertical-rl}',
+
+            /* Современный вертикальный смартфон */
+            '.wph-chassis[data-device="smartphone"]{width:min(28.5em,94vw);height:min(92vh,48em);border-radius:2.35em;padding:0.65em 0.65em 0.55em;',
+            '  background:linear-gradient(170deg,#1e222b 0%,#12151c 60%,#0c0e13 100%)}',
+            '.wph-chassis[data-device="smartphone"] .wph-top{padding:0.15em 0 0.45em}',
+            '.wph-chassis[data-device="smartphone"] .wph-led,.wph-chassis[data-device="smartphone"] .wph-brand{display:none}',
+            '.wph-chassis[data-device="smartphone"] .wph-speaker{width:4.4em;height:0.68em;border-radius:1em;background:#05070b;border-color:rgba(255,255,255,0.08)}',
+            '.wph-chassis[data-device="smartphone"] .wph-hwbar{justify-content:center;padding:0.45em 0 0.08em}',
+            '.wph-chassis[data-device="smartphone"] .wph-hw-call,.wph-chassis[data-device="smartphone"] .wph-hw-end{display:none}',
+            '.wph-chassis[data-device="smartphone"] .wph-hw-dpad{width:6.8em;height:0.3em;padding:0;font-size:0;border:0;background:rgba(255,255,255,0.38)}',
+
+            /* Классический кнопочный ретро-телефон */
+            '.wph-chassis[data-device="nokia"]{width:min(32em,94vw);height:min(92vh,46em);border-radius:2em;padding:0.75em 0.9em 0.7em}',
+
+            '.wph-top{display:flex;align-items:center;justify-content:center;gap:0.8em;padding:0.1em 0 0.55em;position:relative;flex-shrink:0}',
             '.wph-led{width:0.45em;height:0.45em;border-radius:50%;background:#4ee1a0;box-shadow:0 0 0.6em #4ee1a0}',
             '.wph-speaker{width:5.4em;height:0.38em;border-radius:0.3em;background:rgba(0,0,0,0.6);border:0.06em solid rgba(255,255,255,0.12)}',
             '.wph-brand{font-size:0.68em;letter-spacing:0.22em;text-transform:uppercase;opacity:0.55;font-weight:700;position:absolute;right:0.6em}',
 
-            /* ── LCD-экран и темы ── */
-            '.wph-lcd{display:flex;flex-direction:column;flex:1;min-height:0;border-radius:1.05em;overflow:hidden;',
+            /* ── LCD-экран и Цветовые темы (независимы от устройства) ── */
+            '.wph-lcd{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;border-radius:1.05em;overflow:hidden;',
             '  border:0.16em solid rgba(0,0,0,0.65);box-shadow:inset 0 0 1.2em rgba(0,0,0,0.45);position:relative;color:#fff;',
             '  --wph-accent:#5ec8ff;--wph-card:rgba(255,255,255,0.1);--wph-card-focus:rgba(94,200,255,0.28)}',
             '.wph-lcd[data-theme="nokia"]{background:linear-gradient(175deg,#13427e 0%,#0b2852 52%,#081936 100%);--wph-accent:#63d2ff}',
@@ -1497,6 +1627,15 @@
             '.wph-lcd[data-theme="matrix"]{background:linear-gradient(175deg,#0b2919 0%,#061a10 55%,#04110a 100%);color:#d2ffdf;--wph-accent:#4ee1a0;--wph-card-focus:rgba(78,225,160,0.26)}',
             '.wph-lcd[data-theme="silver"]{background:linear-gradient(175deg,#2d333d 0%,#1d2128 55%,#13161b 100%);--wph-accent:#d9e2ef;--wph-card-focus:rgba(217,226,239,0.22)}',
             '.wph-lcd[data-theme="sunset"]{background:linear-gradient(175deg,#4d1b5c 0%,#2b1342 52%,#170d2b 100%);--wph-accent:#ff79c6;--wph-card-focus:rgba(255,121,198,0.28)}',
+            '.wph-lcd[data-theme="light"]{background:linear-gradient(175deg,#eef3fb 0%,#e2eaf6 55%,#d7e2f2 100%);color:#132033;',
+            '  --wph-accent:#1d6ff2;--wph-card:rgba(19,32,51,0.08);--wph-card-focus:rgba(29,111,242,0.22)}',
+            '.wph-lcd[data-theme="light"] .wph-status{background:rgba(19,32,51,0.12)}',
+            '.wph-lcd[data-theme="light"] .wph-appbar{background:rgba(19,32,51,0.07);border-bottom-color:rgba(19,32,51,0.12)}',
+            '.wph-lcd[data-theme="light"] .wph-softkeys{background:rgba(19,32,51,0.12);border-top-color:rgba(19,32,51,0.14)}',
+            '.wph-lcd[data-theme="light"] .wph-pill{background:rgba(19,32,51,0.09)}',
+            '.wph-lcd[data-theme="light"] .wph-calc-disp,.wph-lcd[data-theme="light"] .wph-sw-box{background:rgba(19,32,51,0.1)}',
+            '.wph-lcd[data-theme="light"] .wph-icon__badge{background:rgba(19,32,51,0.14)}',
+            '.wph-lcd[data-theme="light"] .wph-calc-key--eq{color:#fff}',
 
             /* Статус-бар телефона */
             '.wph-status{display:flex;align-items:center;gap:0.55em;padding:0.38em 0.8em;background:rgba(0,0,0,0.36);font-size:0.78em;font-weight:600;flex-shrink:0}',
@@ -1534,7 +1673,19 @@
             '.wph-icon__glyph{font-size:2em;line-height:1.15}',
             '.wph-icon__label{margin-top:0.35em;font-size:0.82em;font-weight:600;line-height:1.15}',
 
-            /* Списки внутри приложений (Игры, Заметки, Темы) */
+            /* Горизонтальный режим (Планшет / КПК): сетка меню 5 колонок + списки в 2 колонки */
+            '.wph-chassis[data-orient="landscape"] .wph-icon{width:calc(20% - 0.5em);padding:0.95em 0.45em}',
+            '.wph-chassis[data-orient="landscape"] .wph-list--cols2{flex-direction:row;flex-wrap:wrap;gap:0}',
+            '.wph-chassis[data-orient="landscape"] .wph-list--cols2 .wph-row{width:calc(50% - 0.4em);margin:0.2em}',
+
+            /* Вкладки внутри приложений (Цветовые темы / Устройства, действия закладок) */
+            '.wph-tabs{display:flex;gap:0.38em;flex-wrap:wrap;margin-bottom:0.55em;flex-shrink:0}',
+            '.wph-tab{flex:1;min-width:6.5em;text-align:center;padding:0.46em 0.65em;border-radius:0.65em;',
+            '  background:var(--wph-card);border:0.13em solid transparent;font-size:0.82em;font-weight:600;cursor:pointer}',
+            '.wph-tab--active{background:rgba(255,255,255,0.2);color:var(--wph-accent)}',
+            '.wph-tab.focus{background:var(--wph-card-focus);border-color:var(--wph-accent)}',
+
+            /* Списки внутри приложений (Игры, Закладки, Заметки, Темы) */
             '.wph-pill{padding:0.48em 0.7em;border-radius:0.65em;background:rgba(0,0,0,0.28);font-size:0.78em;margin-bottom:0.55em;line-height:1.35;flex-shrink:0}',
             '.wph-list{display:flex;flex-direction:column;gap:0.38em}',
             '.wph-row{display:flex;align-items:center;gap:0.65em;padding:0.58em 0.75em;border-radius:0.72em;',
@@ -1829,6 +1980,7 @@
     function WapPhoneComponent(object) {
         var _this = this;
         var root = document.createElement('div');
+        var chassis = document.createElement('div');
         var lcd = document.createElement('div');
         var carrierEl = document.createElement('div');
         var statusClockEl = document.createElement('div');
@@ -1843,8 +1995,12 @@
 
         var activeApp = (object && object.app) ? object.app : 'home';
         var nav = new IndexNav([], 3);
+        var topNav = new IndexNav([], 1);
+        var subZone = 'main'; // 'top' | 'main' для приложений с верхней панелью вкладок/кнопок
+        var themeTab = 'colors'; // 'colors' | 'devices'
         var homeIndex = 0;
         var destroyed = false;
+        var lastResolvedDev = resolvedDevice();
 
         // Таймеры и состояния встроенных приложений
         var clockTimer = null;
@@ -1862,6 +2018,7 @@
         var sosTimer = null;
         var sosOn = true;
         var noteItems = [];
+        var bookmarkItems = [];
 
         var TORCH_MODES = [
             { name: 'Белый фонарик',  bg: '#ffffff' },
@@ -1905,17 +2062,46 @@
         }
 
         function applyThemeAttr() {
+            var dev = resolvedDevice();
+            var orient = isHorizontalDevice(dev) ? 'landscape' : 'portrait';
+            lastResolvedDev = dev;
+            chassis.setAttribute('data-device', dev);
+            chassis.setAttribute('data-orient', orient);
             lcd.setAttribute('data-theme', phoneTheme());
             carrierEl.textContent = phoneCarrier();
         }
 
-        // ── Приложение 0: Главное меню 3×3 (Рабочий стол телефона) ──
+        function clearPhoneFocus() {
+            var els = viewBox.querySelectorAll('.focus');
+            for (var i = 0; i < els.length; i++) els[i].classList.remove('focus');
+        }
+
+        function focusSubZone(nextZone, idx) {
+            clearPhoneFocus();
+            if (nextZone === 'top' && topNav.items.length) {
+                subZone = 'top';
+                topNav.focus(typeof idx === 'number' ? idx : (topNav.index < 0 ? 0 : topNav.index), true);
+            } else if (nav.items.length) {
+                subZone = 'main';
+                nav.focus(typeof idx === 'number' ? idx : (nav.index < 0 ? 0 : nav.index), true);
+            } else if (topNav.items.length) {
+                subZone = 'top';
+                topNav.focus(0, true);
+            }
+        }
+
+        // ── Приложение 0: Главное меню (3×3 вертикально / 5×2 на планшете) ──
         function renderHomeApp() {
             clearAppTimers();
             activeApp = 'home';
+            subZone = 'main';
+            topNav = new IndexNav([], 1);
             viewBox.innerHTML = '';
-            setHeader('📱 Меню телефона', 'цифры 1–9');
-            setSoftKeys('Темы', 'Открыть', 'Выход');
+
+            var dev = resolvedDevice();
+            var wide = isHorizontalDevice(dev);
+            setHeader(wide ? '📟 Экран планшета' : '📱 Меню телефона', (wide ? 'горизонтальный' : 'вертикальный') + ' · 1–9');
+            setSoftKeys('Темы / Вид', 'Открыть', 'Выход');
 
             var clockBar = document.createElement('div');
             clockBar.className = 'wph-home-clock';
@@ -1941,12 +2127,12 @@
                     run: function () { openWapBrowser('catalog'); }
                 },
                 {
-                    id: 'games', label: 'Игры', emoji: '🎮', badge: String(GAMES20_CATALOG.length),
-                    run: function () { renderGamesApp(); }
+                    id: 'marks', label: 'Закладки', emoji: '⭐', badge: marksCount ? String(marksCount) : '',
+                    run: function () { renderBookmarksApp(); }
                 },
                 {
-                    id: 'marks', label: 'Закладки', emoji: '⭐', badge: marksCount ? String(marksCount) : '',
-                    run: function () { openWapBrowser('marks'); }
+                    id: 'games', label: 'Игры', emoji: '🎮', badge: String(GAMES20_CATALOG.length),
+                    run: function () { renderGamesApp(); }
                 },
                 {
                     id: 'calc', label: 'Калькулятор', emoji: '🧮', badge: '',
@@ -1969,7 +2155,7 @@
                     run: function () { renderTorchApp(); }
                 },
                 {
-                    id: 'themes', label: 'Темы и инфо', emoji: '🎨', badge: '',
+                    id: 'themes', label: 'Темы и вид', emoji: '🎨', badge: '',
                     run: function () { renderThemesApp(); }
                 }
             ];
@@ -2003,8 +2189,185 @@
             }
 
             viewBox.appendChild(grid);
-            nav = new IndexNav(items, 3);
+            nav = new IndexNav(items, wide ? 5 : 3);
             nav.focus(homeIndex, true);
+        }
+
+        // ── Приложение 0b: Закладки браузера ВНУТРИ интерфейса телефона/планшета ──
+        function askAddPhoneBookmark() {
+            try {
+                Lampa.Input.edit({ title: 'Адрес сайта для закладки', value: 'https://', free: true, nosave: true }, function (rawUrl) {
+                    var clean = normalizeUrl(rawUrl);
+                    if (!clean || clean === 'https://') {
+                        try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {}
+                        return;
+                    }
+                    Lampa.Input.edit({ title: 'Название закладки', value: hostOf(clean), free: true, nosave: true }, function (rawName) {
+                        addBookmark({ url: clean, name: (rawName && String(rawName).trim()) || hostOf(clean) });
+                        renderBookmarksApp();
+                        try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e2) {}
+                    });
+                });
+            } catch (e) { noty('Ввод недоступен'); }
+        }
+
+        function askOpenUrlFromPhone() {
+            try {
+                Lampa.Input.edit({ title: 'Открыть адрес (URL)', value: 'https://', free: true, nosave: true }, function (rawUrl) {
+                    var clean = normalizeUrl(rawUrl);
+                    if (clean && clean !== 'https://') {
+                        openSite({ url: clean, name: hostOf(clean) });
+                        return;
+                    }
+                    try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {}
+                });
+            } catch (e) { noty('Ввод недоступен'); }
+        }
+
+        function phoneBookmarkMenu(bm) {
+            var mirrors = [bm.url].concat(bm.mirrors || []);
+            var items = [
+                { title: '▶ Открыть в браузере', action: 'open' }
+            ];
+            if (mirrors.length > 1) items.push({ title: '🔀 Выбрать зеркало (' + mirrors.length + ')', action: 'mirrors' });
+            items.push({ title: '✏️ Переименовать', action: 'rename' });
+            items.push({ title: '🔗 Изменить адрес', action: 'edit_url' });
+            items.push({ title: '⬆ Поднять выше', action: 'up' });
+            items.push({ title: '⬇ Опустить ниже', action: 'down' });
+            items.push({ title: '🌐 Внешний браузер', action: 'ext' });
+            items.push({ title: '🗑 Удалить закладку', action: 'del' });
+
+            try {
+                Lampa.Select.show({
+                    title: '⭐ ' + (bm.name || hostOf(bm.url)),
+                    items: items,
+                    onSelect: function (item) {
+                        if (item.action === 'open') { openSite(bm); return; }
+                        if (item.action === 'mirrors' && mirrors.length > 1) {
+                            var mItems = [];
+                            for (var k = 0; k < mirrors.length; k++) {
+                                mItems.push({ title: (k === 0 ? '★ ' : '🔀 ') + hostOf(mirrors[k]), url: mirrors[k] });
+                            }
+                            Lampa.Select.show({
+                                title: 'Зеркала · ' + (bm.name || hostOf(bm.url)),
+                                items: mItems,
+                                onSelect: function (mi) { openSite({ url: mi.url, name: bm.name, emoji: bm.emoji, note: bm.note, mirrors: bm.mirrors }); },
+                                onBack: function () { try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {} }
+                            });
+                            return;
+                        }
+                        if (item.action === 'rename') {
+                            Lampa.Input.edit({ title: 'Новое название', value: bm.name || '', free: true, nosave: true }, function (v) {
+                                if (v && String(v).trim()) { updateBookmark(bm.url, { name: String(v).trim() }); renderBookmarksApp(); }
+                                try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {}
+                            });
+                            return;
+                        }
+                        if (item.action === 'edit_url') {
+                            Lampa.Input.edit({ title: 'Новый адрес', value: bm.url || 'https://', free: true, nosave: true }, function (v) {
+                                var next = normalizeUrl(v);
+                                if (next && next !== 'https://') { updateBookmark(bm.url, { url: next }); renderBookmarksApp(); }
+                                try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {}
+                            });
+                            return;
+                        }
+                        if (item.action === 'up') { moveBookmark(bm.url, -1); renderBookmarksApp(); }
+                        if (item.action === 'down') { moveBookmark(bm.url, 1); renderBookmarksApp(); }
+                        if (item.action === 'ext') openExternalUrl(bm.url);
+                        if (item.action === 'del') { removeBookmark(bm.url); noty('Закладка удалена'); renderBookmarksApp(); }
+                        try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {}
+                    },
+                    onBack: function () { try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {} }
+                });
+            } catch (e) {}
+        }
+
+        function renderBookmarksApp(preferTop) {
+            clearAppTimers();
+            homeTimeEl = null;
+            homeDateEl = null;
+            activeApp = 'bookmarks';
+            viewBox.innerHTML = '';
+
+            var wide = isHorizontalDevice();
+            bookmarkItems = bookmarks();
+            setHeader('⭐ Закладки браузера', bookmarkItems.length + ' шт. · удерж. OK — ред.');
+            setSoftKeys('+ Добавить', 'Открыть', 'Меню');
+
+            // Верхние кнопки управления закладками внутри телефона
+            var bar = document.createElement('div');
+            bar.className = 'wph-tabs';
+            var actDefs = [
+                { label: '➕ Добавить', fn: askAddPhoneBookmark },
+                { label: '🌐 Открыть адрес', fn: askOpenUrlFromPhone },
+                {
+                    label: '✨ Подборка WAP',
+                    fn: function () {
+                        var added = addStarterBookmarks();
+                        noty(added ? ('Добавлено: ' + added) : 'Стартовые сайты уже есть');
+                        renderBookmarksApp(false);
+                    }
+                }
+            ];
+            var topEls = [];
+            for (var a = 0; a < actDefs.length; a++) {
+                (function (def) {
+                    var btn = document.createElement('div');
+                    btn.className = 'wph-tab';
+                    btn.textContent = def.label;
+                    btn.addEventListener('click', def.fn);
+                    btn.addEventListener('hover:enter', def.fn);
+                    bar.appendChild(btn);
+                    topEls.push(btn);
+                })(actDefs[a]);
+            }
+            viewBox.appendChild(bar);
+            topNav = new IndexNav(topEls, topEls.length);
+
+            if (!bookmarkItems.length) {
+                var empty = document.createElement('div');
+                empty.className = 'wph-pill';
+                empty.textContent = 'Закладок пока нет. Нажмите «➕ Добавить», «✨ Подборка WAP» или отметьте ☆ на любом сайте в WAP-браузере.';
+                viewBox.appendChild(empty);
+                nav = new IndexNav([], 1);
+                focusSubZone('top', 0);
+                return;
+            }
+
+            var listEl = document.createElement('div');
+            listEl.className = 'wph-list' + (wide ? ' wph-list--cols2' : '');
+            var items = [];
+
+            for (var i = 0; i < bookmarkItems.length; i++) {
+                (function (bm, idx) {
+                    var hasMirrors = !!(bm.mirrors && bm.mirrors.length);
+                    var row = document.createElement('div');
+                    row.className = 'wph-row';
+                    row.setAttribute('data-bm-idx', String(idx));
+                    row.innerHTML = ''
+                        + '<div class="wph-row__num">' + (idx < 9 ? (idx + 1) : '') + '</div>'
+                        + '<div class="wph-row__ico">' + (bm.emoji || '⭐') + '</div>'
+                        + '<div class="wph-row__main">'
+                        + '  <div class="wph-row__title">' + esc(bm.name || hostOf(bm.url)) + '</div>'
+                        + '  <div class="wph-row__sub">' + esc(hostOf(bm.url) + (bm.note && bm.note !== hostOf(bm.url) ? (' · ' + bm.note) : '')) + '</div>'
+                        + '</div>'
+                        + '<div class="wph-row__right">' + (hasMirrors ? '🔀 ▶' : '▶') + '</div>';
+
+                    row.addEventListener('click', function () { openSite(bm); });
+                    row.addEventListener('hover:enter', function () { openSite(bm); });
+                    row.addEventListener('contextmenu', function (ev) {
+                        if (ev && ev.preventDefault) ev.preventDefault();
+                        phoneBookmarkMenu(bm);
+                    });
+
+                    listEl.appendChild(row);
+                    items.push(row);
+                })(bookmarkItems[i], i);
+            }
+
+            viewBox.appendChild(listEl);
+            nav = new IndexNav(items, wide ? 2 : 1);
+            focusSubZone(preferTop ? 'top' : 'main', 0);
         }
 
         // ── Приложение 1: Игры (интеграция с ladd/games.js) ──
@@ -2013,8 +2376,11 @@
             homeTimeEl = null;
             homeDateEl = null;
             activeApp = 'games';
+            subZone = 'main';
+            topNav = new IndexNav([], 1);
             viewBox.innerHTML = '';
 
+            var wide = isHorizontalDevice();
             var records = readGamesRecords();
             var loaded = isGames20Loaded();
             setHeader('🎮 Игры (Games20)', GAMES20_CATALOG.length + ' игр');
@@ -2028,7 +2394,7 @@
             viewBox.appendChild(pill);
 
             var listEl = document.createElement('div');
-            listEl.className = 'wph-list';
+            listEl.className = 'wph-list' + (wide ? ' wph-list--cols2' : '');
             var items = [];
 
             for (var i = 0; i < GAMES20_CATALOG.length; i++) {
@@ -2069,7 +2435,7 @@
             items.push(fullRow);
 
             viewBox.appendChild(listEl);
-            nav = new IndexNav(items, 1);
+            nav = new IndexNav(items, wide ? 2 : 1);
             nav.focus(0, true);
         }
 
@@ -2087,6 +2453,8 @@
             homeTimeEl = null;
             homeDateEl = null;
             activeApp = 'calc';
+            subZone = 'main';
+            topNav = new IndexNav([], 1);
             viewBox.innerHTML = '';
             setHeader('🧮 Калькулятор', 'цифры 0–9 с пульта');
             setSoftKeys('Сброс C', 'Нажать', 'Меню');
@@ -2207,6 +2575,8 @@
             homeTimeEl = null;
             homeDateEl = null;
             activeApp = 'notes';
+            subZone = 'main';
+            topNav = new IndexNav([], 1);
             viewBox.innerHTML = '';
 
             noteItems = phoneNotes();
@@ -2290,6 +2660,8 @@
             homeTimeEl = null;
             homeDateEl = null;
             activeApp = 'stopwatch';
+            subZone = 'main';
+            topNav = new IndexNav([], 1);
             viewBox.innerHTML = '';
             setHeader('⏱ Секундомер', swLaps.length ? ('кругов: ' + swLaps.length) : 'точность 0.1 с');
             setSoftKeys('Сброс', swRunning ? 'Пауза' : 'Старт', 'Меню');
@@ -2372,6 +2744,8 @@
             homeTimeEl = null;
             homeDateEl = null;
             activeApp = 'calendar';
+            subZone = 'main';
+            topNav = new IndexNav([], 1);
             viewBox.innerHTML = '';
             setHeader('📅 Календарь', calYear + ' г.');
             setSoftKeys('Сегодня', 'Выбрать', 'Меню');
@@ -2457,6 +2831,8 @@
             homeTimeEl = null;
             homeDateEl = null;
             activeApp = 'torch';
+            subZone = 'main';
+            topNav = new IndexNav([], 1);
             viewBox.innerHTML = '';
 
             var mode = TORCH_MODES[torchIdx % TORCH_MODES.length];
@@ -2487,105 +2863,160 @@
             nav = new IndexNav([], 1);
         }
 
-        // ── Приложение 7: Темы и информация о телефоне ──
-        function renderThemesApp() {
+        // ── Приложение 7: Темы и устройства (разделено на Цветовые темы и Устройства) ──
+        function renderThemesApp(tabOverride, preferTop) {
             clearAppTimers();
             homeTimeEl = null;
             homeDateEl = null;
             activeApp = 'themes';
+            if (tabOverride === 'colors' || tabOverride === 'devices') themeTab = tabOverride;
             viewBox.innerHTML = '';
 
             var curTheme = phoneTheme();
+            var curDevPref = phoneDevice();
+            var curDevResolved = resolvedDevice();
+            var wide = isHorizontalDevice(curDevResolved);
             var recCount = Object.keys(readGamesRecords()).length;
-            setHeader('🎨 Темы и инфо', 'v' + PLUGIN_VERSION);
-            setSoftKeys('Оператор', 'Применить', 'Меню');
+
+            setHeader('🎨 Темы и устройства', 'v' + PLUGIN_VERSION);
+            setSoftKeys(themeTab === 'colors' ? 'Устройства' : 'Цвета', 'Применить', 'Меню');
+
+            // Верхние вкладки: «Цветовые темы» и «Устройства»
+            var tabsBar = document.createElement('div');
+            tabsBar.className = 'wph-tabs';
+            var tabDefs = [
+                { id: 'colors',  label: '🎨 Цветовые темы' },
+                { id: 'devices', label: '📱 Устройства' }
+            ];
+            var tabEls = [];
+            for (var t = 0; t < tabDefs.length; t++) {
+                (function (td) {
+                    var tabEl = document.createElement('div');
+                    tabEl.className = 'wph-tab' + (themeTab === td.id ? ' wph-tab--active' : '');
+                    tabEl.textContent = td.label;
+                    tabEl.addEventListener('click', function () { renderThemesApp(td.id, false); });
+                    tabEl.addEventListener('hover:enter', function () { renderThemesApp(td.id, false); });
+                    tabsBar.appendChild(tabEl);
+                    tabEls.push(tabEl);
+                })(tabDefs[t]);
+            }
+            viewBox.appendChild(tabsBar);
+            topNav = new IndexNav(tabEls, tabEls.length);
 
             var info = document.createElement('div');
             info.className = 'wph-pill';
-            info.textContent = 'Память телефона: '
-                + bookmarks().length + ' закл. · '
-                + phoneNotes().length + ' заметок · '
-                + recCount + ' рекордов игр · '
-                + (isGames20Loaded() ? 'Games20 активен' : 'Games20 по запросу');
+            info.textContent = 'Корпус: ' + deviceLabel(curDevResolved)
+                + (curDevPref === 'auto' ? ' (авто)' : '')
+                + ' · Память: ' + bookmarks().length + ' закл., '
+                + phoneNotes().length + ' заметок, '
+                + recCount + ' рекордов';
             viewBox.appendChild(info);
 
             var listEl = document.createElement('div');
-            listEl.className = 'wph-list';
+            listEl.className = 'wph-list' + (wide ? ' wph-list--cols2' : '');
             var items = [];
 
-            for (var i = 0; i < PHONE_THEMES.length; i++) {
-                (function (th) {
-                    var active = th.id === curTheme;
-                    var row = document.createElement('div');
-                    row.className = 'wph-row';
-                    row.innerHTML = ''
-                        + '<div class="wph-row__ico">' + th.emoji + '</div>'
-                        + '<div class="wph-row__main">'
-                        + '  <div class="wph-row__title">' + esc(th.name) + '</div>'
-                        + '  <div class="wph-row__sub">' + esc(th.desc) + '</div>'
-                        + '</div>'
-                        + '<div class="wph-row__right">' + (active ? '✓' : '') + '</div>';
-                    row.addEventListener('click', function () {
-                        setPhoneTheme(th.id);
-                        applyThemeAttr();
-                        noty('Тема: ' + th.name);
-                        renderThemesApp();
-                    });
-                    row.addEventListener('hover:enter', function () {
-                        setPhoneTheme(th.id);
-                        applyThemeAttr();
-                        noty('Тема: ' + th.name);
-                        renderThemesApp();
-                    });
-                    listEl.appendChild(row);
-                    items.push(row);
-                })(PHONE_THEMES[i]);
+            if (themeTab === 'devices') {
+                var autoTarget = detectAutoDevice();
+                for (var d = 0; d < PHONE_DEVICES.length; d++) {
+                    (function (dev) {
+                        var active = dev.id === curDevPref;
+                        var subTxt = dev.id === 'auto'
+                            ? ('сейчас определено: ' + deviceLabel(autoTarget))
+                            : dev.desc;
+                        var row = document.createElement('div');
+                        row.className = 'wph-row';
+                        row.innerHTML = ''
+                            + '<div class="wph-row__ico">' + dev.emoji + '</div>'
+                            + '<div class="wph-row__main">'
+                            + '  <div class="wph-row__title">' + esc(dev.name) + '</div>'
+                            + '  <div class="wph-row__sub">' + esc(subTxt) + '</div>'
+                            + '</div>'
+                            + '<div class="wph-row__right">' + (active ? '✓' : '') + '</div>';
+                        var applyDev = function () {
+                            setPhoneDevice(dev.id);
+                            applyThemeAttr();
+                            noty('Устройство: ' + dev.name);
+                            renderThemesApp('devices', false);
+                        };
+                        row.addEventListener('click', applyDev);
+                        row.addEventListener('hover:enter', applyDev);
+                        listEl.appendChild(row);
+                        items.push(row);
+                    })(PHONE_DEVICES[d]);
+                }
+            } else {
+                for (var i = 0; i < PHONE_THEMES.length; i++) {
+                    (function (th) {
+                        var active = th.id === curTheme;
+                        var row = document.createElement('div');
+                        row.className = 'wph-row';
+                        row.innerHTML = ''
+                            + '<div class="wph-row__ico">' + th.emoji + '</div>'
+                            + '<div class="wph-row__main">'
+                            + '  <div class="wph-row__title">' + esc(th.name) + '</div>'
+                            + '  <div class="wph-row__sub">' + esc(th.desc) + '</div>'
+                            + '</div>'
+                            + '<div class="wph-row__right">' + (active ? '✓' : '') + '</div>';
+                        var applyCol = function () {
+                            setPhoneTheme(th.id);
+                            applyThemeAttr();
+                            noty('Цвет: ' + th.name);
+                            renderThemesApp('colors', false);
+                        };
+                        row.addEventListener('click', applyCol);
+                        row.addEventListener('hover:enter', applyCol);
+                        listEl.appendChild(row);
+                        items.push(row);
+                    })(PHONE_THEMES[i]);
+                }
+
+                var carrierRow = document.createElement('div');
+                carrierRow.className = 'wph-row';
+                carrierRow.innerHTML = ''
+                    + '<div class="wph-row__ico">📡</div>'
+                    + '<div class="wph-row__main">'
+                    + '  <div class="wph-row__title">Имя оператора: ' + esc(phoneCarrier()) + '</div>'
+                    + '  <div class="wph-row__sub">отображается в статус-баре</div>'
+                    + '</div>'
+                    + '<div class="wph-row__right">✏️</div>';
+                carrierRow.addEventListener('click', function () {
+                    try {
+                        Lampa.Input.edit({ title: 'Имя оператора', value: phoneCarrier(), free: true, nosave: true }, function (v) {
+                            if (v && String(v).trim()) {
+                                setPhoneCarrier(v);
+                                applyThemeAttr();
+                                renderThemesApp('colors', false);
+                            }
+                            try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {}
+                        });
+                    } catch (e) { noty('Ввод недоступен'); }
+                });
+                listEl.appendChild(carrierRow);
+                items.push(carrierRow);
+
+                var proxyRow = document.createElement('div');
+                proxyRow.className = 'wph-row';
+                proxyRow.innerHTML = ''
+                    + '<div class="wph-row__ico">🔌</div>'
+                    + '<div class="wph-row__main">'
+                    + '  <div class="wph-row__title">Проверить WAP-подключение</div>'
+                    + '  <div class="wph-row__sub">способ: ' + esc(proxyMode()) + '</div>'
+                    + '</div>'
+                    + '<div class="wph-row__right">▶</div>';
+                proxyRow.addEventListener('click', function () { testConnection(); });
+                listEl.appendChild(proxyRow);
+                items.push(proxyRow);
             }
 
-            var carrierRow = document.createElement('div');
-            carrierRow.className = 'wph-row';
-            carrierRow.innerHTML = ''
-                + '<div class="wph-row__ico">📡</div>'
-                + '<div class="wph-row__main">'
-                + '  <div class="wph-row__title">Имя оператора: ' + esc(phoneCarrier()) + '</div>'
-                + '  <div class="wph-row__sub">отображается в статус-баре телефона</div>'
-                + '</div>'
-                + '<div class="wph-row__right">✏️</div>';
-            carrierRow.addEventListener('click', function () {
-                try {
-                    Lampa.Input.edit({ title: 'Имя оператора', value: phoneCarrier(), free: true, nosave: true }, function (v) {
-                        if (v && String(v).trim()) {
-                            setPhoneCarrier(v);
-                            applyThemeAttr();
-                            renderThemesApp();
-                        }
-                        try { Lampa.Controller.toggle(SCREEN_PHONE); } catch (e) {}
-                    });
-                } catch (e) { noty('Ввод недоступен'); }
-            });
-            listEl.appendChild(carrierRow);
-            items.push(carrierRow);
-
-            var proxyRow = document.createElement('div');
-            proxyRow.className = 'wph-row';
-            proxyRow.innerHTML = ''
-                + '<div class="wph-row__ico">🔌</div>'
-                + '<div class="wph-row__main">'
-                + '  <div class="wph-row__title">Проверить WAP-подключение</div>'
-                + '  <div class="wph-row__sub">способ: ' + esc(proxyMode()) + '</div>'
-                + '</div>'
-                + '<div class="wph-row__right">▶</div>';
-            proxyRow.addEventListener('click', function () { testConnection(); });
-            listEl.appendChild(proxyRow);
-            items.push(proxyRow);
-
             viewBox.appendChild(listEl);
-            nav = new IndexNav(items, 1);
-            nav.focus(0, true);
+            nav = new IndexNav(items, wide ? 2 : 1);
+            focusSubZone(preferTop ? 'top' : 'main', preferTop ? (themeTab === 'devices' ? 1 : 0) : 0);
         }
 
         function openAppByName(name) {
-            if (name === 'games') renderGamesApp();
+            if (name === 'bookmarks' || name === 'marks') renderBookmarksApp();
+            else if (name === 'games') renderGamesApp();
             else if (name === 'calc') renderCalcApp();
             else if (name === 'notes') renderNotesApp();
             else if (name === 'stopwatch') renderStopwatchApp();
@@ -2597,15 +3028,21 @@
 
         function handleLeftSoftKey() {
             if (activeApp === 'home') renderThemesApp();
+            else if (activeApp === 'bookmarks') askAddPhoneBookmark();
             else if (activeApp === 'games') openGames20FullList();
             else if (activeApp === 'calc') { calcPress(calcState, 'C'); updateCalcScreen(); }
             else if (activeApp === 'notes') askNewNote();
             else if (activeApp === 'stopwatch') { swRunning = false; swElapsed = 0; swLaps = []; renderStopwatchApp(); }
             else if (activeApp === 'calendar') { var n = new Date(); calYear = n.getFullYear(); calMonth = n.getMonth(); renderCalendarApp(); }
             else if (activeApp === 'torch') { torchIdx = (torchIdx + 1) % TORCH_MODES.length; renderTorchApp(); }
+            else if (activeApp === 'themes') { renderThemesApp(themeTab === 'colors' ? 'devices' : 'colors', false); }
         }
 
         function handleBack() {
+            if (subZone === 'top' && nav.items.length) {
+                focusSubZone('main', nav.index < 0 ? 0 : nav.index);
+                return;
+            }
             if (activeApp !== 'home') {
                 renderHomeApp();
                 return;
@@ -2616,34 +3053,51 @@
         function controller() {
             return {
                 toggle: function () {
-                    if (nav.items.length) nav.focus(nav.index < 0 ? 0 : nav.index, true);
+                    focusSubZone(subZone);
                 },
                 update: function () {},
                 up: function () {
                     if (activeApp === 'torch') { torchIdx = (torchIdx + TORCH_MODES.length - 1) % TORCH_MODES.length; renderTorchApp(); return; }
-                    nav.move('up');
+                    if (subZone === 'top') return;
+                    if (nav.move('up') < 0 && topNav.items.length) {
+                        focusSubZone('top', topNav.index < 0 ? 0 : topNav.index);
+                    }
                 },
                 down: function () {
                     if (activeApp === 'torch') { torchIdx = (torchIdx + 1) % TORCH_MODES.length; renderTorchApp(); return; }
+                    if (subZone === 'top') {
+                        if (nav.items.length) focusSubZone('main', nav.index < 0 ? 0 : nav.index);
+                        return;
+                    }
                     nav.move('down');
                 },
                 left: function () {
                     if (activeApp === 'torch') { torchIdx = (torchIdx + TORCH_MODES.length - 1) % TORCH_MODES.length; renderTorchApp(); return; }
+                    if (subZone === 'top') { topNav.move('left'); return; }
                     if (nav.move('left') < 0 && activeApp === 'home') {
                         try { Lampa.Controller.toggle('menu'); } catch (e) {}
                     }
                 },
                 right: function () {
                     if (activeApp === 'torch') { torchIdx = (torchIdx + 1) % TORCH_MODES.length; renderTorchApp(); return; }
+                    if (subZone === 'top') { topNav.move('right'); return; }
                     nav.move('right');
                 },
                 enter: function () {
                     if (activeApp === 'torch') { torchIdx = (torchIdx + 1) % TORCH_MODES.length; renderTorchApp(); return; }
-                    var el = nav.current();
+                    var el = subZone === 'top' ? topNav.current() : nav.current();
                     if (el) el.click();
                 },
                 long: function () {
-                    if (activeApp === 'notes') {
+                    if (activeApp === 'bookmarks' && subZone === 'main') {
+                        var bmEl = nav.current();
+                        if (!bmEl) return;
+                        var bmIdx = bmEl.getAttribute ? bmEl.getAttribute('data-bm-idx') : null;
+                        if (bmIdx !== null && bmIdx !== '') {
+                            var bm = bookmarkItems[parseInt(bmIdx, 10)];
+                            if (bm) phoneBookmarkMenu(bm);
+                        }
+                    } else if (activeApp === 'notes') {
                         var el = nav.current();
                         if (!el) return;
                         var idxAttr = el.getAttribute ? el.getAttribute('data-note-idx') : null;
@@ -2659,13 +3113,29 @@
             };
         }
 
+        function onResize() {
+            if (destroyed || phoneDevice() !== 'auto') return;
+            var nextDev = resolvedDevice();
+            if (nextDev !== lastResolvedDev) {
+                applyThemeAttr();
+                if (activeApp === 'home') renderHomeApp();
+                else if (activeApp === 'bookmarks') renderBookmarksApp();
+                else if (activeApp === 'games') renderGamesApp();
+                else if (activeApp === 'themes') renderThemesApp();
+            }
+        }
+
         this.create = function () {
-            logInfo('Открыт лаунчер телефона', { app: activeApp, theme: phoneTheme() });
+            logInfo('Открыт лаунчер устройства', {
+                app: activeApp,
+                theme: phoneTheme(),
+                devicePref: phoneDevice(),
+                deviceResolved: resolvedDevice()
+            });
             injectStyles();
 
             root.className = 'wph-wrap';
 
-            var chassis = document.createElement('div');
             chassis.className = 'wph-chassis';
 
             var top = document.createElement('div');
@@ -2743,6 +3213,10 @@
 
             openAppByName(activeApp);
             clockTimer = setInterval(updateClockUi, 15000);
+            try {
+                window.addEventListener('resize', onResize, false);
+                window.addEventListener('orientationchange', onResize, false);
+            } catch (e) {}
 
             _this.activity.loader(false);
             _this.activity.toggle();
@@ -2752,10 +3226,11 @@
             Lampa.Controller.add(SCREEN_PHONE, controller());
             Lampa.Controller.toggle(SCREEN_PHONE);
 
-            // Обновляем бейджи и рекорды при возврате из WAP-браузера или игры
+            // Обновляем корпус/ориентацию, закладки, бейджи и рекорды при возврате
             applyThemeAttr();
             updateClockUi();
             if (activeApp === 'home') renderHomeApp();
+            else if (activeApp === 'bookmarks') renderBookmarksApp();
             else if (activeApp === 'games') renderGamesApp();
 
             bindDigits(function (n, rawDigit) {
@@ -2766,6 +3241,10 @@
                 }
                 if (activeApp === 'home' && n >= 1 && n <= nav.items.length) {
                     nav.items[n - 1].click();
+                    return true;
+                }
+                if (activeApp === 'bookmarks' && n >= 1 && n <= 9 && n <= bookmarkItems.length) {
+                    openSite(bookmarkItems[n - 1]);
                     return true;
                 }
                 if (activeApp === 'games' && n >= 1 && n <= 9 && n <= GAMES20_CATALOG.length) {
@@ -2783,6 +3262,10 @@
             destroyed = true;
             clearAppTimers();
             if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+            try {
+                window.removeEventListener('resize', onResize, false);
+                window.removeEventListener('orientationchange', onResize, false);
+            } catch (e) {}
             unbindDigits();
             if (root.parentNode) root.parentNode.removeChild(root);
         };
@@ -3959,7 +4442,7 @@
         Lampa.SettingsApi.addParam({
             component: 'wap',
             param: { name: 'wap_open_phone', type: 'button' },
-            field: { name: 'Открыть Телефон (лаунчер)', description: 'Меню 3×3: WAP-браузер, Игры Games20, Калькулятор, Заметки, Секундомер, Календарь' },
+            field: { name: 'Открыть Телефон / Планшет', description: 'Автоопределение ориентации: закладки, WAP-браузер, игры Games20 и приложения' },
             onChange: function () { logInfo('Открытие телефона из настроек'); openPhone(); }
         });
 
@@ -3968,6 +4451,53 @@
             param: { name: 'wap_open', type: 'button' },
             field: { name: 'Открыть WAP-браузер напрямую', description: '28 живых WAP-сайтов с играми, картинками, зеркалами и закладками' },
             onChange: function () { logInfo('Открытие WAP из настроек'); openWapBrowser(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'wap',
+            param: { type: 'title' },
+            field: { name: 'Оформление: Устройство и Цветовая тема' }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'wap',
+            param: {
+                name: 'wap_phone_device',
+                type: 'select',
+                values: {
+                    auto: '📐 Авто по экрану (смартфон / планшет)',
+                    tablet: '📟 Планшет (горизонтальный)',
+                    smartphone: '📱 Смартфон (вертикальный)',
+                    nokia: '☎️ Кнопочный ретро (вертикальный)',
+                    cyber: '💻 КПК / Palmtop (горизонтальный)'
+                },
+                'default': 'auto'
+            },
+            field: {
+                name: 'Корпус устройства',
+                description: 'Выбирается отдельно от цветовой темы; «Авто» подстраивается под портрет/ландшафт'
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'wap',
+            param: {
+                name: 'wap_phone_theme',
+                type: 'select',
+                values: {
+                    nokia: '💙 Классический синий',
+                    walkman: '🧡 Оранжевый неон',
+                    matrix: '💚 Зелёная матрица',
+                    silver: '🩶 Графит / Серебро',
+                    sunset: '💜 Закат / Фиолетовый',
+                    light: '🤍 Светлый дневной'
+                },
+                'default': 'nokia'
+            },
+            field: {
+                name: 'Цветовая тема экрана',
+                description: 'Палитра интерфейса (независима от выбранного устройства)'
+            }
         });
 
         Lampa.SettingsApi.addParam({
@@ -4168,6 +4698,8 @@
             games: GAMES20_CATALOG.length,
             gamesLoaded: isGames20Loaded(),
             theme: phoneTheme(),
+            devicePref: phoneDevice(),
+            deviceResolved: resolvedDevice(),
             proxy: proxyMode(),
             bookmarks: bookmarks().length
         });
@@ -4178,6 +4710,9 @@
         catalog: CATALOG,
         games: GAMES20_CATALOG,
         themes: PHONE_THEMES,
+        devices: PHONE_DEVICES,
+        detectDevice: detectAutoDevice,
+        resolvedDevice: resolvedDevice,
         sites: topSites,
         open: openWap,
         openPhone: openPhone,
