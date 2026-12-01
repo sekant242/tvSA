@@ -2690,8 +2690,14 @@
         }
 
         // кнопка «Обновить EPG» на экране каналов
+        var lastEpgRefresh = 0;
+
         function refreshEpgNow() {
-            if (epgLoading) return noty('EPG уже загружается');
+            var stamp = Date.now();
+
+            // защита от двойного события (click + hover:enter) и лишних нажатий
+            if (epgLoading || stamp - lastEpgRefresh < 1000) return;
+            lastEpgRefresh = stamp;
 
             if (!epgSources().length) {
                 logWarn('Обновление EPG: источники не заданы');
