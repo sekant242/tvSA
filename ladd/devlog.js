@@ -41,7 +41,6 @@
         'games': 'Games',
         'games20': 'Games',
         'wap': 'WAP',
-        'museum': 'Museum',
         'store': 'Store',
         'lampa': 'Lampa',
         'uncaught': 'Ошибки',

@@ -101,34 +101,6 @@
             }
         },
         {
-            id: 'museum',
-            file: 'ladd/museum.js',
-            name: 'Цифровой музей ОС',
-            version: '1.1.0',
-            author: 'tvSA',
-            cat: 'Развлечения',
-            emoji: '🏛',
-            color: '#f6c453',
-            flag: '__lampa_museum_plugin__',
-            tagline: '48 браузерных ОС + автопроверка устройства',
-            short: 'Интерактивный музей ОС с проверкой устройства: несовместимые ОС сами уходят в «Не запустятся».',
-            desc: 'Лаунчер-музей реальных браузерных операционных систем и эмуляторов с автоматической проверкой '
-                + 'устройства при открытии (WebAssembly, BigInt, WebGL, HTTPS/ServiceWorker, версия движка, ОЗУ и CPU). '
-                + 'Несовместимые системы автоматически переносятся в категорию «🚫 Не запустятся» с явной пометкой и причиной. '
-                + 'Внутри: Windows (1.01–11 и ReactOS), DOS, Linux/Unix, Mac и Amiga, Android-x86, BeOS, Haiku, KolibriOS, '
-                + 'SerenityOS, Redox, daedalOS и отдельный зал «Шуточные ОС» (Windows 96, Windows 93, Poolsuite, OS13k, FakeUpdate).',
-            features: [
-                'Автопроверка устройства при открытии (WASM, BigInt, WebGL, HTTPS/SW, ОЗУ, CPU, движок)',
-                'Категория «🚫 Не запустятся» с автоматическим переносом и пометкой причины на карточке',
-                '48 проверенных живых браузерных ОС от 1979 до 2026 года',
-                'Отдельный зал «🤡 Шуточные ОС» (Windows 96, Windows 93, Poolsuite, OS13k, FakeUpdate)',
-                'Запуск прямо в интерактивном окне, ручная пометка «Не запустилась» и кнопка внешнего браузера'
-            ],
-            open: function () {
-                Lampa.Activity.push({ url: '', title: 'Цифровой музей ОС', component: 'museum_home', cat: 'all', page: 1 });
-            }
-        },
-        {
             id: 'games',
             file: 'ladd/games.js',
             name: 'Игры',
