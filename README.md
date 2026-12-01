@@ -24,16 +24,22 @@
   - Иконка в шапке и интеграция с `Lampa.SettingsApi`.
 - **Установка**: [https://sekant242.github.io/tvSA/ladd/export.js](https://sekant242.github.io/tvSA/ladd/export.js)
 
-### 3. Ladd Themes (`ladd/themes.js`, v2.0.1)
-- **Назначение**: Оформление Lampa — 10 тем и тонкая настройка под любое устройство.
-- **Темы**: Классика, Стекло, Неон, Кинотеатр, Минимализм, Мягкая, Стена постеров, Нуар, Ретро-ТВ, Аврора.
+### 3. Ladd Themes (`ladd/themes.js`, v3.0.0)
+- **Назначение**: Полная переработка оформления Lampa в духе скинов раннего Winamp — **50 уникальных тем**.
+- **Категории**:
+  - **Winamp & Ретро (10)**: Winamp 2.9 Classic, MMD3 Chrome, Bio-Alien, Walkman TPS-L2, Видеосалон 1991, Game Boy DMG-01, Sony Trinitron CRT, iPod Classic 2004, Pip-Boy 3000, Akai MPC Studio.
+  - **Другие приложения (12)**: Netflix Cinema, Spotify Stage, YouTube Dark, Steam Big Picture, PlayStation 5 XMB, Nintendo Switch, macOS Aqua Glass, Windows 98 Classic, Discord Nitro, Telegram Night, Apple TV+ Spatial, TikTok Neon Split.
+  - **Кибер & Sci-Fi (10)**: Cyberpunk Netrunner, Matrix Code Rain, NASA Mission Control, Starfleet LCARS, Steampunk Brasswork, Arrakis Spice Sand, AutoCAD Blueprint, Outrun Synthwave 84, Aperture Science Lab, Holographic Prism.
+  - **Арт & Бумага (10)**: Polaroid Instax, Manga / Comic Ink, Art Deco 1925, Ukiyo-e Woodblock, The Cinema Times, Gothic Stained Glass, Arcane Tarot Deck, Bauhaus 1923, Aquarelle Canvas, Bistro Chalkboard.
+  - **Кино & Природа (8)**: Premiere Ticket Stub, Sin City Crimson, Tokyo Midnight Rain, Solarpunk Greenhouse, Abyssal Submarine, Velvet Casino Royale, Obsidian Magma, Nordic Frost & Aurora.
 - **Особенности**:
-  - Всё построено на CSS-переменных (`--rt-accent`, `--rt-radius`, `--rt-ring`, `--rt-glow`, `--rt-size`).
-  - Настройки простыми словами: цвет выделения, углы постеров, размер постеров, плавные анимации.
-  - Адаптивность: на телефоне меньше радиусы и свечение, на слабом ТВ тяжёлые эффекты отключаются.
-  - Учитывает `prefers-reduced-motion` и платформы `platform--orsay`/`platform--netcast`.
-  - Кнопка быстрого переключения темы в шапке (по желанию).
-  - Публичный мини-API `window.RadicalThemes` для других плагинов.
+  - 21 форма карточек (постер, 16:9, квадрат, винил, октагон, гексагон, билет, полароид, кассета, VHS, CRT, арка, готика, комикс, таро, лист, чат-пузырь, папка CAD, игральная карта, капсула, картридж).
+  - Переработка панелей (`.head`, `.menu`, `.navigation-bar`, `.modal__content`, `.settings__content`, `.player-panel`) и положения кнопок.
+  - Явная **горизонтальная и вертикальная вариация** для каждой из 50 тем (`Авто` / `Горизонтальная` / `Вертикальная`).
+  - Встроенный процедурный синтезатор звуков WebAudio с уникальными профилями + Canvas-эффекты (Matrix, звёзды, дождь, снег, искры, сонар, эквалайзер).
+  - Живые HUD-виджеты на открытых API (Open-Meteo, МКС `wheretheiss.at`, Radio Browser, TVMaze, Hacker News, GitHub Zen, Spaceflight News, UselessFacts, CoinGecko).
+  - Встроенная визуальная галерея «50 Тем» с фильтрами, поиском, предпросмотром форм и случайным выбором.
+  - Публичный API `window.RadicalThemes` (`apply`, `refresh`, `list`, `current`, `orientation`, `setOrientation`, `openGallery`, `playSound`, `getThemeMeta`).
 - **Установка**: [https://sekant242.github.io/tvSA/ladd/themes.js](https://sekant242.github.io/tvSA/ladd/themes.js)
 
 ### 4. Ladd DevLog (`ladd/devlog.js`, v2.2.0)
