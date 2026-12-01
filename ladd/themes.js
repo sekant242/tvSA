@@ -216,7 +216,7 @@
         winamp_classic: {
             name: '🎧 Winamp 2.9 Classic',
             cat: 'retro',
-            desc: 'Культовый скин Winamp: тёмная сталь, зелёный LCD-экран, эквалайзер и радио-тикер',
+            desc: 'Весь экран как классический Winamp: главный плеер (Play открывает фильм, перемотка листает фильмы, ⏮/⏭ меняют категории), радио-эквалайзер и плейлист с мини-постерами',
             sound: 'winamp',
             fx: 'eq',
             api: 'radio',
@@ -1861,6 +1861,18 @@
             else notify();
         }
 
+        function setVolume(v) {
+            var num = Number(v);
+            if (isNaN(num)) return;
+            var clamped = Math.max(0, Math.min(1, num));
+            var a = ensureAudio();
+            if (a) a.volume = clamped;
+        }
+
+        function getVolume() {
+            return audio ? audio.volume : 0.45;
+        }
+
         function subscribe(fn) {
             if (typeof fn === 'function') listeners.push(fn);
         }
@@ -1871,9 +1883,13 @@
             toggle: toggle,
             next: next,
             prev: prev,
+            setVolume: setVolume,
+            getVolume: getVolume,
             subscribe: subscribe,
             isPlaying: function () { return playing; },
-            currentStation: function () { return STATIONS[stIdx]; }
+            currentStation: function () { return STATIONS[stIdx]; },
+            getStations: function () { return STATIONS.slice(); },
+            getStationIndex: function () { return stIdx; }
         };
     })();
 
@@ -2772,7 +2788,12 @@
             if (themeId === 'pipboy_3000') { buildPipboyShell(root); return; }
 
             if (themeId === 'app_spotify') { buildRadioBarShell(root, '🟢 SPOTIFY', true); return; }
-            if (themeId === 'winamp_classic' || themeId === 'winamp_gold' || themeId === 'winamp_alien' ||
+            if (themeId === 'winamp_classic') {
+                setShellFlags(false, false);
+                WinampWorkspace.attach();
+                return;
+            }
+            if (themeId === 'winamp_gold' || themeId === 'winamp_alien' ||
                 themeId === 'cassette_walkman' || themeId === 'ipod_2004' || themeId === 'synth_mpc' || themeId === 'synthwave_84') {
                 buildRadioBarShell(root, THEMES[themeId].name, false);
                 return;
@@ -2890,6 +2911,7 @@
             win98StartOpen = false;
             if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
             closeExamineModal();
+            WinampWorkspace.detach();
             if (rootEl) rootEl.innerHTML = '';
             setShellFlags(false, false);
         }
@@ -2910,6 +2932,750 @@
         }
 
         return { mount: mount, unmount: unmount, onFocusChange: onFocusChange };
+    })();
+
+    // =========================================================================
+    // ПОЛНОЭКРАННЫЙ ИНТЕРФЕЙС WINAMP (Плеер + Эквалайзер-Радио + Плейлист)
+    // =========================================================================
+    var WinampWorkspace = (function () {
+        var wsEl = null;
+        var restoreBtn = null;
+        var active = false;
+        var minimized = false;
+        var repeatOn = true;
+        var paused = false;
+        var observer = null;
+        var eqTimer = null;
+        var syncTimer = null;
+        var catIndex = 0;
+        var filmIndex = 0;
+        var categories = [];
+        var menuSources = [];
+        var eqBands = [68, 76, 62, 48, 54, 65, 74, 80, 72, 66];
+        var eqOpen = true;
+        var plOpen = true;
+        var keysBound = false;
+
+        var ui = {};
+
+        function el(tag, cls, text) {
+            var n = document.createElement(tag);
+            if (cls) n.className = cls;
+            if (typeof text !== 'undefined' && text !== null) n.textContent = text;
+            return n;
+        }
+
+        function setClass(node, cls, on) {
+            if (!node || !node.classList) return;
+            if (on) node.classList.add(cls);
+            else node.classList.remove(cls);
+        }
+
+        function pad2(n) { return n < 10 ? ('0' + n) : String(n); }
+
+        function isCatalogScreen() {
+            if (!document.body || getSavedTheme() !== 'winamp_classic') return false;
+            if (!readFlag('radical_theme_shells', true)) return false;
+            if (document.querySelector('.wrap__content .full-start, .wrap__content .full-start-new, .wrap__content .rt-gal, .player, .settings')) return false;
+            if (document.querySelector('.modal, .selectbox')) return false;
+            var cards = document.querySelectorAll('.wrap__content .card, .items-line .card');
+            return cards && cards.length > 0;
+        }
+
+        function isMenuOpen() {
+            try {
+                if (window.Lampa && Lampa.Controller && typeof Lampa.Controller.enabled === 'function') {
+                    var en = Lampa.Controller.enabled();
+                    if (en && en.name === 'menu') return true;
+                }
+            } catch (e) {}
+            return !!document.querySelector('.menu.focus');
+        }
+
+        function readCardData(card, idx) {
+            var titleEl = card.querySelector('.card__title');
+            var voteEl = card.querySelector('.card__vote');
+            var ageEl = card.querySelector('.card__age');
+            var imgEl = card.querySelector('.card__img');
+            var title = titleEl ? String(titleEl.textContent || '').trim() : '';
+            if (!title) title = card.getAttribute('data-title') || ('Track ' + pad2(idx + 1));
+            var imgSrc = '';
+            if (imgEl) imgSrc = imgEl.currentSrc || imgEl.src || imgEl.getAttribute('data-src') || '';
+            return {
+                el: card,
+                title: title,
+                vote: voteEl ? String(voteEl.textContent || '').trim() : '',
+                year: ageEl ? String(ageEl.textContent || '').trim() : '',
+                img: imgSrc
+            };
+        }
+
+        function collectCatalog() {
+            var cats = [];
+            var lines = document.querySelectorAll('.wrap__content .items-line');
+            for (var i = 0; i < lines.length; i++) {
+                var cards = lines[i].querySelectorAll('.card');
+                if (!cards.length) continue;
+                var tNode = lines[i].querySelector('.items-line__title');
+                var catName = tNode ? String(tNode.textContent || '').trim() : ('Категория ' + (i + 1));
+                var list = [];
+                for (var j = 0; j < cards.length; j++) list.push(readCardData(cards[j], j));
+                cats.push({ name: catName, films: list, lineEl: lines[i] });
+            }
+            if (!cats.length) {
+                var flat = document.querySelectorAll('.wrap__content .card');
+                if (flat.length) {
+                    var fl = [];
+                    for (var k = 0; k < flat.length; k++) fl.push(readCardData(flat[k], k));
+                    cats.push({ name: 'Плейлист фильмов', films: fl, lineEl: null });
+                }
+            }
+            categories = cats;
+            if (catIndex >= categories.length) catIndex = 0;
+            if (catIndex < 0) catIndex = 0;
+
+            var srcs = [];
+            var mItems = document.querySelectorAll('.wrap__left .menu__item');
+            for (var m = 0; m < mItems.length; m++) {
+                var txtNode = mItems[m].querySelector('.menu__text');
+                var label = txtNode ? String(txtNode.textContent || '').trim() : String(mItems[m].textContent || '').trim();
+                if (label) srcs.push({ label: label, el: mItems[m] });
+            }
+            menuSources = srcs;
+        }
+
+        function getActiveCategory() {
+            return categories[catIndex] || null;
+        }
+
+        function getSelectedFilm() {
+            var cat = getActiveCategory();
+            if (!cat || !cat.films.length) return null;
+            if (filmIndex >= cat.films.length) filmIndex = 0;
+            if (filmIndex < 0) filmIndex = 0;
+            return cat.films[filmIndex];
+        }
+
+        function syncFocusToCard(film) {
+            if (!film || !film.el) return;
+            var all = document.querySelectorAll('.wrap__content .card.focus');
+            for (var i = 0; i < all.length; i++) all[i].classList.remove('focus');
+            film.el.classList.add('focus');
+            try {
+                if (typeof $ !== 'undefined') $(film.el).trigger('hover:focus');
+            } catch (e) {}
+            FocusTracker.scan();
+        }
+
+        function activateFilm(film) {
+            if (!film || !film.el) return;
+            SoundEngine.play('select', 'winamp_classic');
+            syncFocusToCard(film);
+            try {
+                if (typeof $ !== 'undefined') {
+                    $(film.el).trigger('hover:enter');
+                    return;
+                }
+            } catch (e) {}
+            try { film.el.click(); } catch (e2) {}
+        }
+
+        function triggerLampa(act) {
+            SoundEngine.play('select', 'winamp_classic');
+            try {
+                if (act === 'gallery') { openGallery(); return; }
+                if (act === 'menu') {
+                    if (window.Lampa && Lampa.Controller) Lampa.Controller.toggle('menu');
+                    updateVisibility();
+                    return;
+                }
+                if (act === 'search') {
+                    if (window.Lampa && Lampa.Search && typeof Lampa.Search.open === 'function') { Lampa.Search.open(); return; }
+                    var sb = document.querySelector('.head__action.open--search, .head__action[data-action="search"]');
+                    if (sb) sb.click();
+                }
+            } catch (e) {}
+        }
+
+        function selectFilm(idx, shouldOpen) {
+            var cat = getActiveCategory();
+            if (!cat || !cat.films.length) return;
+            var n = cat.films.length;
+            if (idx < 0) idx = repeatOn ? (n - 1) : 0;
+            if (idx >= n) idx = repeatOn ? 0 : (n - 1);
+            filmIndex = idx;
+            paused = false;
+            SoundEngine.play('focus', 'winamp_classic');
+            var film = getSelectedFilm();
+            syncFocusToCard(film);
+            renderPlayerState();
+            renderPlaylistRows();
+            if (shouldOpen && film) activateFilm(film);
+        }
+
+        function stepCategory(delta) {
+            if (categories.length > 1) {
+                catIndex = (catIndex + delta + categories.length) % categories.length;
+                filmIndex = 0;
+                SoundEngine.play('select', 'winamp_classic');
+                renderCategories();
+                renderPlaylistRows();
+                selectFilm(0, false);
+                return;
+            }
+            if (menuSources.length > 1) {
+                var curIdx = 0;
+                for (var i = 0; i < menuSources.length; i++) {
+                    if (menuSources[i].el.classList.contains('active') || menuSources[i].el.classList.contains('focus')) { curIdx = i; break; }
+                }
+                var nextIdx = (curIdx + delta + menuSources.length) % menuSources.length;
+                try { menuSources[nextIdx].el.click(); } catch (e) {}
+            }
+        }
+
+        function renderPlayerState() {
+            if (!ui.marquee) return;
+            var cat = getActiveCategory();
+            var film = getSelectedFilm();
+            var total = cat ? cat.films.length : 0;
+
+            if (film) {
+                var meta = [];
+                if (film.year) meta.push(film.year);
+                if (film.vote) meta.push('★ ' + film.vote);
+                ui.marquee.textContent = pad2(filmIndex + 1) + '. ' + film.title + (meta.length ? (' [' + meta.join(' · ') + ']') : '') + '  ***  ' + (cat ? cat.name : '');
+                if (ui.timer) ui.timer.textContent = paused ? '--:--' : (pad2(filmIndex + 1) + ':' + pad2(total));
+                if (ui.poster) {
+                    if (film.img) { ui.poster.src = film.img; ui.poster.style.display = 'block'; }
+                    else ui.poster.style.display = 'none';
+                }
+                if (ui.seek) {
+                    ui.seek.max = Math.max(0, total - 1);
+                    ui.seek.value = filmIndex;
+                }
+            } else {
+                ui.marquee.textContent = 'WINAMP 2.91 // NO FILMS LOADED';
+                if (ui.timer) ui.timer.textContent = '00:00';
+                if (ui.poster) ui.poster.style.display = 'none';
+            }
+
+            if (ui.catBadge) ui.catBadge.textContent = cat ? ('[' + cat.name + ' · ' + total + ']') : '[EMPTY]';
+            if (ui.plCount) ui.plCount.textContent = pad2(filmIndex + 1) + ' / ' + pad2(total);
+            if (ui.repBtn) setClass(ui.repBtn, 'is-on', repeatOn);
+            if (ui.eqToggle) setClass(ui.eqToggle, 'is-on', eqOpen);
+            if (ui.plToggle) setClass(ui.plToggle, 'is-on', plOpen);
+            if (ui.eqWin) ui.eqWin.style.display = eqOpen ? 'flex' : 'none';
+            if (ui.plWin) ui.plWin.style.display = plOpen ? 'flex' : 'none';
+
+            renderRadioState();
+        }
+
+        function renderRadioState() {
+            if (!ui.eqPower) return;
+            var on = RadioPlayer.isPlaying();
+            var st = RadioPlayer.currentStation();
+            setClass(ui.eqPower, 'is-on', on);
+            ui.eqPower.textContent = on ? 'ON' : 'OFF';
+            if (ui.eqStation) {
+                ui.eqStation.textContent = on ? ('📻 ON AIR: ' + st.name + ' (' + st.genre + ')') : ('📻 RADIO OFF · ' + st.name);
+            }
+            if (ui.stBtns) {
+                var curI = RadioPlayer.getStationIndex();
+                for (var i = 0; i < ui.stBtns.length; i++) {
+                    setClass(ui.stBtns[i], 'is-on', i === curI && on);
+                }
+            }
+        }
+
+        function renderCategories() {
+            if (!ui.catTabs) return;
+            ui.catTabs.innerHTML = '';
+            for (var i = 0; i < categories.length; i++) {
+                (function (idx, cat) {
+                    var b = el('button', 'rt-wa-cat' + (idx === catIndex ? ' is-on' : ''), cat.name + ' (' + cat.films.length + ')');
+                    b.type = 'button';
+                    b.addEventListener('click', function () {
+                        catIndex = idx;
+                        filmIndex = 0;
+                        SoundEngine.play('select', 'winamp_classic');
+                        renderCategories();
+                        renderPlaylistRows();
+                        selectFilm(0, false);
+                    });
+                    ui.catTabs.appendChild(b);
+                })(i, categories[i]);
+            }
+            if (ui.srcTabs) {
+                ui.srcTabs.innerHTML = '';
+                var maxSrc = Math.min(menuSources.length, 7);
+                for (var m = 0; m < maxSrc; m++) {
+                    (function (src) {
+                        var sb = el('button', 'rt-wa-src' + (src.el.classList.contains('active') ? ' is-on' : ''), src.label);
+                        sb.type = 'button';
+                        sb.addEventListener('click', function () {
+                            SoundEngine.play('select', 'winamp_classic');
+                            try { src.el.click(); } catch (e) {}
+                            setTimeout(refreshWorkspace, 250);
+                        });
+                        ui.srcTabs.appendChild(sb);
+                    })(menuSources[m]);
+                }
+            }
+        }
+
+        function renderPlaylistRows() {
+            if (!ui.plList) return;
+            ui.plList.innerHTML = '';
+            var cat = getActiveCategory();
+            if (!cat || !cat.films.length) {
+                ui.plList.appendChild(el('div', 'rt-wa-empty', 'Список пуст — выберите категорию или нажмите + ПОИСК'));
+                return;
+            }
+            for (var i = 0; i < cat.films.length; i++) {
+                (function (idx, film) {
+                    var row = el('div', 'rt-wa-row' + (idx === filmIndex ? ' is-selected' : ''));
+                    var num = el('span', 'rt-wa-row__num', pad2(idx + 1) + '.');
+
+                    var thumbWrap = el('span', 'rt-wa-row__thumb');
+                    if (film.img) {
+                        var img = document.createElement('img');
+                        img.src = film.img;
+                        img.alt = '';
+                        thumbWrap.appendChild(img);
+                    } else {
+                        thumbWrap.textContent = '🎬';
+                    }
+
+                    var title = el('span', 'rt-wa-row__title', film.title);
+                    var info = el('span', 'rt-wa-row__meta', (film.year ? (film.year + ' ') : '') + (film.vote ? ('★' + film.vote) : ''));
+
+                    var playRowBtn = el('button', 'rt-wa-row__play', '▶');
+                    playRowBtn.type = 'button';
+                    playRowBtn.title = 'Открыть карточку фильма';
+                    playRowBtn.addEventListener('click', function (ev) {
+                        ev.stopPropagation();
+                        selectFilm(idx, true);
+                    });
+
+                    row.appendChild(num);
+                    row.appendChild(thumbWrap);
+                    row.appendChild(title);
+                    row.appendChild(info);
+                    row.appendChild(playRowBtn);
+
+                    row.addEventListener('click', function () {
+                        if (idx === filmIndex) activateFilm(film);
+                        else selectFilm(idx, false);
+                    });
+                    row.addEventListener('dblclick', function () {
+                        selectFilm(idx, true);
+                    });
+
+                    ui.plList.appendChild(row);
+                    if (idx === filmIndex) {
+                        try { row.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+                    }
+                })(i, cat.films[i]);
+            }
+        }
+
+        function startEqAnimation() {
+            if (eqTimer) clearInterval(eqTimer);
+            if (isWeakDevice() || !readFlag('radical_theme_anim', true)) return;
+            eqTimer = setInterval(function () {
+                if (!active || minimized || !ui.specBars) return;
+                var radioOn = RadioPlayer.isPlaying();
+                for (var i = 0; i < ui.specBars.length; i++) {
+                    var h = radioOn ? (24 + Math.floor(Math.random() * 76)) : (paused ? 8 : (12 + Math.floor(Math.random() * 34)));
+                    ui.specBars[i].style.height = h + '%';
+                }
+                if (ui.eqLedBars) {
+                    for (var j = 0; j < ui.eqLedBars.length; j++) {
+                        var lv = radioOn ? Math.max(15, Math.min(98, eqBands[j] + Math.floor(Math.random() * 28 - 14))) : eqBands[j];
+                        ui.eqLedBars[j].style.height = lv + '%';
+                    }
+                }
+            }, 150);
+        }
+
+        function buildDOM() {
+            if (wsEl && wsEl.parentNode) return wsEl;
+            wsEl = el('div', 'rt-wa-ws');
+            wsEl.id = 'rt-winamp-ws';
+
+            var leftCol = el('div', 'rt-wa-col-left');
+            var rightCol = el('div', 'rt-wa-col-right');
+
+            /* ── WINDOW 1: MAIN WINAMP PLAYER ── */
+            var mainWin = el('div', 'rt-wa-win rt-wa-main');
+            var mHdr = el('div', 'rt-wa-titlebar');
+            mHdr.appendChild(el('span', 'rt-wa-titlebar__logo', '⚡ WINAMP'));
+            mHdr.appendChild(el('span', 'rt-wa-titlebar__lines'));
+            var mBtns = el('div', 'rt-wa-winbtns');
+            var minBtn = el('button', 'rt-wa-wbtn', '—');
+            minBtn.type = 'button';
+            minBtn.title = 'Свернуть в обычный вид Lampa';
+            minBtn.addEventListener('click', function () {
+                minimized = true;
+                updateVisibility();
+            });
+            var skinsTopBtn = el('button', 'rt-wa-wbtn', '🎨');
+            skinsTopBtn.type = 'button';
+            skinsTopBtn.title = '50 Тем';
+            skinsTopBtn.addEventListener('click', function () { triggerLampa('gallery'); });
+            mBtns.appendChild(skinsTopBtn);
+            mBtns.appendChild(minBtn);
+            mHdr.appendChild(mBtns);
+
+            var mainBody = el('div', 'rt-wa-main__body');
+            var lcdRow = el('div', 'rt-wa-lcd-row');
+
+            var lcdLeft = el('div', 'rt-wa-lcd-left');
+            var lcdStatus = el('div', 'rt-wa-lcd-status', '▶ KINEMA');
+            ui.timer = el('div', 'rt-wa-lcd-timer', '01:20');
+            var spec = el('div', 'rt-wa-spec');
+            ui.specBars = [];
+            for (var b = 0; b < 14; b++) {
+                var bar = el('i', 'rt-wa-spec__bar');
+                spec.appendChild(bar);
+                ui.specBars.push(bar);
+            }
+            lcdLeft.appendChild(lcdStatus);
+            lcdLeft.appendChild(ui.timer);
+            lcdLeft.appendChild(spec);
+
+            var lcdRight = el('div', 'rt-wa-lcd-right');
+            var marqueeWrap = el('div', 'rt-wa-marquee-wrap');
+            ui.poster = document.createElement('img');
+            ui.poster.className = 'rt-wa-lcd-poster';
+            ui.poster.alt = '';
+            ui.marquee = el('div', 'rt-wa-marquee', 'WINAMP 2.91');
+            marqueeWrap.appendChild(ui.poster);
+            marqueeWrap.appendChild(ui.marquee);
+
+            var kbpsRow = el('div', 'rt-wa-kbps');
+            kbpsRow.appendChild(el('span', 'rt-wa-pill', '128 kbps'));
+            kbpsRow.appendChild(el('span', 'rt-wa-pill', '44 kHz'));
+            kbpsRow.appendChild(el('span', 'rt-wa-pill rt-wa-pill--hi', 'STEREO'));
+            ui.eqToggle = el('button', 'rt-wa-mini-toggle is-on', 'EQ');
+            ui.eqToggle.type = 'button';
+            ui.eqToggle.addEventListener('click', function () { eqOpen = !eqOpen; renderPlayerState(); });
+            ui.plToggle = el('button', 'rt-wa-mini-toggle is-on', 'PL');
+            ui.plToggle.type = 'button';
+            ui.plToggle.addEventListener('click', function () { plOpen = !plOpen; renderPlayerState(); });
+            kbpsRow.appendChild(ui.eqToggle);
+            kbpsRow.appendChild(ui.plToggle);
+
+            var slidersRow = el('div', 'rt-wa-sliders');
+            var volWrap = el('label', 'rt-wa-slider-lbl', 'VOL ');
+            var volInput = document.createElement('input');
+            volInput.type = 'range';
+            volInput.min = '0';
+            volInput.max = '100';
+            volInput.value = String(Math.round(RadioPlayer.getVolume() * 100));
+            volInput.className = 'rt-wa-range';
+            volInput.addEventListener('input', function () { RadioPlayer.setVolume(Number(volInput.value) / 100); });
+            volWrap.appendChild(volInput);
+
+            var seekWrap = el('label', 'rt-wa-slider-lbl rt-wa-slider-lbl--seek', 'FILM ');
+            ui.seek = document.createElement('input');
+            ui.seek.type = 'range';
+            ui.seek.min = '0';
+            ui.seek.max = '0';
+            ui.seek.value = '0';
+            ui.seek.className = 'rt-wa-range';
+            ui.seek.addEventListener('input', function () { selectFilm(parseInt(ui.seek.value, 10) || 0, false); });
+            seekWrap.appendChild(ui.seek);
+            slidersRow.appendChild(volWrap);
+            slidersRow.appendChild(seekWrap);
+
+            lcdRight.appendChild(marqueeWrap);
+            lcdRight.appendChild(kbpsRow);
+            lcdRight.appendChild(slidersRow);
+
+            lcdRow.appendChild(lcdLeft);
+            lcdRow.appendChild(lcdRight);
+
+            /* Transport Deck: Prev Cat | Rewind Film | PLAY | Pause | FF Film | Next Cat | Stop | Search + Shuffle/Repeat */
+            var deck = el('div', 'rt-wa-deck');
+            function addDeckBtn(lbl, title, cls, fn) {
+                var bt = el('button', 'rt-wa-btn ' + (cls || ''), lbl);
+                bt.type = 'button';
+                bt.title = title;
+                bt.addEventListener('click', fn);
+                deck.appendChild(bt);
+                return bt;
+            }
+            addDeckBtn('⏮', 'Предыдущая категория', '', function () { stepCategory(-1); });
+            addDeckBtn('⏪', 'Перемотка назад (предыдущий фильм)', '', function () { selectFilm(filmIndex - 1, false); });
+            addDeckBtn('▶', 'Play — открыть карточку фильма', 'rt-wa-btn--play', function () { activateFilm(getSelectedFilm()); });
+            addDeckBtn('⏸', 'Пауза (Радио / Плеер)', '', function () {
+                paused = !paused;
+                if (RadioPlayer.isPlaying()) RadioPlayer.stop();
+                renderPlayerState();
+            });
+            addDeckBtn('■', 'Стоп (в начало списка и стоп радио)', '', function () {
+                RadioPlayer.stop();
+                selectFilm(0, false);
+            });
+            addDeckBtn('⏩', 'Перемотка вперёд (следующий фильм)', '', function () { selectFilm(filmIndex + 1, false); });
+            addDeckBtn('⏭', 'Следующая песня (смена категории)', '', function () { stepCategory(1); });
+            addDeckBtn('⏏', 'Открыть поиск фильмов', '', function () { triggerLampa('search'); });
+
+            var shufBtn = addDeckBtn('SHUF', 'Случайный фильм', 'rt-wa-btn--wide', function () {
+                var cat = getActiveCategory();
+                if (cat && cat.films.length) selectFilm(Math.floor(Math.random() * cat.films.length), false);
+            });
+            ui.repBtn = addDeckBtn('REP', 'Повтор плейлиста', 'rt-wa-btn--wide is-on', function () {
+                repeatOn = !repeatOn;
+                renderPlayerState();
+            });
+            void shufBtn;
+
+            mainBody.appendChild(lcdRow);
+            mainBody.appendChild(deck);
+            mainWin.appendChild(mHdr);
+            mainWin.appendChild(mainBody);
+
+            /* ── WINDOW 2: WINAMP EQUALIZER (RADIO DECK) ── */
+            var eqWin = el('div', 'rt-wa-win rt-wa-eq');
+            ui.eqWin = eqWin;
+            var eHdr = el('div', 'rt-wa-titlebar');
+            eHdr.appendChild(el('span', 'rt-wa-titlebar__logo', 'WINAMP EQUALIZER · RADIO'));
+            eHdr.appendChild(el('span', 'rt-wa-titlebar__lines'));
+            eqWin.appendChild(eHdr);
+
+            var eqBody = el('div', 'rt-wa-eq__body');
+            var eqTop = el('div', 'rt-wa-eq__top');
+            ui.eqPower = el('button', 'rt-wa-toggle', 'OFF');
+            ui.eqPower.type = 'button';
+            ui.eqPower.title = 'Включить / выключить радио';
+            ui.eqPower.addEventListener('click', function () {
+                SoundEngine.play('select', 'winamp_classic');
+                RadioPlayer.toggle();
+                renderRadioState();
+            });
+
+            var stPrev = el('button', 'rt-wa-btn', '◄');
+            stPrev.type = 'button';
+            stPrev.title = 'Предыдущая радиостанция';
+            stPrev.addEventListener('click', function () {
+                SoundEngine.play('select', 'winamp_classic');
+                RadioPlayer.prev();
+                if (!RadioPlayer.isPlaying()) RadioPlayer.play(RadioPlayer.getStationIndex());
+                renderRadioState();
+            });
+
+            var stNext = el('button', 'rt-wa-btn', '►');
+            stNext.type = 'button';
+            stNext.title = 'Следующая радиостанция';
+            stNext.addEventListener('click', function () {
+                SoundEngine.play('select', 'winamp_classic');
+                RadioPlayer.next();
+                if (!RadioPlayer.isPlaying()) RadioPlayer.play(RadioPlayer.getStationIndex());
+                renderRadioState();
+            });
+
+            ui.eqStation = el('div', 'rt-wa-eq__station', '📻 RADIO OFF');
+            eqTop.appendChild(ui.eqPower);
+            eqTop.appendChild(stPrev);
+            eqTop.appendChild(stNext);
+            eqTop.appendChild(ui.eqStation);
+
+            var stList = el('div', 'rt-wa-stations');
+            var stations = RadioPlayer.getStations();
+            ui.stBtns = [];
+            for (var s = 0; s < stations.length; s++) {
+                (function (sIdx, st) {
+                    var sb = el('button', 'rt-wa-st-btn', st.name.replace('SomaFM ', ''));
+                    sb.type = 'button';
+                    sb.addEventListener('click', function () {
+                        SoundEngine.play('select', 'winamp_classic');
+                        RadioPlayer.play(sIdx);
+                        renderRadioState();
+                    });
+                    stList.appendChild(sb);
+                    ui.stBtns.push(sb);
+                })(s, stations[s]);
+            }
+
+            var bandsRow = el('div', 'rt-wa-eq__bands');
+            var FREQS = ['60', '170', '310', '600', '1K', '3K', '6K', '12K', '14K', '16K'];
+            ui.eqLedBars = [];
+            for (var f = 0; f < FREQS.length; f++) {
+                (function (bIdx, freq) {
+                    var col = el('div', 'rt-wa-eq__col');
+                    var meter = el('div', 'rt-wa-eq__meter');
+                    var fill = el('div', 'rt-wa-eq__fill');
+                    fill.style.height = eqBands[bIdx] + '%';
+                    meter.appendChild(fill);
+                    meter.addEventListener('click', function (ev) {
+                        var rect = meter.getBoundingClientRect();
+                        if (rect && rect.height) {
+                            var pct = Math.round(((rect.bottom - ev.clientY) / rect.height) * 100);
+                            eqBands[bIdx] = Math.max(10, Math.min(98, pct));
+                            fill.style.height = eqBands[bIdx] + '%';
+                            SoundEngine.play('focus', 'winamp_classic');
+                        }
+                    });
+                    col.appendChild(meter);
+                    col.appendChild(el('span', 'rt-wa-eq__freq', freq));
+                    bandsRow.appendChild(col);
+                    ui.eqLedBars.push(fill);
+                })(f, FREQS[f]);
+            }
+
+            eqBody.appendChild(eqTop);
+            eqBody.appendChild(stList);
+            eqBody.appendChild(bandsRow);
+            eqWin.appendChild(eqBody);
+
+            leftCol.appendChild(mainWin);
+            leftCol.appendChild(eqWin);
+
+            /* ── WINDOW 3: WINAMP PLAYLIST (MOVIES WITH MINI POSTERS) ── */
+            var plWin = el('div', 'rt-wa-win rt-wa-pl');
+            ui.plWin = plWin;
+            var pHdr = el('div', 'rt-wa-titlebar');
+            pHdr.appendChild(el('span', 'rt-wa-titlebar__logo', 'WINAMP PLAYLIST'));
+            pHdr.appendChild(el('span', 'rt-wa-titlebar__lines'));
+            ui.catBadge = el('span', 'rt-wa-titlebar__badge', '[PLAYLIST]');
+            pHdr.appendChild(ui.catBadge);
+
+            ui.srcTabs = el('div', 'rt-wa-srctabs');
+            ui.catTabs = el('div', 'rt-wa-cattabs');
+            ui.plList = el('div', 'rt-wa-pl__list');
+
+            var plFoot = el('div', 'rt-wa-pl__foot');
+            function addPlBtn(lbl, fn) {
+                var b = el('button', 'rt-wa-btn', lbl);
+                b.type = 'button';
+                b.addEventListener('click', fn);
+                plFoot.appendChild(b);
+                return b;
+            }
+            addPlBtn('+ ПОИСК', function () { triggerLampa('search'); });
+            addPlBtn('◀ КАТ', function () { stepCategory(-1); });
+            addPlBtn('КАТ ▶', function () { stepCategory(1); });
+            addPlBtn('☰ МЕНЮ', function () { triggerLampa('menu'); });
+            addPlBtn('🎨 50 ТЕМ', function () { triggerLampa('gallery'); });
+            addPlBtn('📺 СВЕРНУТЬ', function () { minimized = true; updateVisibility(); });
+            ui.plCount = el('span', 'rt-wa-pl__count', '01 / 01');
+            plFoot.appendChild(ui.plCount);
+
+            plWin.appendChild(pHdr);
+            plWin.appendChild(ui.srcTabs);
+            plWin.appendChild(ui.catTabs);
+            plWin.appendChild(ui.plList);
+            plWin.appendChild(plFoot);
+
+            rightCol.appendChild(plWin);
+
+            wsEl.appendChild(leftCol);
+            wsEl.appendChild(rightCol);
+            document.body.appendChild(wsEl);
+
+            restoreBtn = el('button', 'rt-wa-restore', '🎧 WINAMP ПЛЕЕР');
+            restoreBtn.type = 'button';
+            restoreBtn.style.display = 'none';
+            restoreBtn.addEventListener('click', function () {
+                minimized = false;
+                updateVisibility();
+            });
+            document.body.appendChild(restoreBtn);
+
+            RadioPlayer.subscribe(renderRadioState);
+            bindKeys();
+            return wsEl;
+        }
+
+        function bindKeys() {
+            if (keysBound) return;
+            keysBound = true;
+            document.addEventListener('keydown', function (ev) {
+                if (!active || minimized) return;
+                if (isMenuOpen() || document.querySelector('.modal, .selectbox, input:focus')) return;
+                var k = ev.keyCode;
+                if (k === 38) { ev.preventDefault(); ev.stopPropagation(); selectFilm(filmIndex - 1, false); }
+                else if (k === 40) { ev.preventDefault(); ev.stopPropagation(); selectFilm(filmIndex + 1, false); }
+                else if (k === 37) { ev.preventDefault(); ev.stopPropagation(); stepCategory(-1); }
+                else if (k === 39) { ev.preventDefault(); ev.stopPropagation(); stepCategory(1); }
+                else if (k === 13) { ev.preventDefault(); ev.stopPropagation(); activateFilm(getSelectedFilm()); }
+            }, true);
+        }
+
+        function refreshWorkspace() {
+            if (!active || minimized) return;
+            collectCatalog();
+            renderCategories();
+            renderPlaylistRows();
+            renderPlayerState();
+        }
+
+        function updateVisibility() {
+            var shouldShow = isCatalogScreen();
+            if (!shouldShow) {
+                active = false;
+                if (wsEl) wsEl.style.display = 'none';
+                if (restoreBtn) restoreBtn.style.display = 'none';
+                setClass(document.body, 'rt-winamp-full', false);
+                setClass(document.body, 'rt-winamp-menu', false);
+                return;
+            }
+            buildDOM();
+            active = true;
+            if (minimized) {
+                wsEl.style.display = 'none';
+                restoreBtn.style.display = 'inline-flex';
+                setClass(document.body, 'rt-winamp-full', false);
+                setClass(document.body, 'rt-winamp-menu', false);
+                return;
+            }
+            restoreBtn.style.display = 'none';
+            wsEl.style.display = 'flex';
+            wsEl.setAttribute('data-orient', resolveOrientation());
+            setClass(document.body, 'rt-winamp-full', true);
+            setClass(document.body, 'rt-winamp-menu', isMenuOpen());
+            refreshWorkspace();
+            startEqAnimation();
+        }
+
+        function attach() {
+            minimized = false;
+            updateVisibility();
+            if (!observer && typeof MutationObserver === 'function' && document.body) {
+                observer = new MutationObserver(function () {
+                    if (getSavedTheme() !== 'winamp_classic') return;
+                    if (syncTimer) return;
+                    syncTimer = setTimeout(function () {
+                        syncTimer = null;
+                        updateVisibility();
+                    }, 120);
+                });
+                observer.observe(document.body, { childList: true, subtree: true });
+            }
+        }
+
+        function detach() {
+            active = false;
+            minimized = false;
+            if (eqTimer) { clearInterval(eqTimer); eqTimer = null; }
+            if (syncTimer) { clearTimeout(syncTimer); syncTimer = null; }
+            if (observer) { try { observer.disconnect(); } catch (e) {} observer = null; }
+            if (wsEl) wsEl.style.display = 'none';
+            if (restoreBtn) restoreBtn.style.display = 'none';
+            setClass(document.body, 'rt-winamp-full', false);
+            setClass(document.body, 'rt-winamp-menu', false);
+        }
+
+        return {
+            attach: attach,
+            detach: detach,
+            refresh: updateVisibility,
+            isActive: function () { return active && !minimized; },
+            selectFilm: selectFilm,
+            stepCategory: stepCategory
+        };
     })();
 
     // =========================================================================
@@ -3111,6 +3877,93 @@
             'body.theme-vhs_club .rt-meta-bot{background:#ffe600;color:#111;font-family:Impact,sans-serif}',
             'body.theme-matrix_terminal .rt-meta-tl,body.theme-matrix_terminal .rt-meta-bot{background:rgba(0,14,4,0.9);color:#00ff41;border:1px solid rgba(0,255,65,0.45);font-family:monospace}',
 
+            /* ── ПОЛНОЭКРАННЫЙ WINAMP 2.9 (Плеер + Эквалайзер-Радио + Плейлист) ── */
+            'body.rt-winamp-full .wrap,body.rt-winamp-full .head{opacity:0.03!important;pointer-events:none!important}',
+            'body.rt-winamp-full .rt-hud-bar{display:none!important}',
+            'body.rt-winamp-full.rt-winamp-menu .wrap,body.rt-winamp-full.rt-winamp-menu .head{opacity:1!important;pointer-events:auto!important;z-index:55!important}',
+            'body.rt-winamp-full.rt-winamp-menu .rt-wa-ws{left:16em!important;opacity:0.28!important;pointer-events:none!important}',
+            '.rt-wa-ws{position:fixed;left:0;top:0;right:0;bottom:0;z-index:45;display:none;gap:0.65em;padding:0.75em;box-sizing:border-box;background:radial-gradient(circle at 25% 20%,rgba(22,30,44,0.92),rgba(10,12,17,0.97));font-family:"Tahoma","MS Sans Serif",Consolas,monospace;color:#d8ffe4;overflow:hidden}',
+            '.rt-wa-ws[data-orient="v"]{flex-direction:column}',
+            '.rt-wa-col-left{display:flex;flex-direction:column;gap:0.65em;width:43%;min-width:24em;max-width:34em;flex:0 0 auto}',
+            '.rt-wa-col-right{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}',
+            '.rt-wa-ws[data-orient="v"] .rt-wa-col-left{width:100%;max-width:none;min-width:0}',
+            '.rt-wa-ws[data-orient="v"] .rt-wa-col-right{flex:1;min-height:0}',
+            '.rt-wa-win{display:flex;flex-direction:column;background:linear-gradient(180deg,#343a49 0%,#232733 18%,#1b1f29 100%);border:2px solid #576075;box-shadow:inset 1px 1px 0 #7b849c,inset -2px -2px 0 #0a0c10,0 1em 2.2em rgba(0,0,0,0.75);box-sizing:border-box}',
+            '.rt-wa-titlebar{display:flex;align-items:center;gap:0.5em;padding:0.25em 0.55em;background:linear-gradient(90deg,#192b5e 0%,#2d4a92 35%,#222735 100%);border-bottom:2px solid #0e1016;font-size:0.78em;font-weight:800;letter-spacing:0.1em;color:#fff;user-select:none}',
+            '.rt-wa-titlebar__logo{white-space:nowrap;color:#ffd25a;text-shadow:1px 1px 0 #000}',
+            '.rt-wa-titlebar__lines{flex:1;height:0.55em;background:repeating-linear-gradient(180deg,#d8c47a 0,#d8c47a 1px,transparent 1px,transparent 3px);opacity:0.65}',
+            '.rt-wa-titlebar__badge{font-size:0.88em;color:#00ff55;white-space:nowrap;max-width:16em;overflow:hidden;text-overflow:ellipsis}',
+            '.rt-wa-winbtns{display:flex;gap:0.22em}',
+            '.rt-wa-wbtn{background:#3a4152;color:#fff;border-top:1px solid #8a94ad;border-left:1px solid #8a94ad;border-right:1px solid #101319;border-bottom:1px solid #101319;padding:0.05em 0.45em;font-size:0.9em;cursor:pointer}',
+            '.rt-wa-wbtn:hover{background:#525b70}',
+
+            /* Window 1: Main Player */
+            '.rt-wa-main__body{padding:0.55em;display:flex;flex-direction:column;gap:0.55em}',
+            '.rt-wa-lcd-row{display:flex;gap:0.55em;align-items:stretch}',
+            '.rt-wa-lcd-left{width:8.6em;flex:0 0 auto;background:#050b07;border:2px inset #1c242e;padding:0.4em;display:flex;flex-direction:column;justify-content:space-between;gap:0.25em}',
+            '.rt-wa-lcd-status{font-size:0.68em;color:#00ff55;letter-spacing:0.08em;font-weight:700}',
+            '.rt-wa-lcd-timer{font-family:Consolas,monospace;font-size:1.55em;font-weight:800;color:#00ff55;text-shadow:0 0 8px rgba(0,255,85,0.65);line-height:1}',
+            '.rt-wa-spec{display:flex;align-items:flex-end;gap:2px;height:2.1em;padding-top:0.2em}',
+            '.rt-wa-spec__bar{flex:1;display:block;height:30%;background:linear-gradient(180deg,#ff3b30 0%,#ffcc00 35%,#00ff55 100%);border-radius:1px 1px 0 0;transition:height 0.12s linear}',
+            '.rt-wa-lcd-right{flex:1;min-width:0;display:flex;flex-direction:column;gap:0.35em;justify-content:space-between}',
+            '.rt-wa-marquee-wrap{display:flex;align-items:center;gap:0.45em;background:#050b07;border:2px inset #1c242e;padding:0.3em 0.45em;min-height:2.9em}',
+            '.rt-wa-lcd-poster{width:2.1em;height:2.9em;object-fit:cover;border:1px solid #2b4f35;flex:0 0 auto}',
+            '.rt-wa-marquee{flex:1;min-width:0;color:#00ff55;font-family:Consolas,monospace;font-size:0.86em;font-weight:700;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}',
+            '.rt-wa-kbps{display:flex;align-items:center;gap:0.3em;flex-wrap:wrap}',
+            '.rt-wa-pill{background:#09110c;border:1px solid #233c2b;color:#00ff55;font-size:0.68em;padding:0.1em 0.4em;font-family:monospace}',
+            '.rt-wa-pill--hi{color:#ffd25a;border-color:#57471e}',
+            '.rt-wa-mini-toggle{margin-left:auto;background:#2f3545;color:#cfd6e6;border:1px solid #5c667d;font-size:0.68em;font-weight:800;padding:0.12em 0.48em;cursor:pointer}',
+            '.rt-wa-mini-toggle + .rt-wa-mini-toggle{margin-left:0}',
+            '.rt-wa-mini-toggle.is-on{background:#0b3b1d;color:#00ff55;border-color:#00ff55}',
+            '.rt-wa-sliders{display:flex;gap:0.5em;align-items:center}',
+            '.rt-wa-slider-lbl{display:flex;align-items:center;gap:0.25em;font-size:0.68em;color:#cfd6e6;font-weight:700;flex:1}',
+            '.rt-wa-slider-lbl--seek{flex:1.4}',
+            '.rt-wa-range{width:100%;accent-color:#00ff55;cursor:pointer;height:0.9em}',
+            '.rt-wa-deck{display:flex;align-items:center;gap:0.28em;flex-wrap:wrap}',
+            '.rt-wa-btn{background:linear-gradient(180deg,#4d5568,#2d323f);color:#eef4ff;border-top:2px solid #8c96ad;border-left:2px solid #8c96ad;border-right:2px solid #12151c;border-bottom:2px solid #12151c;padding:0.28em 0.56em;font-size:0.8em;font-weight:700;cursor:pointer;min-width:2.3em;text-align:center}',
+            '.rt-wa-btn:hover{filter:brightness(1.16)}',
+            '.rt-wa-btn:active,.rt-wa-btn.is-on{border-top:2px solid #12151c;border-left:2px solid #12151c;border-right:2px solid #8c96ad;border-bottom:2px solid #8c96ad;color:#00ff55}',
+            '.rt-wa-btn--play{background:linear-gradient(180deg,#1f6f3b,#124724);color:#00ff55;border-top-color:#4ae27e;border-left-color:#4ae27e;padding:0.28em 0.9em}',
+            '.rt-wa-btn--wide{font-size:0.72em;padding:0.32em 0.5em}',
+
+            /* Window 2: Equalizer / Radio */
+            '.rt-wa-eq{flex:1;min-height:0}',
+            '.rt-wa-eq__body{flex:1;padding:0.5em;display:flex;flex-direction:column;gap:0.45em;justify-content:space-between}',
+            '.rt-wa-eq__top{display:flex;align-items:center;gap:0.35em}',
+            '.rt-wa-toggle{background:#2d323f;color:#ff6b6b;border:2px solid #596175;padding:0.22em 0.65em;font-size:0.75em;font-weight:800;cursor:pointer;min-width:3.4em}',
+            '.rt-wa-toggle.is-on{background:#0b3b1d;color:#00ff55;border-color:#00ff55;box-shadow:0 0 10px rgba(0,255,85,0.4)}',
+            '.rt-wa-eq__station{flex:1;min-width:0;background:#050b07;border:1px inset #1f2a22;padding:0.24em 0.5em;color:#00ff55;font-size:0.75em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+            '.rt-wa-stations{display:flex;gap:0.3em;flex-wrap:wrap}',
+            '.rt-wa-st-btn{background:#262b36;color:#b8c4d9;border:1px solid #4c556b;padding:0.18em 0.5em;font-size:0.7em;cursor:pointer}',
+            '.rt-wa-st-btn:hover,.rt-wa-st-btn.is-on{background:#0b3b1d;color:#00ff55;border-color:#00ff55;font-weight:700}',
+            '.rt-wa-eq__bands{flex:1;min-height:5.5em;display:flex;align-items:stretch;gap:0.32em;background:#060c08;border:2px inset #1c242e;padding:0.4em 0.45em}',
+            '.rt-wa-eq__col{flex:1;display:flex;flex-direction:column;align-items:center;gap:0.2em}',
+            '.rt-wa-eq__meter{flex:1;width:100%;max-width:1.1em;background:#111913;border:1px solid #26362b;display:flex;align-items:flex-end;cursor:pointer;overflow:hidden}',
+            '.rt-wa-eq__fill{width:100%;background:linear-gradient(180deg,#ff3b30 0%,#ffcc00 35%,#00ff55 100%);transition:height 0.14s linear}',
+            '.rt-wa-eq__freq{font-size:0.6em;color:#8aa892;font-family:monospace}',
+
+            /* Window 3: Playlist Editor (Movies) */
+            '.rt-wa-pl{flex:1;min-height:0}',
+            '.rt-wa-srctabs,.rt-wa-cattabs{display:flex;gap:0.28em;padding:0.32em 0.45em;background:#191d26;border-bottom:1px solid #353c4d;overflow-x:auto;flex:0 0 auto}',
+            '.rt-wa-src,.rt-wa-cat{background:#2a303d;color:#cfd6e6;border:1px solid #4a5368;padding:0.2em 0.6em;font-size:0.74em;cursor:pointer;white-space:nowrap}',
+            '.rt-wa-src.is-on,.rt-wa-cat.is-on{background:#0a288a;color:#fff;border-color:#6395ff;font-weight:700}',
+            '.rt-wa-pl__list{flex:1;min-height:0;overflow-y:auto;background:#040805;border:2px inset #1b222c;margin:0.38em;padding:0.25em;display:flex;flex-direction:column;gap:0.2em}',
+            '.rt-wa-row{display:flex;align-items:center;gap:0.55em;padding:0.28em 0.45em;cursor:pointer;border:1px solid transparent;color:#00ff55;font-size:0.86em}',
+            '.rt-wa-row:hover{background:rgba(0,255,85,0.09)}',
+            '.rt-wa-row.is-selected{background:#0a288a;color:#ffffff;border-color:#4d7eff}',
+            '.rt-wa-row__num{font-family:Consolas,monospace;width:2.1em;flex:0 0 auto;opacity:0.85}',
+            '.rt-wa-row__thumb{width:2.1em;height:3em;flex:0 0 auto;background:#0e1711;border:1px solid #2b4a33;display:flex;align-items:center;justify-content:center;overflow:hidden}',
+            '.rt-wa-row__thumb img{width:100%;height:100%;object-fit:cover;display:block}',
+            '.rt-wa-row__title{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+            '.rt-wa-row__meta{font-family:Consolas,monospace;font-size:0.85em;color:#ffd25a;white-space:nowrap}',
+            '.rt-wa-row__play{background:#184e2a;color:#00ff55;border:1px solid #00ff55;padding:0.18em 0.48em;font-size:0.82em;cursor:pointer;flex:0 0 auto}',
+            '.rt-wa-row__play:hover{background:#00ff55;color:#000}',
+            '.rt-wa-pl__foot{display:flex;align-items:center;gap:0.32em;padding:0.35em 0.45em;flex-wrap:wrap;flex:0 0 auto}',
+            '.rt-wa-pl__count{margin-left:auto;background:#050b07;border:1px inset #1c242e;color:#00ff55;padding:0.2em 0.55em;font-family:monospace;font-size:0.78em}',
+            '.rt-wa-empty{padding:2em;text-align:center;color:#00ff55;opacity:0.75}',
+            '.rt-wa-restore{position:fixed;right:1em;bottom:1em;z-index:60;background:#1f2532;color:#00ff55;border:2px solid #00ff55;padding:0.45em 0.9em;font-weight:800;cursor:pointer;box-shadow:0 0.5em 1.4em rgba(0,0,0,0.65)}',
+            '@media (max-width:767px){.rt-wa-ws{flex-direction:column!important;padding:0.4em}.rt-wa-col-left{width:100%!important;min-width:0!important;max-width:none!important}.rt-wa-eq__bands{min-height:3.6em}}',
+
             /* ── ГАЛЕРЕЯ 50 ТЕМ ── */
             '.rt-gal{display:flex;flex-direction:column;height:100%;width:100%;box-sizing:border-box;padding:1.1em 1.4em;overflow:hidden}',
             '.rt-gal__head{display:flex;align-items:baseline;gap:0.8em;flex-wrap:wrap;margin-bottom:0.6em}',
@@ -3278,7 +4131,7 @@
         var layout = orient === 'v' ? (t.v || t.h) : (t.h || t.v);
 
         var classes = (document.body.className || '').split(/\s+/).filter(function (c) {
-            return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell';
+            return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell' && c !== 'rt-winamp-full' && c !== 'rt-winamp-menu';
         });
 
         classes.push('rt-on');
@@ -3896,7 +4749,7 @@
             field: { name: 'Вернуть стандартную Lampa', description: 'Отключает скин, эффекты и HUD-панель' },
             onChange: function () {
                 document.body.className = (document.body.className || '').split(/\s+/).filter(function (c) {
-                    return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell';
+                    return c && c.indexOf('theme-') !== 0 && c !== 'rt-on' && c !== 'rt-anim' && c !== 'rt-orient-h' && c !== 'rt-orient-v' && c !== 'rt-has-top-shell' && c !== 'rt-has-bottom-shell' && c !== 'rt-winamp-full' && c !== 'rt-winamp-menu';
                 }).join(' ');
                 ['data-rt-theme', 'data-rt-orient', 'data-rt-shape', 'data-rt-menu', 'data-rt-head', 'data-rt-btns', 'data-rt-badges'].forEach(function (a) {
                     document.body.removeAttribute(a);
@@ -3906,6 +4759,7 @@
                 ApiHudEngine.stop();
                 SoundEngine.stopRadioStatic();
                 RadioPlayer.stop();
+                WinampWorkspace.detach();
                 ShellBuilder.unmount();
                 CardDecorator.detach();
                 var hud = document.getElementById('rt-hud-bar');
@@ -4009,6 +4863,9 @@
         try {
             Lampa.Listener.follow('settings', function (e) {
                 if (e && e.name && e.name.indexOf('radical_theme') === 0) refresh();
+            });
+            Lampa.Listener.follow('activity', function () {
+                if (getSavedTheme() === 'winamp_classic') setTimeout(WinampWorkspace.refresh, 60);
             });
         } catch (e6) {}
 
