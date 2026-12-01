@@ -1,15 +1,15 @@
 /**
- * Цифровой музей ОС для Lampa (v1.0.0)
+ * Цифровой музей ОС для Lampa (v1.1.0)
  *
- * • Интерактивный лаунчер браузерных операционных систем:
- *   Windows (1.01 → 11), DOS (86-DOS, MS-DOS 6.22, FreeDOS, FreeGEM),
- *   Linux / BSD / Unix (WebVM, Arch, DSL, JSLinux, Ubuntu, FreeBSD, Unix V7, Plan 9),
- *   Mac и Amiga (System 7, Mac OS 8/9, OS X Panther, macOS Web, TAWS Workbench, vAmigaWeb, AROS),
- *   Android и редкие системы (Android-x86, BeOS, Haiku, KolibriOS, SerenityOS, Redox, daedalOS).
- * • Отдельный зал «🤡 Шуточные ОС»: Windows 96 (MIKESOFT), Windows 93 v2/v1,
- *   Poolsuite OS (1986), OS13k (фэнтези-ОС в 13 КБ) и FakeUpdate.
+ * • При открытии автоматически проверяет устройство (WebAssembly, BigInt,
+ *   WebGL, ServiceWorker/HTTPS, версию браузера, ОЗУ и CPU).
+ * • ОС, которые не запустятся на текущем устройстве, автоматически переносятся
+ *   в отдельную категорию «🚫 Не запустятся» с явной пометкой и причиной.
+ * • 48 живых браузерных ОС в 6 залах (Windows, DOS, Linux/Unix, Mac/Amiga,
+ *   Android/экзотика) + отдельный зал «🤡 Шуточные ОС» (Windows 96, Windows 93,
+ *   Poolsuite OS, OS13k, FakeUpdate).
  * • Запуск в интерактивном окне, выбор зеркал, историческая справка,
- *   избранные экспонаты, цифры 1–9 и открытие во внешнем браузере.
+ *   избранное, ручная пометка неработающих ОС, цифры 1–9 и внешний браузер.
  */
 (function () {
     'use strict';
@@ -17,7 +17,7 @@
     if (window.__lampa_museum_plugin__) return;
     window.__lampa_museum_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.0.0';
+    var PLUGIN_VERSION = '1.1.0';
 
     /* ── Журнал: пишем и в консоль, и в window.LAMPA_LOGS для DevLog ── */
     var LOG_PLUGIN = 'Museum';
@@ -60,7 +60,8 @@
 
     var K = {
         favs: 'museum_favorites',
-        recent: 'museum_recent'
+        recent: 'museum_recent',
+        broken: 'museum_broken_ids'
     };
 
     // =========================================================================
@@ -622,15 +623,74 @@
         }
     ];
 
+    // Технические требования каждого экспоната для автопроверки устройства
+    var EXHIBIT_REQS = {
+        // Windows
+        win101:        { wasm: true, minRam: 1, minChrome: 60 },
+        win31:         { wasm: true, minRam: 1, minChrome: 60 },
+        win95:         { wasm: true, minRam: 2, minChrome: 70 },
+        win98_v86:     { wasm: true, minRam: 2, minChrome: 70 },
+        win98_js:      { modern: true, minRam: 0.5 },
+        win2000:       { wasm: true, bigint: true, minRam: 2, minChrome: 80 },
+        winxp_web:     { modern: true, minRam: 1, minChrome: 65 },
+        winxp_v86:     { wasm: true, bigint: true, minRam: 4, minChrome: 85, minCores: 2 },
+        win7_simu:     { modern: true, minRam: 1, minChrome: 65 },
+        win11_react:   { modern: true, minRam: 1.5, minChrome: 75 },
+        reactos:       { wasm: true, bigint: true, minRam: 2, minChrome: 80 },
+        // DOS и ретро
+        msdos622:      { wasm: true, minRam: 1, minChrome: 60 },
+        freedos:       { wasm: true, minRam: 1, minChrome: 60 },
+        freegem:       { wasm: true, minRam: 1, minChrome: 60 },
+        dos86:         { wasm: true, minRam: 1, minChrome: 60 },
+        emuos:         { modern: true, minRam: 1.5, minChrome: 75 },
+        // Linux и Unix
+        webvm_debian:  { wasm: true, bigint: true, sw: true, secure: true, minRam: 2, minChrome: 85, minCores: 2 },
+        webvm_alpine:  { wasm: true, bigint: true, sw: true, secure: true, minRam: 2, minChrome: 85, minCores: 2 },
+        archlinux:     { wasm: true, bigint: true, minRam: 2, minChrome: 80 },
+        dsl_linux:     { wasm: true, minRam: 1, minChrome: 60 },
+        jslinux_xwin:  { wasm: true, minRam: 1, minChrome: 60 },
+        ubuntu_web:    { modern: true, minRam: 1, minChrome: 65 },
+        freebsd:       { wasm: true, minRam: 2, minChrome: 70 },
+        unix_v7:       { wasm: true, minRam: 1, minChrome: 60 },
+        plan9:         { wasm: true, minRam: 2, minChrome: 70 },
+        // Mac и Amiga
+        mac_sys7:      { wasm: true, bigint: true, minRam: 2, minChrome: 75 },
+        mac_os8:       { wasm: true, bigint: true, minRam: 2, minChrome: 75 },
+        mac_os9:       { wasm: true, bigint: true, secure: true, minRam: 4, minChrome: 85, minCores: 2 },
+        mac_osx:       { wasm: true, bigint: true, secure: true, minRam: 4, minChrome: 85, minCores: 2 },
+        macos_web:     { modern: true, minRam: 1.5, minChrome: 75 },
+        infinite_mac:  { wasm: true, bigint: true, minRam: 2, minChrome: 75 },
+        amiga_taws:    { modern: true, minRam: 0.5 },
+        amiga_vamiga:  { wasm: true, webgl: true, minRam: 2, minChrome: 75 },
+        aros_amiga:    { wasm: true, minRam: 2, minChrome: 70 },
+        // Android и экзотика
+        android_x86:   { wasm: true, minRam: 2, minChrome: 70 },
+        android_sim:   { modern: true, minRam: 1, minChrome: 65 },
+        beos5:         { wasm: true, minRam: 2, minChrome: 70 },
+        haiku:         { wasm: true, bigint: true, minRam: 2, minChrome: 80 },
+        kolibrios:     { wasm: true, minRam: 1, minChrome: 60 },
+        serenityos:    { wasm: true, bigint: true, minRam: 2, minChrome: 80 },
+        redox:         { wasm: true, bigint: true, minRam: 2, minChrome: 80 },
+        daedalos:      { modern: true, wasm: true, webgl: true, minRam: 2, minChrome: 85 },
+        // Шуточные ОС
+        win96:         { modern: true, minRam: 1, minChrome: 65 },
+        win93_v2:      { modern: true, minRam: 1, minChrome: 65 },
+        win93_v1:      { modern: true, minRam: 0.5 },
+        poolsuite:     { modern: true, minRam: 1, minChrome: 65 },
+        os13k:         { modern: true, webgl: true, minRam: 0.5, minChrome: 60 },
+        fakeupdate:    { modern: true, minRam: 0.5 }
+    };
+
     var CATS = [
-        { id: 'all',           label: '🏛 Все' },
+        { id: 'all',           label: '🏛 Все рабочие' },
         { id: 'windows',       label: '🪟 Windows' },
         { id: 'dos',           label: '💾 DOS' },
         { id: 'linux',         label: '🐧 Linux / Unix' },
         { id: 'mac_amiga',     label: '🍎 Mac и Amiga' },
         { id: 'android_other', label: '🤖 Android и др.' },
         { id: 'joke',          label: '🤡 Шуточные ОС', special: true },
-        { id: 'favs',          label: '⭐ Избранное' }
+        { id: 'favs',          label: '⭐ Избранное' },
+        { id: 'incompatible',  label: '🚫 Не запустятся', warn: true }
     ];
 
     // =========================================================================
@@ -735,32 +795,274 @@
         return true;
     }
 
+    function brokenIds() {
+        var ids = store(K.broken, []);
+        return (ids && ids.length) ? ids.slice(0) : [];
+    }
+
+    function isManuallyBroken(id) {
+        return brokenIds().indexOf(id) >= 0;
+    }
+
+    function toggleManuallyBroken(id) {
+        var ids = brokenIds();
+        var idx = ids.indexOf(id);
+        if (idx >= 0) {
+            ids.splice(idx, 1);
+            save(K.broken, ids);
+            noty('ОС возвращена в рабочие');
+            return false;
+        }
+        ids.unshift(id);
+        save(K.broken, ids);
+        var ex = findExhibitById(id);
+        noty('Перенесено в «Не запустятся»: ' + (ex ? ex.name : id));
+        return true;
+    }
+
+    // =========================================================================
+    // ПРОВЕРКА УСТРОЙСТВА И АВТОФИЛЬТРАЦИЯ НЕСОВМЕСТИМЫХ ОС
+    // =========================================================================
+    function platformIs(name) {
+        try {
+            if (window.Lampa && Lampa.Platform && typeof Lampa.Platform.is === 'function') {
+                return !!Lampa.Platform.is(name);
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function probeWebGL() {
+        try {
+            if (typeof document === 'undefined' || !document.createElement) return false;
+            var canvas = document.createElement('canvas');
+            if (!canvas || typeof canvas.getContext !== 'function') return false;
+            var gl = canvas.getContext('webgl2') || canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+            return !!gl;
+        } catch (e) {}
+        return false;
+    }
+
+    function probeDevice(override) {
+        var ua = '';
+        try { ua = (typeof navigator !== 'undefined' && navigator && navigator.userAgent) ? String(navigator.userAgent) : ''; } catch (e) {}
+
+        var chromeMatch = /(?:Chrome|Chromium|CriOS)\/(\d+)/i.exec(ua);
+        var chromeVer = chromeMatch ? (parseInt(chromeMatch[1], 10) || 0) : 0;
+
+        var isOrsay = platformIs('orsay') || /Maple|Orsay/i.test(ua);
+        var isNetCast = platformIs('netcast') || /NetCast/i.test(ua);
+        var isTizen = platformIs('tizen') || /Tizen/i.test(ua);
+        var isWebOS = platformIs('webos') || /Web0S|WebOS/i.test(ua);
+        var isAndroid = platformIs('android') || /Android/i.test(ua);
+        var isIOS = /iPhone|iPad|iPod/i.test(ua);
+        var isTv = isOrsay || isNetCast || isTizen || isWebOS || platformIs('tv') || /SMART-TV|SmartTV|Android TV|BRAVIA|AFTB|AFTT|AFTS|AFTM|MIBOX/i.test(ua);
+
+        var platformName = 'ПК / Браузер';
+        if (isOrsay) platformName = 'Samsung Orsay TV';
+        else if (isNetCast) platformName = 'LG NetCast TV';
+        else if (isTizen) platformName = 'Samsung Tizen TV';
+        else if (isWebOS) platformName = 'LG WebOS TV';
+        else if (isAndroid && isTv) platformName = 'Android TV';
+        else if (isAndroid) platformName = 'Android';
+        else if (isIOS) platformName = 'iOS';
+        else if (isTv) platformName = 'Smart TV';
+
+        var hasWasm = false;
+        try { hasWasm = (typeof WebAssembly === 'object' && WebAssembly !== null && typeof WebAssembly.instantiate === 'function'); } catch (e2) {}
+
+        var hasBigInt = false;
+        try { hasBigInt = (typeof BigInt === 'function'); } catch (e3) {}
+
+        var hasGrid = false;
+        try {
+            hasGrid = !!(typeof CSS !== 'undefined' && CSS && typeof CSS.supports === 'function' && CSS.supports('display', 'grid'));
+        } catch (e4) {}
+        if (!hasGrid && !isOrsay && !isNetCast && (!chromeVer || chromeVer >= 57)) {
+            // В тестовых/минимальных окружениях без CSS.supports опираемся на ES6 + версию
+            hasGrid = (typeof Promise === 'function');
+        }
+        var hasModern = (typeof Promise === 'function') && !isOrsay && !isNetCast && hasGrid;
+
+        var hasWebGL = probeWebGL();
+        // Если canvas.getContext отсутствует в минимальной среде, но это не старый ТВ — не считаем WebGL сломанным без проверки
+        try {
+            var testCanvas = document.createElement('canvas');
+            if (!testCanvas || typeof testCanvas.getContext !== 'function') hasWebGL = true;
+        } catch (e5) {}
+
+        var isSecure = true;
+        try {
+            if (typeof window.isSecureContext === 'boolean') isSecure = window.isSecureContext;
+            else if (window.location && window.location.protocol === 'http:') isSecure = false;
+        } catch (e6) {}
+
+        var hasSW = false;
+        try { hasSW = !!(typeof navigator !== 'undefined' && navigator && ('serviceWorker' in navigator)) && isSecure; } catch (e7) {}
+
+        var ram = null;
+        var ramEstimated = false;
+        try {
+            if (typeof navigator !== 'undefined' && navigator && typeof navigator.deviceMemory === 'number' && navigator.deviceMemory > 0) {
+                ram = navigator.deviceMemory;
+            }
+        } catch (e8) {}
+
+        if (ram === null) {
+            if (isOrsay || isNetCast) { ram = 0.5; ramEstimated = true; }
+            else if ((isTizen || isWebOS) && chromeVer > 0 && chromeVer < 70) { ram = 1; ramEstimated = true; }
+            else if (isTizen || isWebOS) { ram = 1.5; ramEstimated = true; }
+        }
+
+        var cores = 0;
+        try {
+            if (typeof navigator !== 'undefined' && navigator && typeof navigator.hardwareConcurrency === 'number') {
+                cores = navigator.hardwareConcurrency;
+            }
+        } catch (e9) {}
+
+        var screenW = 0;
+        var screenH = 0;
+        try {
+            screenW = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 0;
+            screenH = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 0;
+        } catch (e10) {}
+
+        var caps = {
+            platform: platformName,
+            isTv: isTv,
+            legacyTv: isOrsay || isNetCast || (chromeVer > 0 && chromeVer < 57),
+            chromeVer: chromeVer,
+            wasm: hasWasm,
+            bigint: hasBigInt,
+            webgl: hasWebGL,
+            modern: hasModern,
+            secure: isSecure,
+            sw: hasSW,
+            ram: ram,
+            ramEstimated: ramEstimated,
+            cores: cores,
+            screenW: screenW,
+            screenH: screenH
+        };
+
+        if (override && typeof override === 'object') {
+            for (var k in override) {
+                if (Object.prototype.hasOwnProperty.call(override, k)) caps[k] = override[k];
+            }
+        }
+
+        return caps;
+    }
+
+    function checkExhibit(ex, caps) {
+        var c = caps || probeDevice();
+        var req = EXHIBIT_REQS[ex.id] || {};
+        var reasons = [];
+        var manual = isManuallyBroken(ex.id);
+
+        if (manual) {
+            reasons.push('Отмечена вручную на этом устройстве');
+        }
+        if (req.wasm && !c.wasm) {
+            reasons.push('Нет поддержки WebAssembly');
+        }
+        if (req.bigint && !c.bigint) {
+            reasons.push('Нет поддержки BigInt (старый JS-движок)');
+        }
+        if (req.webgl && !c.webgl) {
+            reasons.push('Нет поддержки WebGL');
+        }
+        if (req.modern && !c.modern) {
+            reasons.push('Старый браузер (нет ES6 / CSS Grid)');
+        }
+        if (req.sw && !c.sw) {
+            reasons.push(c.secure ? 'Нет ServiceWorker' : 'Нужен HTTPS (ServiceWorker)');
+        } else if (req.secure && !c.secure) {
+            reasons.push('Нужен защищённый HTTPS');
+        }
+        if (req.minChrome && c.chromeVer > 0 && c.chromeVer < req.minChrome) {
+            reasons.push('Старый движок (Chrome ' + c.chromeVer + ', нужен ' + req.minChrome + '+)');
+        }
+        if (req.minRam && typeof c.ram === 'number' && c.ram > 0 && c.ram < req.minRam) {
+            reasons.push('Мало ОЗУ (нужно ≥ ' + req.minRam + ' ГБ, сейчас ' + (c.ramEstimated ? '~' : '') + c.ram + ' ГБ)');
+        }
+        if (req.minCores && c.cores > 0 && c.cores < req.minCores) {
+            reasons.push('Слабый CPU (нужно ≥ ' + req.minCores + ' ядра, сейчас ' + c.cores + ')');
+        }
+        if (c.legacyTv && (req.wasm || req.minRam >= 1)) {
+            if (reasons.indexOf('Устаревший браузер Smart TV') < 0 && !reasons.length) {
+                reasons.push('Устаревший браузер Smart TV');
+            }
+        }
+
+        return {
+            ok: reasons.length === 0,
+            manual: manual,
+            reasons: reasons
+        };
+    }
+
+    function auditCatalog(caps) {
+        var c = caps || probeDevice();
+        var map = {};
+        var okList = [];
+        var badList = [];
+
+        for (var i = 0; i < EXHIBITS.length; i++) {
+            var ex = EXHIBITS[i];
+            var res = checkExhibit(ex, c);
+            map[ex.id] = res;
+            if (res.ok) okList.push(ex);
+            else badList.push(ex);
+        }
+
+        return {
+            caps: c,
+            map: map,
+            compatible: okList,
+            incompatible: badList
+        };
+    }
+
     // =========================================================================
     // СТИЛИ
     // =========================================================================
     function baseCSS() {
         return [
             '.mus-screen{display:flex;flex-direction:column;height:100%;width:100%;box-sizing:border-box;padding:1.1em 1.3em;overflow:hidden}',
-            '.mus-head{display:flex;align-items:baseline;gap:0.85em;flex-wrap:wrap;margin-bottom:0.65em}',
+            '.mus-head{display:flex;align-items:baseline;gap:0.85em;flex-wrap:wrap;margin-bottom:0.45em}',
             '.mus-title{font-size:1.48em;font-weight:700}',
             '.mus-sub{font-size:0.8em;opacity:0.6}',
             '.mus-hint{font-size:0.75em;opacity:0.46;margin-left:auto}',
+            '.mus-probe{display:flex;align-items:center;justify-content:space-between;gap:0.7em;flex-wrap:wrap;margin-bottom:0.55em;',
+            '  padding:0.42em 0.85em;border-radius:0.75em;background:rgba(78,225,160,0.1);border:0.12em solid rgba(78,225,160,0.28);',
+            '  font-size:0.78em;cursor:pointer}',
+            '.mus-probe--warn{background:rgba(248,113,113,0.11);border-color:rgba(248,113,113,0.34)}',
+            '.mus-probe.focus{border-color:#f6c453;background:rgba(255,255,255,0.16)}',
+            '.mus-probe__stat{font-weight:600;white-space:nowrap}',
             '.mus-chips{display:flex;gap:0.4em;flex-wrap:wrap;margin-bottom:0.7em}',
             '.mus-chip{padding:0.36em 0.82em;border-radius:2em;background:rgba(255,255,255,0.07);font-size:0.82em;cursor:pointer;border:0.12em solid transparent}',
             '.mus-chip--joke{background:rgba(255,158,68,0.14)}',
+            '.mus-chip--warn{background:rgba(239,68,68,0.16);color:#fecaca}',
             '.mus-chip--active{background:rgba(255,255,255,0.18);font-weight:600}',
+            '.mus-chip--warn.mus-chip--active{background:rgba(239,68,68,0.34);color:#fff}',
             '.mus-chip.focus{background:rgba(255,255,255,0.24);border-color:#f6c453}',
             '.mus-grid{display:flex;flex-wrap:wrap;align-content:flex-start;overflow-y:auto;flex:1;min-height:0}',
             '.mus-card{position:relative;width:calc(25% - 0.7em);margin:0.35em;box-sizing:border-box;padding:0.85em;border-radius:1em;',
             '  background:rgba(255,255,255,0.06);border:0.14em solid transparent;cursor:pointer;',
             '  display:flex;flex-direction:column;transition:transform 0.15s ease,background 0.15s ease,border-color 0.15s ease}',
             '.mus-card--joke{background:linear-gradient(155deg,rgba(255,140,66,0.12) 0%,rgba(168,85,247,0.1) 100%)}',
-            '.mus-card.focus{background:rgba(255,255,255,0.16);border-color:#f6c453;transform:scale(1.035)}',
+            '.mus-card--bad{background:rgba(239,68,68,0.09);border-color:rgba(239,68,68,0.35);opacity:0.88}',
+            '.mus-card.focus{background:rgba(255,255,255,0.16);border-color:#f6c453;transform:scale(1.035);opacity:1}',
+            '.mus-card--bad.focus{background:rgba(239,68,68,0.2);border-color:#f87171}',
             '.mus-card__top{display:flex;align-items:center;justify-content:space-between;gap:0.4em}',
             '.mus-card__emoji{font-size:1.75em;line-height:1.1}',
             '.mus-card__year{font-size:0.72em;font-weight:600;padding:0.15em 0.55em;border-radius:1em;background:rgba(255,255,255,0.12);opacity:0.85}',
+            '.mus-card__bad-tag{font-size:0.68em;font-weight:700;padding:0.16em 0.55em;border-radius:1em;background:rgba(239,68,68,0.32);color:#fecaca;white-space:nowrap}',
             '.mus-card__name{margin-top:0.42em;font-size:0.95em;font-weight:600;line-height:1.22}',
             '.mus-card__note{margin-top:0.26em;font-size:0.74em;opacity:0.65;line-height:1.3;flex:1}',
+            '.mus-card__reason{margin-top:0.45em;padding:0.28em 0.5em;border-radius:0.5em;background:rgba(239,68,68,0.2);color:#fecaca;font-size:0.7em;line-height:1.28;font-weight:600}',
             '.mus-card__foot{display:flex;align-items:center;justify-content:space-between;margin-top:0.55em;font-size:0.7em;opacity:0.65}',
             '.mus-card__eng{padding:0.1em 0.45em;border-radius:0.4em;background:rgba(0,0,0,0.3);font-weight:600}',
             '.mus-empty{padding:1.5em 0.5em;opacity:0.65;line-height:1.5}',
@@ -902,21 +1204,40 @@
     }
 
     // =========================================================================
-    // ЭКРАН: ЛАУНЧЕР ЦИФРОВОГО МУЗЕЯ ОС
+    // ЭКРАН: ЛАУНЧЕР ЦИФРОВОГО МУЗЕЯ ОС (С АВТОПРОВЕРКОЙ УСТРОЙСТВА)
     // =========================================================================
     var lastMuseumCat = 'all';
 
     function MuseumHomeComponent(object) {
         var _this = this;
         var root = document.createElement('div');
+        var probeBox = document.createElement('div');
         var chipsBox = document.createElement('div');
         var gridBox = document.createElement('div');
         var subLine = document.createElement('div');
         var chipNav = new IndexNav([], CATS.length);
         var cardNav = new IndexNav([], 4);
-        var zone = 'cards';
+        var zone = 'cards'; // 'probe' | 'chips' | 'cards'
         var cat = (object && object.cat) ? object.cat : lastMuseumCat;
         var itemsList = [];
+        var audit = auditCatalog(object && object.probeOverride ? probeDevice(object.probeOverride) : probeDevice());
+
+        function runDeviceAudit() {
+            var caps = (object && object.probeOverride) ? probeDevice(object.probeOverride) : probeDevice();
+            audit = auditCatalog(caps);
+            logInfo('Проверка устройства в Музее ОС', {
+                platform: caps.platform,
+                chrome: caps.chromeVer,
+                ram: caps.ram,
+                wasm: caps.wasm,
+                bigint: caps.bigint,
+                webgl: caps.webgl,
+                sw: caps.sw,
+                compatible: audit.compatible.length,
+                incompatible: audit.incompatible.length
+            });
+            return audit;
+        }
 
         function columns() {
             try {
@@ -929,16 +1250,18 @@
         }
 
         function filtered() {
+            if (cat === 'incompatible') return audit.incompatible.slice(0);
             if (cat === 'favs') return favorites();
-            if (cat === 'all') return EXHIBITS.slice(0);
+            if (cat === 'all') return audit.compatible.slice(0);
             var out = [];
-            for (var i = 0; i < EXHIBITS.length; i++) {
-                if (EXHIBITS[i].cat === cat) out.push(EXHIBITS[i]);
+            for (var i = 0; i < audit.compatible.length; i++) {
+                if (audit.compatible[i].cat === cat) out.push(audit.compatible[i]);
             }
             return out;
         }
 
         function clearAllFocus() {
+            probeBox.classList.remove('focus');
             var boxes = [chipsBox, gridBox];
             for (var b = 0; b < boxes.length; b++) {
                 var els = boxes[b].querySelectorAll('.focus');
@@ -946,10 +1269,68 @@
             }
         }
 
+        function buildProbeBanner() {
+            var c = audit.caps;
+            var badCount = audit.incompatible.length;
+            var okCount = audit.compatible.length;
+
+            probeBox.className = 'mus-probe' + (badCount > 0 ? ' mus-probe--warn' : '') + (zone === 'probe' ? ' focus' : '');
+
+            var specs = [c.platform];
+            if (c.chromeVer > 0) specs.push('Chrome ' + c.chromeVer);
+            if (typeof c.ram === 'number' && c.ram > 0) specs.push((c.ramEstimated ? '~' : '') + c.ram + ' ГБ ОЗУ');
+            specs.push('WASM ' + (c.wasm ? '✓' : '✖'));
+            specs.push('BigInt ' + (c.bigint ? '✓' : '✖'));
+            specs.push('WebGL ' + (c.webgl ? '✓' : '✖'));
+
+            var statText = badCount > 0
+                ? ('✅ запустятся: ' + okCount + ' · 🚫 не запустятся: ' + badCount)
+                : ('✅ все ' + okCount + ' из ' + EXHIBITS.length + ' ОС совместимы');
+
+            probeBox.innerHTML = ''
+                + '<span>🔍 Проверка устройства: ' + esc(specs.join(' · ')) + '</span>'
+                + '<span class="mus-probe__stat">' + esc(statText) + '</span>';
+        }
+
+        function showDeviceReport() {
+            var c = audit.caps;
+            var items = [
+                { title: '🖥 Платформа: ' + c.platform + (c.screenW ? (' (' + c.screenW + '×' + c.screenH + ')') : ''), action: 'none' },
+                { title: '⚙️ WebAssembly: ' + (c.wasm ? '✓ поддерживается' : '✖ нет (эмуляторы v86/WASM не запустятся)'), action: 'none' },
+                { title: '🔢 BigInt: ' + (c.bigint ? '✓ есть' : '✖ нет') + ' · WebGL: ' + (c.webgl ? '✓ есть' : '✖ нет'), action: 'none' },
+                { title: '🔒 HTTPS / ServiceWorker: ' + (c.sw ? '✓ есть' : (c.secure ? '✖ нет SW' : '✖ открыто без HTTPS')), action: 'none' },
+                { title: '🧠 Память (ОЗУ): ' + (typeof c.ram === 'number' ? ((c.ramEstimated ? '~' : '') + c.ram + ' ГБ') : 'не сообщается браузером') + (c.cores ? (' · CPU: ' + c.cores + ' яд.') : ''), action: 'none' },
+                { title: '🌐 Движок: ' + (c.chromeVer ? ('Chromium ' + c.chromeVer) : 'не-Chromium / встроенный') + (c.modern ? ' · ES6/Grid ✓' : ' · устаревший'), action: 'none' }
+            ];
+
+            if (audit.incompatible.length > 0) {
+                items.push({ title: '🚫 Открыть «Не запустятся» (' + audit.incompatible.length + ')', action: 'bad' });
+            }
+            items.push({ title: '🔄 Повторить проверку устройства', action: 'recheck' });
+
+            try {
+                Lampa.Select.show({
+                    title: '🔍 Проверка устройства',
+                    items: items,
+                    onSelect: function (item) {
+                        if (item.action === 'bad') { setCat('incompatible'); }
+                        else if (item.action === 'recheck') {
+                            runDeviceAudit();
+                            refresh(true);
+                            noty('Проверка завершена: рабочих ' + audit.compatible.length + ', не запустятся ' + audit.incompatible.length);
+                        }
+                        try { Lampa.Controller.toggle(SCREEN_HOME); } catch (e) {}
+                    },
+                    onBack: function () { try { Lampa.Controller.toggle(SCREEN_HOME); } catch (e) {} }
+                });
+            } catch (e) {}
+        }
+
         function buildChips() {
             var prev = chipNav.index;
             chipsBox.innerHTML = '';
             var favCount = favorites().length;
+            var badCount = audit.incompatible.length;
             var els = [];
             var activeIdx = 0;
 
@@ -959,8 +1340,15 @@
                     var el = document.createElement('div');
                     el.className = 'mus-chip'
                         + (c.special ? ' mus-chip--joke' : '')
+                        + (c.warn ? ' mus-chip--warn' : '')
                         + (c.id === cat ? ' mus-chip--active' : '');
-                    el.textContent = c.id === 'favs' && favCount ? (c.label + ' (' + favCount + ')') : c.label;
+
+                    var lbl = c.label;
+                    if (c.id === 'all') lbl = c.label + ' (' + audit.compatible.length + ')';
+                    else if (c.id === 'favs' && favCount) lbl = c.label + ' (' + favCount + ')';
+                    else if (c.id === 'incompatible') lbl = c.label + ' (' + badCount + ')';
+
+                    el.textContent = lbl;
                     el.addEventListener('click', function () { setCat(c.id); });
                     el.addEventListener('hover:enter', function () { setCat(c.id); });
                     chipsBox.appendChild(el);
@@ -973,16 +1361,63 @@
             else chipNav.index = activeIdx;
         }
 
+        function showIncompatibleDialog(ex, evRes) {
+            var items = [];
+            for (var r = 0; r < evRes.reasons.length; r++) {
+                items.push({ title: '⚠ ' + evRes.reasons[r], action: 'none' });
+            }
+            items.push({ title: '🔗 Открыть во внешнем браузере', action: 'ext' });
+            items.push({ title: '⚠️ Попробовать запустить всё равно', action: 'force' });
+            if (evRes.manual) {
+                items.push({ title: '✅ Вернуть в рабочие (снять пометку)', action: 'unmark' });
+            }
+            items.push({ title: '📜 Историческая справка', action: 'info' });
+
+            try {
+                Lampa.Select.show({
+                    title: '🚫 Не запустится · ' + ex.name,
+                    items: items,
+                    onSelect: function (item) {
+                        if (item.action === 'force') { openExhibit(ex); return; }
+                        if (item.action === 'ext') openExternalUrl(ex.url);
+                        if (item.action === 'unmark') {
+                            toggleManuallyBroken(ex.id);
+                            runDeviceAudit();
+                            refresh(true);
+                        }
+                        if (item.action === 'info') { showPlaque(ex, SCREEN_HOME); return; }
+                        try { Lampa.Controller.toggle(SCREEN_HOME); } catch (e) {}
+                    },
+                    onBack: function () { try { Lampa.Controller.toggle(SCREEN_HOME); } catch (e) {} }
+                });
+            } catch (e) { openExhibit(ex); }
+        }
+
+        function activateExhibit(ex) {
+            var evRes = audit.map[ex.id] || checkExhibit(ex, audit.caps);
+            if (!evRes.ok) {
+                showIncompatibleDialog(ex, evRes);
+                return;
+            }
+            openExhibit(ex);
+        }
+
         function buildGrid() {
             gridBox.innerHTML = '';
             itemsList = filtered();
-            subLine.textContent = 'экспонатов: ' + itemsList.length + ' · браузерные ОС от 1979 до 2026';
+            subLine.textContent = 'показано: ' + itemsList.length + ' · всего в музее: ' + EXHIBITS.length;
             var cards = [];
 
             if (!itemsList.length) {
                 var empty = document.createElement('div');
                 empty.className = 'mus-empty';
-                empty.textContent = 'В избранном пока пусто. Удерживайте OK на любой ОС в музее, чтобы добавить её сюда.';
+                if (cat === 'incompatible') {
+                    empty.textContent = '✅ Отличные новости! На этом устройстве совместимы все ' + EXHIBITS.length + ' ОС музея.';
+                } else if (cat === 'favs') {
+                    empty.textContent = 'В избранном пока пусто. Удерживайте OK на любой ОС в музее, чтобы добавить её сюда.';
+                } else {
+                    empty.textContent = 'В этом зале нет совместимых ОС для текущего устройства — проверьте категорию «🚫 Не запустятся».';
+                }
                 gridBox.appendChild(empty);
                 cardNav = new IndexNav([], columns());
                 return;
@@ -990,29 +1425,43 @@
 
             for (var i = 0; i < itemsList.length; i++) {
                 (function (ex, idx) {
+                    var evRes = audit.map[ex.id] || checkExhibit(ex, audit.caps);
+                    var isBad = !evRes.ok;
+
                     var card = document.createElement('div');
-                    card.className = 'mus-card' + (ex.cat === 'joke' ? ' mus-card--joke' : '');
+                    card.className = 'mus-card'
+                        + (isBad ? ' mus-card--bad' : (ex.cat === 'joke' ? ' mus-card--joke' : ''));
                     card.setAttribute('data-idx', String(idx));
+                    card.setAttribute('data-compat', isBad ? '0' : '1');
 
                     var badges = '';
                     if (idx < 9) badges += '[' + (idx + 1) + '] ';
                     if (ex.mirrors && ex.mirrors.length) badges += '🔀 ';
                     if (isFavorite(ex.id)) badges += '⭐';
 
+                    var topRight = isBad
+                        ? '<div class="mus-card__bad-tag">🚫 Не запустится</div>'
+                        : '<div class="mus-card__year">' + esc(ex.year) + '</div>';
+
+                    var reasonHtml = isBad
+                        ? '<div class="mus-card__reason">⚠ ' + esc(evRes.reasons.join(' · ')) + '</div>'
+                        : '';
+
                     card.innerHTML = ''
                         + '<div class="mus-card__top">'
                         + '  <div class="mus-card__emoji">' + ex.emoji + '</div>'
-                        + '  <div class="mus-card__year">' + esc(ex.year) + '</div>'
+                        + '  ' + topRight
                         + '</div>'
                         + '<div class="mus-card__name">' + esc(ex.name) + '</div>'
                         + '<div class="mus-card__note">' + esc(ex.note) + '</div>'
+                        + reasonHtml
                         + '<div class="mus-card__foot">'
                         + '  <span class="mus-card__eng">' + esc(ex.engine) + '</span>'
                         + '  <span>' + esc(badges.trim()) + '</span>'
                         + '</div>';
 
-                    card.addEventListener('click', function () { openExhibit(ex); });
-                    card.addEventListener('hover:enter', function () { openExhibit(ex); });
+                    card.addEventListener('click', function () { activateExhibit(ex); });
+                    card.addEventListener('hover:enter', function () { activateExhibit(ex); });
                     card.addEventListener('contextmenu', function (ev) {
                         if (ev && ev.preventDefault) ev.preventDefault();
                         exhibitMenu(ex);
@@ -1024,6 +1473,12 @@
             }
 
             cardNav = new IndexNav(cards, columns());
+        }
+
+        function toProbe() {
+            zone = 'probe';
+            clearAllFocus();
+            probeBox.classList.add('focus');
         }
 
         function toChips() {
@@ -1040,6 +1495,7 @@
         }
 
         function refresh(focusCards) {
+            buildProbeBanner();
             buildChips();
             buildGrid();
             if (focusCards === false || !cardNav.items.length) toChips();
@@ -1054,8 +1510,9 @@
         }
 
         function exhibitMenu(ex) {
+            var evRes = audit.map[ex.id] || checkExhibit(ex, audit.caps);
             var items = [
-                { title: '▶ Запустить систему', action: 'run' },
+                { title: evRes.ok ? '▶ Запустить систему' : '⚠️ Попробовать запустить всё равно', action: 'run' },
                 { title: '📜 Историческая справка', action: 'info' }
             ];
             if (ex.mirrors && ex.mirrors.length) {
@@ -1065,17 +1522,22 @@
                 title: isFavorite(ex.id) ? '✖ Убрать из избранного' : '⭐ В избранное',
                 action: 'fav'
             });
+            items.push({
+                title: isManuallyBroken(ex.id) ? '✅ Вернуть в рабочие' : '🚫 Отметить: не запускается',
+                action: 'broken'
+            });
             items.push({ title: '🔗 Открыть во внешнем браузере', action: 'ext' });
 
             try {
                 Lampa.Select.show({
-                    title: ex.emoji + ' ' + ex.name,
+                    title: (evRes.ok ? ex.emoji : '🚫') + ' ' + ex.name,
                     items: items,
                     onSelect: function (item) {
                         if (item.action === 'run') { openExhibit(ex); return; }
                         if (item.action === 'info') { showPlaque(ex, SCREEN_HOME); return; }
                         if (item.action === 'mirrors') { openMirrorSelect(ex, SCREEN_HOME); return; }
                         if (item.action === 'fav') { toggleFavorite(ex.id); refresh(true); }
+                        if (item.action === 'broken') { toggleManuallyBroken(ex.id); runDeviceAudit(); refresh(true); }
                         if (item.action === 'ext') openExternalUrl(ex.url);
                         try { Lampa.Controller.toggle(SCREEN_HOME); } catch (e) {}
                     },
@@ -1106,20 +1568,24 @@
         function controller() {
             return {
                 toggle: function () {
-                    if (zone === 'chips') chipNav.focus(chipNav.index < 0 ? 0 : chipNav.index, true);
+                    if (zone === 'probe') toProbe();
+                    else if (zone === 'chips') chipNav.focus(chipNav.index < 0 ? 0 : chipNav.index, true);
                     else if (cardNav.items.length) cardNav.focus(cardNav.index < 0 ? 0 : cardNav.index, true);
                     else toChips();
                 },
                 update: function () {},
                 up: function () {
-                    if (zone === 'chips') return;
+                    if (zone === 'probe') return;
+                    if (zone === 'chips') { toProbe(); return; }
                     if (cardNav.move('up') < 0) toChips();
                 },
                 down: function () {
+                    if (zone === 'probe') { toChips(); return; }
                     if (zone === 'chips') { toCards(); return; }
                     cardNav.move('down');
                 },
                 left: function () {
+                    if (zone === 'probe') { try { Lampa.Controller.toggle('menu'); } catch (e) {} return; }
                     if (zone === 'chips') {
                         if (chipNav.move('left') < 0) { try { Lampa.Controller.toggle('menu'); } catch (e) {} }
                         return;
@@ -1127,14 +1593,17 @@
                     if (cardNav.move('left') < 0) { try { Lampa.Controller.toggle('menu'); } catch (e) {} }
                 },
                 right: function () {
+                    if (zone === 'probe') return;
                     if (zone === 'chips') { chipNav.move('right'); return; }
                     cardNav.move('right');
                 },
                 enter: function () {
+                    if (zone === 'probe') { showDeviceReport(); return; }
                     var el = zone === 'chips' ? chipNav.current() : cardNav.current();
                     if (el) el.click();
                 },
                 long: function () {
+                    if (zone === 'probe') { showDeviceReport(); return; }
                     if (zone !== 'cards') return;
                     var el = cardNav.current();
                     if (!el) return;
@@ -1142,6 +1611,7 @@
                     if (!isNaN(idx) && itemsList[idx]) exhibitMenu(itemsList[idx]);
                 },
                 back: function () {
+                    if (zone === 'probe') { toChips(); return; }
                     if (zone === 'chips' && cardNav.items.length) { toCards(); return; }
                     Lampa.Activity.backward();
                 }
@@ -1149,7 +1619,13 @@
         }
 
         this.create = function () {
-            logInfo('Открыт Цифровой музей ОС', { cat: cat, total: EXHIBITS.length });
+            runDeviceAudit();
+            logInfo('Открыт Цифровой музей ОС', {
+                cat: cat,
+                total: EXHIBITS.length,
+                compatible: audit.compatible.length,
+                incompatible: audit.incompatible.length
+            });
             injectStyles();
             root.className = 'mus-screen';
 
@@ -1164,16 +1640,20 @@
 
             var hint = document.createElement('div');
             hint.className = 'mus-hint';
-            hint.textContent = 'OK — запустить ОС · удерж. OK — справка / зеркала / избранное';
+            hint.textContent = 'OK — запустить ОС · удерж. OK — справка / зеркала / пометка';
 
             head.appendChild(title);
             head.appendChild(subLine);
             head.appendChild(hint);
 
+            probeBox.addEventListener('click', showDeviceReport);
+            probeBox.addEventListener('hover:enter', showDeviceReport);
+
             chipsBox.className = 'mus-chips';
             gridBox.className = 'mus-grid';
 
             root.appendChild(head);
+            root.appendChild(probeBox);
             root.appendChild(chipsBox);
             root.appendChild(gridBox);
 
@@ -1184,11 +1664,13 @@
         };
 
         this.start = function () {
+            runDeviceAudit();
+            refresh(zone === 'cards');
             Lampa.Controller.add(SCREEN_HOME, controller());
             Lampa.Controller.toggle(SCREEN_HOME);
             bindDigits(function (n) {
                 if (zone !== 'cards') return;
-                if (n >= 1 && n <= itemsList.length) openExhibit(itemsList[n - 1]);
+                if (n >= 1 && n <= itemsList.length) activateExhibit(itemsList[n - 1]);
             });
         };
 
@@ -1277,6 +1759,7 @@
             var prev = barNav.index;
             bar.innerHTML = '';
             var fav = isFavorite(ex.id);
+            var broken = isManuallyBroken(ex.id);
             var defs = [
                 { label: '⬅ К музею', fn: function () { Lampa.Activity.backward(); } },
                 { label: '🔄 Перезагрузить', fn: mountFrame },
@@ -1284,6 +1767,10 @@
                 {
                     label: fav ? '★ В избранном' : '☆ В избранное',
                     fn: function () { toggleFavorite(ex.id); buildBar(); }
+                },
+                {
+                    label: broken ? '✅ Вернуть в рабочие' : '🚫 Не запустилась',
+                    fn: function () { toggleManuallyBroken(ex.id); buildBar(); }
                 }
             ];
 
@@ -1421,11 +1908,19 @@
 
         Lampa.SettingsApi.addParam({
             component: 'museum',
+            param: { name: 'museum_open_incompatible', type: 'button' },
+            field: { name: 'Открыть «Не запустятся»', description: 'Показать ОС, не совместимые с текущим устройством, и причины' },
+            onChange: function () { openMuseum('incompatible'); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'museum',
             param: { name: 'museum_clear', type: 'button' },
-            field: { name: 'Очистить избранное музея', description: 'Сбросить отмеченные системы' },
+            field: { name: 'Очистить избранное и пометки музея', description: 'Сбросить избранное и ручные пометки «Не запустятся»' },
             onChange: function () {
                 save(K.favs, []);
-                noty('Избранное музея очищено');
+                save(K.broken, []);
+                noty('Избранное и пометки музея очищены');
             }
         });
     }
@@ -1478,11 +1973,16 @@
     window.MUSEUM = {
         version: PLUGIN_VERSION,
         catalog: EXHIBITS,
+        requirements: EXHIBIT_REQS,
         categories: CATS,
+        probe: probeDevice,
+        check: checkExhibit,
+        audit: auditCatalog,
         open: openMuseum,
         openExhibit: openExhibit,
         favorites: favorites,
-        toggleFavorite: toggleFavorite
+        toggleFavorite: toggleFavorite,
+        toggleBroken: toggleManuallyBroken
     };
 
     function waitForLampa() {
