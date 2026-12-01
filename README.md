@@ -1,7 +1,7 @@
 # tvSA / Для телевизора
 
 ## Обзор
-Репозиторий содержит 10 плагинов для платформы Lampa (Smart TV), оптимизированных под ES5 и реальные API платформы.
+Репозиторий содержит 9 плагинов для платформы Lampa (Smart TV), оптимизированных под ES5 и реальные API платформы.
 Все плагины ставятся одной ссылкой и не требуют сборки.
 
 ## Плагины
@@ -117,19 +117,7 @@
   - **Встроенный WAP-браузер**: 28 проверенных живых классических WAP-сайтов (Игры, Картинки, Порталы, Поиск), рабочие зеркала и безопасное визуальное `srcdoc`-окно без ошибки `net::ERR_BLOCKED_BY_RESPONSE`.
 - **Установка**: [https://sekant242.github.io/tvSA/ladd/wap.js](https://sekant242.github.io/tvSA/ladd/wap.js)
 
-### 9. Цифровой музей ОС (`ladd/museum.js`, v1.0.0)
-- **Назначение**: Интерактивный лаунчер-музей реальных браузерных операционных систем и эмуляторов.
-- **Залы музея (48 проверенных живых ОС)**:
-  - **🪟 Windows**: Windows 1.01, 3.1, 95, 98 (v86 и 98.js), 2000, XP (Win32.run и v86 x86), 7 (Win7 Simu), 11 (Win11React), ReactOS.
-  - **💾 DOS и ретро**: MS-DOS 6.22, FreeDOS, FreeGEM, 86-DOS 1.0 (QDOS), EmuOS (Win95/98/ME + ретро-игры).
-  - **🐧 Linux и Unix**: WebVM Debian & Alpine Xorg/i3, Arch Linux, Damn Small Linux, JSLinux Alpine X11, Ubuntu Desktop Web, FreeBSD/OpenBSD, Unix V7 (1979), Plan 9 (9front).
-  - **🍎 Mac и Amiga**: Macintosh System 7.5.3, Mac OS 8.1, Mac OS 9.0.4, Mac OS X 10.3 Panther, macOS Ventura Web, Infinite Mac (архив 95 ОС), Amiga Workbench (TAWS), vAmigaWeb (Amiga 500), AROS Broadway.
-  - **🤖 Android и экзотика**: Android-x86 1.6 Donut, Android Simulator Web, BeOS 5, Haiku OS, KolibriOS, SerenityOS, Redox OS (Rust), daedalOS.
-  - **🤡 Шуточные ОС (отдельный зал)**: Windows 96 (MIKESOFT), Windows 93 v2 и v1, Poolsuite OS (1986), OS13k (фэнтези-ОС в 13 КБ) и FakeUpdate (пранк-обновления и BSOD).
-- **Особенности**: интерактивный запуск во встроенном окне, кнопка внешнего браузера, историческая справка по каждой системе, выбор зеркал, избранное и быстрый запуск цифрами `1–9`.
-- **Установка**: [https://sekant242.github.io/tvSA/ladd/museum.js](https://sekant242.github.io/tvSA/ladd/museum.js)
-
-### 10. Магазин плагинов (`ladd/store.js`, v1.0.1)
+### 9. Магазин плагинов (`ladd/store.js`, v1.0.1)
 - **Назначение**: Каталог всех плагинов tvSA в виде магазина приложений.
 - **Особенности**:
   - Список с иконками, версией, категорией и описанием каждого плагина.
