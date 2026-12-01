@@ -1,12 +1,13 @@
 /**
- * IPTV для Lampa (v1.1.0)
+ * IPTV для Lampa (v1.1.1)
  *
  * • Без встроенных каналов: по умолчанию один плейлист Dimonovich FREE TV, остальные добавляются ссылкой.
  * • Проверка каналов: мёртвые (HTTP 4xx/5xx) сразу скрываются, с защитой от ложных срабатываний.
  * • Дубли: каналы с одинаковым названием внутри категории склеиваются в один,
  *   справа от названия — число источников (ТНТ ⁷), долгое нажатие OK — выбор источника.
  * • Программа передач: несколько источников XMLTV (в том числе .xml.gz) и OTT-EPG (Xtream Codes),
- *   подбор программы по tvg-id и по названию канала, кнопка «Обновить EPG».
+ *   подбор программы по tvg-id и по названию канала, кнопка «Обновить EPG»,
+ *   загрузка напрямую и через CORS-прокси с автоподбором + проверка «Проверить EPG».
  * • Архив: поддержка catchup (append/default/shift/flussonic/xc) + выбор передачи.
  * • Внешний вид: размер карточек, логотипы, программа, цвет, свои CSS — простыми словами в настройках.
  */
@@ -16,7 +17,7 @@
     if (window.__lampa_iptv_plugin__) return;
     window.__lampa_iptv_plugin__ = true;
 
-    var PLUGIN_VERSION = '1.1.0';
+    var PLUGIN_VERSION = '1.1.1';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -68,6 +69,7 @@
         checkCache: 'iptv_check_cache',
         epgList: 'iptv_epg_list',
         epgMeta: 'iptv_epg_meta',
+        epgProxy: 'iptv_epg_proxy_memo',
         epgUrl: 'iptv_epg_url',       // старый одиночный адрес EPG — переносим в список
         dead: 'iptv_dead',
         phone: 'iptv_phone_url',
@@ -218,6 +220,14 @@
             }
         } catch (e2) {
             return cb(e2, 0, '');
+        }
+
+        if (typeof opts.onProgress === 'function') {
+            xhr.onprogress = function (ev) {
+                try {
+                    opts.onProgress(ev && ev.loaded ? ev.loaded : 0, ev && ev.total ? ev.total : 0);
+                } catch (e) {}
+            };
         }
 
         xhr.onload = function () {
@@ -633,6 +643,140 @@
         }
 
         if (carry && carry.length) onText(bytesToStr(carry));
+    }
+
+    // =========================================================================
+    // СКАЧИВАНИЕ EPG: напрямую и через CORS-прокси
+    // epg.one (и другие XMLTV-хосты) не всегда отдают файл браузеру — тогда
+    // пробуем публичные прокси и запоминаем рабочий, чтобы не тратить время.
+    // =========================================================================
+    var EPG_PROXIES = {
+        direct: {
+            name: 'Напрямую',
+            build: function (u) { return u; }
+        },
+        allorigins: {
+            name: 'AllOrigins',
+            build: function (u) { return 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u); }
+        },
+        codetabs: {
+            name: 'CodeTabs',
+            build: function (u) { return 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u); }
+        },
+        corsproxy: {
+            name: 'corsproxy.io',
+            build: function (u) { return 'https://corsproxy.io/?url=' + encodeURIComponent(u); }
+        }
+    };
+
+    var EPG_PROXY_ORDER = ['direct', 'allorigins', 'codetabs', 'corsproxy'];
+
+    function epgProxyMode() {
+        var value = String(store('iptv_epg_proxy', 'auto') || 'auto');
+        if (value === 'auto') return 'auto';
+        return EPG_PROXIES[value] ? value : 'auto';
+    }
+
+    // очередь попыток: запомненный рабочий способ → дальше по порядку
+    function epgProxyQueue(url) {
+        var mode = epgProxyMode();
+        if (mode !== 'auto') return [mode];
+
+        var queue = [];
+        var memo = store(K.epgProxy, null) || {};
+
+        if (memo.url === url && memo.proxy && EPG_PROXIES[memo.proxy]) queue.push(memo.proxy);
+
+        for (var i = 0; i < EPG_PROXY_ORDER.length; i++) {
+            if (queue.indexOf(EPG_PROXY_ORDER[i]) < 0) queue.push(EPG_PROXY_ORDER[i]);
+        }
+
+        return queue;
+    }
+
+    function rememberEpgProxy(url, proxy) {
+        var memo = store(K.epgProxy, null) || {};
+
+        // напрямую — это вариант по умолчанию, помнить его незачем
+        if (proxy === 'direct' && memo.url !== url) {
+            save(K.epgProxy, { url: url, proxy: 'direct', at: nowSec() });
+            return;
+        }
+
+        save(K.epgProxy, { url: url, proxy: proxy, at: nowSec() });
+    }
+
+    function httpFailReason(err, status) {
+        if (err) {
+            if (err.message === 'timeout') return 'таймаут';
+            if (err.message === 'network') return 'сеть или CORS';
+            return err.message;
+        }
+        if (status >= 400) return 'HTTP ' + status;
+        return 'пустой ответ';
+    }
+
+    // Загрузка с перебором способов (по умолчанию — бинарная).
+    // cb(err, bytes, info) — info: { via, viaName, status, bytes, attempts, text }
+    function epgFetch(url, opts, cb) {
+        opts = opts || {};
+
+        var queue = epgProxyQueue(url);
+        var index = 0;
+        var attempts = [];
+        var finished = false;
+        var binary = opts.binary !== false;
+
+        function done(err, bytes, info) {
+            if (finished) return;
+            finished = true;
+            cb(err, bytes, info);
+        }
+
+        function next() {
+            if (index >= queue.length) {
+                var parts = [];
+                for (var a = 0; a < attempts.length; a++) {
+                    parts.push(EPG_PROXIES[attempts[a].via].name + ': ' + attempts[a].reason);
+                }
+                return done(new Error('не удалось скачать (' + parts.join(', ') + ')'), null, { attempts: attempts });
+            }
+
+            var id = queue[index++];
+            var target = EPG_PROXIES[id].build(url);
+
+            logDebug('EPG: попытка загрузки', { via: EPG_PROXIES[id].name, host: safeHost(url) });
+
+            httpGet(target, {
+                timeout: opts.timeout || 240000,
+                binary: binary,
+                onProgress: opts.onProgress
+            }, function (err, status, text, bytes) {
+                var size = bytes && bytes.length ? bytes.length : (text ? text.length : 0);
+
+                if (!err && status < 400 && size) {
+                    rememberEpgProxy(url, id);
+                    if (id !== 'direct') {
+                        logInfo('EPG скачано через прокси: ' + EPG_PROXIES[id].name, { bytes: size });
+                    }
+                    return done(null, bytes, {
+                        via: id,
+                        viaName: EPG_PROXIES[id].name,
+                        status: status,
+                        bytes: size,
+                        text: text || ''
+                    });
+                }
+
+                var reason = httpFailReason(err, status);
+                attempts.push({ via: id, reason: reason });
+                logWarn('EPG: способ не сработал — ' + EPG_PROXIES[id].name, { reason: reason });
+
+                next();
+            });
+        }
+
+        next();
     }
 
     // =========================================================================
@@ -1453,49 +1597,81 @@
     // один источник:
     //   gzip → распаковка → текст → программы
     //   обычный XML → текст → программы
-    function fetchXmltv(url, cb) {
-        var finished = false;
+    // Разбор ответа: готовые байты или уже распакованный текст
+    function collectXmltv(bytes, text) {
+        var collector = new EpgCollector();
 
-        function once(err, res) {
-            if (finished) return;
-            finished = true;
-            cb(err, res);
+        if (bytes && bytes.length) {
+            if (!isGzipBytes(bytes) && !looksLikeXml(bytes)) throw new Error('ответ не похож на XMLTV');
+            streamXmlText(bytes, function (chunk) { collector.feed(chunk); });
+        } else if (text) {
+            var step = 512 * 1024;
+            for (var i = 0; i < text.length; i += step) collector.feed(text.substr(i, step));
+        } else {
+            throw new Error('пустой ответ');
         }
 
-        httpGet(url, { timeout: 90000, binary: true }, function (err, status, text, bytes) {
-            if (err) return once(err, null);
-            if (status >= 400) return once(new Error('HTTP ' + status), null);
+        var res = collector.finish();
+
+        if (!res.programmes && !res.channels) throw new Error('в ответе нет программы передач');
+
+        return res;
+    }
+
+    /**
+     * Скачивание и разбор одного источника EPG.
+     * 1) пробуем бинарно (обычный путь для .xml.gz);
+     * 2) если содержимое не разобралось — тот же источник читаем как текст
+     *    (сервер или прокси мог отдать уже распакованный XML).
+     */
+    function fetchXmltv(url, cb, onProgress) {
+        var finished = false;
+
+        function once(err, res, info) {
+            if (finished) return;
+            finished = true;
+            cb(err, res, info);
+        }
+
+        function parse(bytes, text) {
+            return collectXmltv(bytes, text);
+        }
+
+        epgFetch(url, { timeout: 240000, onProgress: onProgress }, function (err, bytes, info) {
+            if (err) return once(err, null, info);
 
             if (bytes && bytes.length > 128 * 1024 * 1024) {
-                return once(new Error('файл больше 128 МБ'), null);
+                return once(new Error('файл больше 128 МБ'), null, info);
             }
 
-            var collector = new EpgCollector();
+            var res;
 
             try {
-                if (bytes && bytes.length) {
-                    if (!isGzipBytes(bytes) && !looksLikeXml(bytes)) {
-                        return once(new Error('ответ не похож на XMLTV'), null);
-                    }
-                    streamXmlText(bytes, function (chunk) { collector.feed(chunk); });
-                } else if (text) {
-                    // запасной путь: сервер отдал уже распакованный текст
-                    var step = 512 * 1024;
-                    for (var i = 0; i < text.length; i += step) collector.feed(text.substr(i, step));
-                } else {
-                    return once(new Error('пустой ответ'), null);
-                }
+                res = parse(bytes, info && info.text);
             } catch (e) {
-                return once(e, null);
+                logWarn('EPG: ответ не разобрался, пробуем как текст', { error: e.message });
+
+                return epgFetch(url, { timeout: 240000, binary: false }, function (err2, bytes2, info2) {
+                    if (err2) return once(new Error(e.message), null, info);
+
+                    var res2;
+
+                    try {
+                        res2 = parse(null, (info2 && info2.text) || '');
+                    } catch (e2) {
+                        return once(new Error(e2.message), null, info2);
+                    }
+
+                    res2.via = info2 && info2.via;
+                    res2.viaName = info2 && info2.viaName;
+                    once(null, res2, info2);
+                });
             }
 
-            var res = collector.finish();
+            res.via = info && info.via;
+            res.viaName = info && info.viaName;
 
-            if (!res.programmes && !res.channels) {
-                return once(new Error('в ответе нет программы передач'), null);
-            }
-
-            once(null, res);
+            once(null, res, info);
         });
     }
 
@@ -1570,6 +1746,7 @@
         var active = 0;
         var doneCount = 0;
         var failedNames = [];
+        var failedReasons = [];
 
         function finish() {
             // ни один источник не ответил, а программа уже есть — оставляем прежнюю
@@ -1615,7 +1792,8 @@
             if (failedNames.length) logWarn('EPG: не загрузились — ' + failedNames.join(', '));
 
             if (!stats.ok) {
-                return cb(new Error('источники EPG не загрузились'), epgState);
+                var reason = failedReasons.length ? failedReasons[0] : 'источники EPG не загрузились';
+                return cb(new Error(reason), epgState);
             }
 
             cb(null, epgState);
@@ -1626,31 +1804,42 @@
                 (function (src) {
                     active++;
 
-                    fetchXmltv(src.url, function (err, res) {
+                    var progress = null;
+
+                    if (typeof opts.onProgress === 'function') {
+                        progress = function (loaded, total) {
+                            try { opts.onProgress(loaded, total, src.name); } catch (e) {}
+                        };
+                    }
+
+                    fetchXmltv(src.url, function (err, res, info) {
                         active--;
                         doneCount++;
 
                         if (err) {
                             stats.failed++;
                             failedNames.push(src.name);
+                            failedReasons.push(err.message);
                             logWarn('EPG источник не загружен: ' + src.name, {
                                 host: safeHost(src.url),
-                                error: err.message
+                                error: err.message,
+                                via: info && info.attempts ? info.attempts.map(function (a) { return a.via; }).join('→') : 'direct'
                             });
                         } else {
                             stats.ok++;
                             stats.programmes += res.programmes;
                             stats.bytes += res.bytes;
                             mergeEpg(target, res);
-                            logDebug('EPG источник получен: ' + src.name, {
+                            logInfo('EPG источник получен: ' + src.name, {
                                 programmes: res.programmes,
-                                bytes: res.bytes
+                                bytes: res.bytes,
+                                via: res.viaName || 'direct'
                             });
                         }
 
                         if (doneCount >= sources.length) finish();
                         else pump();
-                    });
+                    }, progress);
                 })(sources[index++]);
             }
         }
@@ -1659,16 +1848,19 @@
     }
 
     // «Обновить EPG»: игнорируем кэш; если включено «из плейлиста», сначала соберём адреса
-    function refreshEpg(cb) {
+    function refreshEpg(cb, opts) {
         cb = cb || function () {};
+        opts = opts || {};
+
+        var request = { force: true, onProgress: opts.onProgress };
 
         if (readFlag('iptv_epg_from_playlist', false) && !playlistEpgUrls.length) {
             return collectPlaylistEpgUrls(function () {
-                loadXmltv({ force: true }, cb);
+                loadXmltv(request, cb);
             });
         }
 
-        loadXmltv({ force: true }, cb);
+        loadXmltv(request, cb);
     }
 
     function epgFor(chan) {
@@ -2666,14 +2858,28 @@
             });
         }
 
+        function epgMb(bytes) {
+            return (Math.round(bytes / 104857.6) / 10).toFixed(1).replace('.', ',') + ' МБ';
+        }
+
         function loadEpg(force) {
             if (!readFlag('iptv_show_epg', true)) return;
             if (epgLoading) return;
 
             epgLoading = true;
             var started = nowSec();
+            var lastShown = 0;
 
-            loadXmltv({ force: !!force }, function (err) {
+            loadXmltv({
+                force: !!force,
+                onProgress: function (loaded) {
+                    // показываем, что файл действительно качается (он может быть большой)
+                    if (checkTotal) return;
+                    if (loaded - lastShown < 512 * 1024) return;
+                    lastShown = loaded;
+                    setStatus('EPG: скачано ' + epgMb(loaded) + '…');
+                }
+            }, function (err) {
                 epgLoading = false;
 
                 if (err) {
@@ -2708,11 +2914,13 @@
             noty('Обновляем программу передач…');
 
             epgLoading = true;
+            var lastShown = 0;
 
             refreshEpg(function (err) {
                 epgLoading = false;
 
                 if (err) {
+                    logWarn('EPG не обновлено с экрана каналов', { error: err.message });
                     noty('EPG не обновлено: ' + (err.message || 'ошибка'));
                     applyStatus();
                     return;
@@ -2724,6 +2932,13 @@
                 var channels = countKeys(epgState.byId);
                 if (!channels) noty('EPG обновлено, но программы для каналов не нашлось');
                 else noty('EPG обновлено: ' + channels + ' каналов');
+            }, {
+                onProgress: function (loaded) {
+                    if (checkTotal) return;
+                    if (loaded - lastShown < 512 * 1024) return;
+                    lastShown = loaded;
+                    setStatus('EPG: скачано ' + epgMb(loaded) + '…');
+                }
             });
         }
 
@@ -2960,26 +3175,60 @@
         setPlaylists(list);
     }
 
-    function selectBack() {
-        var backCtrl = 'settings_component';
-        try { backCtrl = Lampa.Controller.enabled().name || backCtrl; } catch (e) {}
-        return backCtrl;
+    // Активный контроллер: нужен, чтобы вернуть управление после закрытия меню
+    function controllerName() {
+        try {
+            var enabled = Lampa.Controller.enabled();
+            if (enabled && enabled.name) return enabled.name;
+        } catch (e) {}
+        return 'settings_component';
     }
 
-    function showSelect(title, items, onSelect, onBack) {
+    function toggleController(name) {
+        try { Lampa.Controller.toggle(name || 'settings_component'); } catch (e) {}
+    }
+
+    /**
+     * Меню на Lampa.Select.
+     *
+     * Lampa при выборе пункта прячет селект, но контроллер оставляет 'select',
+     * а выбор закрывает всю ветку вложенных селектов. Поэтому корневой контроллер
+     * запоминается ДО первого show и возвращается вручную, иначе экран настроек
+     * перестаёт реагировать на кнопки («не сворачивается»).
+     *
+     * handler может вернуть строку 'keep' — значит он сам открыл вложенное меню
+     * или окно ввода и восстанавливать управление пока не нужно.
+     */
+    function showSelect(title, items, handler, rootController) {
+        var root = rootController || controllerName();
+        var isRoot = !rootController;
+
         try {
             Lampa.Select.show({
                 title: title,
                 items: items,
-                onSelect: onSelect,
-                onBack: onBack || function () {
-                    try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
+                onSelect: function (item) {
+                    var result;
+
+                    try { result = handler(item, root); } catch (e) {
+                        logError('Ошибка в меню: ' + title, { error: e.message });
+                    }
+
+                    if (result === 'keep') return;
+
+                    toggleController(root);
+                },
+                onBack: function () {
+                    // закрытие вложенного меню само возвращает родительский селект
+                    toggleController(isRoot ? root : 'select');
                 }
             });
+
             return true;
         } catch (e) {
             logError('Не удалось открыть список: ' + title, { error: e.message });
             noty('Список недоступен');
+            toggleController(root);
             return false;
         }
     }
@@ -2999,34 +3248,29 @@
             })(list[i]);
         }
 
-        items.push({ title: '➕ Добавить по ссылке', action: 'add' });
+        items.push({ title: '➕ Добавить по ссылке', descr: 'Вставьте адрес m3u/m3u8', action: 'add' });
         items.push({ title: '📲 Добавить с телефона', action: 'phone' });
         if (list.length) items.push({ title: '🗑 Удалить плейлист', action: 'remove' });
         items.push({ title: '♻️ Вернуть плейлист по умолчанию', action: 'reset' });
 
-        showSelect('Плейлисты', items, function (item) {
-            if (item.action === 'add') return addByUrl();
-            if (item.action === 'phone') return addFromPhone();
+        showSelect('Плейлисты', items, function (item, root) {
+            if (item.action === 'add') { addByUrl(root); return 'keep'; }
+            if (item.action === 'phone') { addFromPhone(root); return 'keep'; }
 
             if (item.action === 'remove') {
                 var removeItems = [];
                 for (var r = 0; r < list.length; r++) {
                     removeItems.push({ title: '🗑 ' + list[r].name, descr: list[r].url, playlistId: list[r].id });
                 }
-                return showSelect('Удалить плейлист', removeItems, function (sel) {
+                showSelect('Удалить плейлист', removeItems, function (sel) {
                     removePlaylist(sel.playlistId);
-                    try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
-                });
+                }, root);
+                return 'keep';
             }
 
-            if (item.action === 'reset') {
-                resetPlaylists();
-                try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
-                return;
-            }
+            if (item.action === 'reset') return resetPlaylists();
 
             togglePlaylist(item.playlistId);
-            try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
         });
     }
 
@@ -3052,7 +3296,13 @@
         noty('Добавлен плейлист по умолчанию');
     }
 
-    function addByUrl() {
+    function addByUrl(rootController) {
+        var root = rootController || controllerName();
+
+        // сначала возвращаем управление настройкам: иначе Lampa запомнит 'select'
+        // и после ввода клавиши перестанут работать
+        toggleController(root);
+
         try {
             Lampa.Input.edit({
                 title: 'Ссылка на плейлист',
@@ -3060,12 +3310,15 @@
                 free: true,
                 nosave: true
             }, function (value) {
+                toggleController(root);
+
                 if (!value) return;
                 var url = String(value).trim();
                 addPlaylist(safeHost(url) || 'Мой плейлист', url);
             });
         } catch (e) {
             noty('Ввод недоступен');
+            toggleController(root);
         }
     }
 
@@ -3127,7 +3380,10 @@
         setEpgList(list);
     }
 
-    function addEpgByUrl() {
+    function addEpgByUrl(rootController) {
+        var root = rootController || controllerName();
+        toggleController(root);
+
         try {
             Lampa.Input.edit({
                 title: 'Ссылка на EPG (xml или xml.gz)',
@@ -3135,12 +3391,15 @@
                 free: true,
                 nosave: true
             }, function (value) {
+                toggleController(root);
+
                 if (!value) return;
                 var url = String(value).trim();
                 addEpgSource('EPG · ' + safeHost(url), url);
             });
         } catch (e) {
             noty('Ввод недоступен');
+            toggleController(root);
         }
     }
 
@@ -3193,38 +3452,147 @@
         if (list.length) items.push({ title: '🗑 Удалить источник', action: 'remove' });
         items.push({ title: '♻️ Вернуть EPG по умолчанию', action: 'reset' });
 
-        showSelect('Программа передач (EPG)', items, function (item) {
-            if (item.action === 'refresh') return refreshEpgFromSettings();
-            if (item.action === 'add') return addEpgByUrl();
+        showSelect('Программа передач (EPG)', items, function (item, root) {
+            if (item.action === 'refresh') { refreshEpgFromSettings(root); return 'keep'; }
+            if (item.action === 'add') { addEpgByUrl(root); return 'keep'; }
 
             if (item.action === 'remove') {
                 var removeItems = [];
                 for (var r = 0; r < list.length; r++) {
                     removeItems.push({ title: '🗑 ' + list[r].name, descr: list[r].url, epgId: list[r].id });
                 }
-                return showSelect('Удалить источник EPG', removeItems, function (sel) {
+                showSelect('Удалить источник EPG', removeItems, function (sel) {
                     removeEpgSource(sel.epgId);
-                    try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
-                });
+                }, root);
+                return 'keep';
             }
 
-            if (item.action === 'reset') {
-                resetEpgSources();
-                try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
-                return;
-            }
+            if (item.action === 'reset') return resetEpgSources();
 
             toggleEpgSource(item.epgId);
-            try { Lampa.Controller.toggle(selectBack()); } catch (e) {}
         });
     }
 
+    // ---- диагностика EPG ------------------------------------------------------
+    function showInfoModal(title, lines, rootController) {
+        var root = rootController || controllerName();
+        var html = '<div style="padding:1em 1.4em;line-height:1.6;word-break:break-word">' + lines.join('<br>') + '</div>';
+
+        try {
+            Lampa.Modal.open({
+                title: title,
+                html: html,
+                size: 'large',
+                buttons: [{
+                    name: 'Закрыть',
+                    onSelect: function () {
+                        try { Lampa.Modal.close(); } catch (e) {}
+                        toggleController(root);
+                    }
+                }]
+            });
+        } catch (e) {
+            noty(title + ': проверка завершена (подробности в журнале)');
+            toggleController(root);
+        }
+    }
+
+    // «Проверить EPG»: пробуем все способы и показываем, что именно не работает
+    function epgDiagnose(rootController) {
+        var root = rootController || controllerName();
+        toggleController(root);
+
+        var sources = epgSources();
+        var lines = [];
+
+        lines.push('Источников EPG: <b>' + sources.length + '</b>');
+
+        if (!sources.length) {
+            lines.push('Список пуст — добавьте ссылку в «Источники EPG».');
+            return showInfoModal('Проверка EPG', lines, root);
+        }
+
+        var source = sources[0];
+        var url = source.url;
+
+        lines.push('Источник: ' + esc(source.name));
+        lines.push('<span style="opacity:.7">' + esc(url) + '</span>');
+        lines.push('');
+
+        noty('Проверяем EPG…');
+        logInfo('EPG: диагностика', { host: safeHost(url) });
+
+        var order = ['direct', 'allorigins', 'codetabs', 'corsproxy'];
+        var index = 0;
+        var results = [];
+        var started = Date.now();
+
+        function step() {
+            if (index >= order.length) return finish();
+
+            var id = order[index++];
+            var t0 = Date.now();
+
+            httpGet(EPG_PROXIES[id].build(url), { timeout: 45000, binary: true }, function (err, status, text, bytes) {
+                var ms = Date.now() - t0;
+                var ok = !err && status < 400 && bytes && bytes.length;
+                var detail;
+
+                if (ok) {
+                    var gz = isGzipBytes(bytes);
+                    var xml = !gz && looksLikeXml(bytes);
+                    detail = '✅ ' + (Math.round(bytes.length / 104857.6) / 10).toFixed(1) + ' МБ, '
+                        + (gz ? 'gzip' : (xml ? 'XML' : 'неизвестный формат')) + ', ' + ms + ' мс';
+                } else {
+                    detail = '❌ ' + httpFailReason(err, status) + ', ' + ms + ' мс';
+                }
+
+                results.push({ name: EPG_PROXIES[id].name, ok: ok, text: detail });
+                step();
+            });
+        }
+
+        function finish() {
+            for (var i = 0; i < results.length; i++) {
+                lines.push('<b>' + results[i].name + '</b>: ' + results[i].text);
+            }
+
+            lines.push('');
+            lines.push('Всего: ' + Math.round((Date.now() - started) / 1000) + ' с');
+
+            var working = null;
+            for (var j = 0; j < results.length; j++) if (results[j].ok && !working) working = results[j];
+
+            if (working) {
+                lines.push('Рабочий способ: <b>' + working.name + '</b> — он и будет использоваться.');
+            } else {
+                lines.push('Ни один способ не сработал: проверьте адрес EPG и интернет.');
+            }
+
+            logInfo('EPG: диагностика завершена', {
+                direct: results[0] ? results[0].ok : false,
+                working: working ? working.name : null
+            });
+
+            toggleController(root);
+            showInfoModal('Проверка EPG', lines, root);
+        }
+
+        step();
+    }
+
     // «Обновить EPG» из настроек
-    function refreshEpgFromSettings() {
+    function refreshEpgFromSettings(rootController) {
+        var root = rootController || controllerName();
+        toggleController(root);
+
         noty('Обновляем EPG…');
         logInfo('EPG: обновление из настроек');
+        logDebug('EPG: запрос с экрана настроек', { controller: root });
 
         refreshEpg(function (err) {
+            toggleController(root);
+
             if (err) {
                 logWarn('EPG не обновлено из настроек', { error: err.message });
                 return noty('EPG не обновлено: ' + (err.message || 'ошибка'));
@@ -3235,8 +3603,11 @@
         });
     }
 
-    function addFromPhone() {
+    function addFromPhone(rootController) {
+        var root = rootController || controllerName();
         var url = store(K.phone, '');
+
+        toggleController(root);
 
         if (url) {
             if (addPlaylist('С телефона', String(url).trim())) save(K.phone, '');
@@ -3256,29 +3627,37 @@
                     {
                         name: 'Проверить ещё раз',
                         onSelect: function () {
-                            Lampa.Modal.close();
-                            setTimeout(addFromPhone, 300);
+                            try { Lampa.Modal.close(); } catch (e1) {}
+                            toggleController(root);
+                            setTimeout(function () { addFromPhone(root); }, 300);
                         }
                     },
                     {
                         name: 'Ввести ссылку здесь',
                         onSelect: function () {
-                            Lampa.Modal.close();
-                            addByUrl();
+                            try { Lampa.Modal.close(); } catch (e1) {}
+                            addByUrl(root);
                         }
                     },
                     {
                         name: 'Закрыть',
-                        onSelect: function () { Lampa.Modal.close(); }
+                        onSelect: function () {
+                            try { Lampa.Modal.close(); } catch (e1) {}
+                            toggleController(root);
+                        }
                     }
                 ]
             });
         } catch (e) {
             noty(text);
+            toggleController(root);
         }
     }
 
-    function phoneModeInput() {
+    function phoneModeInput(rootController) {
+        var root = rootController || controllerName();
+        toggleController(root);
+
         try {
             Lampa.Input.edit({
                 title: 'Ссылка на плейлист (отправится на телевизор)',
@@ -3286,13 +3665,16 @@
                 free: true,
                 nosave: true
             }, function (value) {
+                toggleController(root);
                 if (!value) return;
+
                 logInfo('Плейлист отправлен с телефона', { host: safeHost(value) });
                 save(K.phone, String(value).trim(), true);
                 noty('Ссылка отправлена на телевизор');
             });
         } catch (e) {
             noty('Ввод недоступен');
+            toggleController(root);
         }
     }
 
@@ -3409,6 +3791,39 @@
                 description: 'Скачать программу передач заново'
             },
             onChange: function () { refreshEpgFromSettings(); }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'iptv',
+            param: {
+                name: 'iptv_epg_proxy',
+                type: 'select',
+                values: {
+                    auto: 'Авто (напрямую, потом прокси)',
+                    direct: 'Только напрямую',
+                    allorigins: 'AllOrigins',
+                    codetabs: 'CodeTabs',
+                    corsproxy: 'corsproxy.io'
+                },
+                'default': 'auto'
+            },
+            field: {
+                name: 'Способ загрузки EPG',
+                description: 'Если сервер не отдаёт файл браузеру (CORS), «Авто» сам подберёт прокси и запомнит рабочий'
+            },
+            onChange: function (value) {
+                logInfo('Способ загрузки EPG: ' + value);
+            }
+        });
+
+        Lampa.SettingsApi.addParam({
+            component: 'iptv',
+            param: { name: 'iptv_epg_probe', type: 'button' },
+            field: {
+                name: 'Проверить EPG',
+                description: 'Проверить все способы загрузки и показать, что именно не работает'
+            },
+            onChange: function () { epgDiagnose(); }
         });
 
         Lampa.SettingsApi.addParam({
