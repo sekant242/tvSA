@@ -1,7 +1,14 @@
 /**
- * Games20 — плагин Lampa с 20 мини-играми (v2.1.1).
+ * Games20 — плагин Lampa с 20 мини-играми (v2.2.0).
  * Управление: пульт (стрелки + OK + долгое OK), клавиатура (стрелки/WASD/Enter/Space),
  * мышь (клики по канвасу и экранным кнопкам) и сенсор (свайпы + тапы + экранные кнопки).
+ *
+ * Что нового в 2.2:
+ *  • Тетрис: следующая фигура, тень (ghost), двойное ↓ — уронить фигуру,
+ *    очки и скорость по Guideline (100/300/500/800 × уровень, комбо, back-to-back);
+ *  • 2048: исправлены перепутанные «вверх»/«вниз»;
+ *  • «Найди пару»: пары теперь одинаковые иконки, а не случайные;
+ *  • список игр прокручивается пультом, нижний ряд виден.
  *
  * Что нового в 2.1:
  *  • экран списка — сетка карточек с иконками и рекордами на собственном навигаторе;
@@ -15,7 +22,7 @@
     if (window.__lampa_games20_plugin__) return;
     window.__lampa_games20_plugin__ = true;
 
-    var PLUGIN_VERSION = '2.1.1';
+    var PLUGIN_VERSION = '2.2.0';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -250,7 +257,14 @@
         this.board = [];
         this.piece = null;
         this.fallAcc = 0;
-        this.fallInterval = 500;
+        this.fallInterval = 1000;
+        this.lines = 0;
+        this.level = 1;
+        this.combo = -1;
+        this._b2b = false;
+        this.bag = [];
+        this.nextQueue = [];
+        this._lastDownAt = 0;
         this.shapes = [
             [[1,1,1,1]],
             [[1,1],[1,1]],
@@ -271,11 +285,42 @@
             for (var x = 0; x < this.cols; x++) row.push(0);
             this.board.push(row);
         }
+        this.lines = 0;
+        this.level = 1;
+        this.combo = -1;
+        this._b2b = false;
+        this.bag = [];
+        this.nextQueue = [];
+        this._lastDownAt = 0;
         this.spawn();
         this.fallAcc = 0;
     };
+    // 7-bag, как в оригинальном Тетрисе: все 7 фигур в случайном порядке,
+    // без повторов внутри мешка. Очередь nextQueue — следующие фигуры.
+    Tetris.prototype.refillBag = function () {
+        var bag = [0, 1, 2, 3, 4, 5, 6];
+        for (var i = bag.length - 1; i > 0; i--) {
+            var j = Math.floor(Math.random() * (i + 1));
+            var t = bag[i]; bag[i] = bag[j]; bag[j] = t;
+        }
+        this.bag = bag;
+    };
+    Tetris.prototype.ensureQueue = function () {
+        if (!this.bag) this.bag = [];
+        if (!this.nextQueue) this.nextQueue = [];
+        while (this.nextQueue.length < 2) {
+            if (!this.bag.length) this.refillBag();
+            this.nextQueue.push(this.bag.pop());
+        }
+    };
+    Tetris.prototype.nextIndex = function () {
+        this.ensureQueue();
+        return this.nextQueue[0];
+    };
     Tetris.prototype.spawn = function () {
-        var i = Math.floor(Math.random() * this.shapes.length);
+        this.ensureQueue();
+        var i = this.nextQueue.shift();
+        this.ensureQueue();
         this.piece = {
             shape: this.shapes[i].map(function (r) { return r.slice(); }),
             color: this.colors[i],
@@ -302,6 +347,21 @@
         this.piece.shape = n;
         if (this.collide(this.piece, 0, 0)) this.piece.shape = old;
     };
+    // Строка, на которой фигура приземлится (тень/ghost).
+    Tetris.prototype.ghostY = function () {
+        if (!this.piece) return 0;
+        var gy = this.piece.y;
+        while (!this.collide(this.piece, 0, gy - this.piece.y + 1)) gy++;
+        return gy;
+    };
+    // Мгновенное падение: 2 очка за клетку, как в оригинале.
+    Tetris.prototype.hardDrop = function () {
+        if (!this.piece || this.over) return;
+        var gy = this.ghostY();
+        this.score += (gy - this.piece.y) * 2;
+        this.piece.y = gy;
+        this.lock();
+    };
     Tetris.prototype.lock = function () {
         var s = this.piece.shape;
         for (var y = 0; y < s.length; y++)
@@ -322,7 +382,23 @@
                 cleared++; yy++;
             }
         }
-        this.score += [0, 100, 300, 700, 1500][cleared] || 0;
+        // Система очков Guideline (оригинальный Тетрис):
+        // 1 линия — 100, 2 — 300, 3 — 500, 4 (Тетрис) — 800, всё × уровень.
+        // Уровень растёт каждые 10 линий. Комбо подряд: 50 × combo × уровень.
+        // Тетрис подряд (back-to-back): ×1.5.
+        var level = this.level;
+        if (cleared > 0) {
+            var pts = [0, 100, 300, 500, 800][cleared] * level;
+            if (cleared === 4 && this._b2b) pts = Math.floor(pts * 1.5);
+            this.score += pts;
+            this._b2b = (cleared === 4);
+            this.combo++;
+            if (this.combo > 0) this.score += 50 * this.combo * level;
+        } else {
+            this.combo = -1;
+        }
+        this.lines += cleared;
+        this.level = Math.floor(this.lines / 10) + 1;
         if (this.score > this.best) this.best = this.score;
         this.spawn();
     };
@@ -335,18 +411,26 @@
         if (match(code, KEY.LEFT)  || match(code, KEY.A)) { if (!this.collide(p, -1, 0)) p.x--; }
         if (match(code, KEY.RIGHT) || match(code, KEY.D)) { if (!this.collide(p, 1, 0)) p.x++; }
         if (match(code, KEY.DOWN)  || match(code, KEY.S)) {
+            // Двойное нажатие вниз (в пределах 350 мс) — уронить фигуру.
+            var now = Date.now();
+            if (this._lastDownAt && now - this._lastDownAt < 350) {
+                this._lastDownAt = 0;
+                this.hardDrop();
+                return;
+            }
+            this._lastDownAt = now;
+            // Мягкое падение: 1 очко за клетку.
             if (!this.collide(p, 0, 1)) { p.y++; this.score += 1; }
         }
         if (match(code, KEY.UP)    || match(code, KEY.W)) this.rotate();
-        if (match(code, KEY.SPACE)) {
-            while (!this.collide(p, 0, 1)) { p.y++; this.score += 2; }
-            this.lock();
-        }
+        if (match(code, KEY.SPACE)) this.hardDrop();
     };
     Tetris.prototype.update = function (dt) {
         if (this.over) return;
         this.fallAcc += dt;
-        this.fallInterval = Math.max(90, 500 - Math.floor(this.score / 2000) * 50);
+        // Скорость падения по уровню (мс на клетку), как в оригинале.
+        var table = [1000, 800, 700, 600, 500, 400, 300, 200, 100, 80];
+        this.fallInterval = table[Math.min(this.level, 10) - 1];
         if (this.fallAcc >= this.fallInterval) {
             this.fallAcc = 0;
             if (!this.collide(this.piece, 0, 1)) this.piece.y++;
@@ -380,6 +464,23 @@
                     this.ctx.fillRect(ox + xx * this.cell + 1, oy + yy * this.cell + 1, this.cell - 2, this.cell - 2);
                 }
             }
+        // тень падающей фигуры (ghost)
+        if (this.piece && !this.over) {
+            var gs = this.piece.shape;
+            var gy = this.ghostY();
+            if (gy !== this.piece.y) {
+                this.ctx.globalAlpha = 0.3;
+                this.ctx.fillStyle = this.piece.color;
+                for (var gy2 = 0; gy2 < gs.length; gy2++)
+                    for (var gx2 = 0; gx2 < gs[gy2].length; gx2++)
+                        if (gs[gy2][gx2]) {
+                            var gnx = this.piece.x + gx2;
+                            var gny = gy + gy2;
+                            if (gny >= 0) this.ctx.fillRect(ox + gnx * this.cell + 1, oy + gny * this.cell + 1, this.cell - 2, this.cell - 2);
+                        }
+                this.ctx.globalAlpha = 1;
+            }
+        }
         // фигура
         if (this.piece && !this.over) {
             var s = this.piece.shape;
@@ -392,7 +493,31 @@
                         if (ny >= 0) this.ctx.fillRect(ox + nx * this.cell + 1, oy + ny * this.cell + 1, this.cell - 2, this.cell - 2);
                     }
         }
+        // следующая фигура (справа от поля)
+        var nxb = ox + this.cols * this.cell + 12;
+        var nyb = oy;
+        var nwb = this.w - nxb - 12;
+        var nhb = 104;
+        this.ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+        this.ctx.strokeRect(nxb, nyb, nwb, nhb);
+        this.text('Следующая', nxb + nwb / 2, nyb + 16, 12, '#9ad1ff', 'center');
+        var ni = this.nextIndex();
+        var nshape = this.shapes[ni];
+        var ncell = 16;
+        var ntw = nshape[0].length * ncell;
+        var nth = nshape.length * ncell;
+        var nsx = nxb + (nwb - ntw) / 2;
+        var nsy = nyb + 24 + (nhb - 24 - nth) / 2;
+        this.ctx.fillStyle = this.colors[ni];
+        for (var npy = 0; npy < nshape.length; npy++)
+            for (var npx = 0; npx < nshape[npy].length; npx++)
+                if (nshape[npy][npx]) this.ctx.fillRect(nsx + npx * ncell + 1, nsy + npy * ncell + 1, ncell - 2, ncell - 2);
+        // уровень и линии (слева от поля)
+        var lx = 12;
+        this.text('Уровень: ' + this.level, lx, oy + 20, 14, '#fff');
+        this.text('Линии: ' + this.lines, lx, oy + 44, 14, '#fff');
         this.text('Очки: ' + this.score + '   Рекорд: ' + this.best, 16, 22, 16, '#9ad1ff');
+        this.text('↓↓ или Пробел — уронить · ↑ — повернуть', this.w / 2, this.h - 12, 12, '#8b949e', 'center');
         if (this.over) this.overlay('Игра окончена');
     };
 
@@ -427,54 +552,52 @@
         var p = empty[Math.floor(Math.random() * empty.length)];
         this.grid[p[1]][p[0]] = Math.random() < 0.9 ? 2 : 4;
     };
+    // Сдвиг в сторону dir: плитки идут к краю, равные соседние сливаются
+    // один раз за ход. Направления берём напрямую (без поворотов сетки),
+    // чтобы «вверх» не превращался в «вниз».
     Game2048.prototype.move = function (dir) {
         var self = this;
-        var rotated = this.rotateGrid(dir);
         var moved = false;
-        for (var y = 0; y < this.size; y++) {
-            var row = rotated[y].filter(function (v) { return v; });
+        function slide(line) {
+            var tiles = line.filter(function (v) { return v; });
             var out = [];
-            for (var i = 0; i < row.length; i++) {
-                if (row[i] === row[i+1]) { out.push(row[i] * 2); self.score += row[i] * 2; i++; }
-                else out.push(row[i]);
+            for (var i = 0; i < tiles.length; i++) {
+                if (tiles[i] === tiles[i + 1]) { out.push(tiles[i] * 2); self.score += tiles[i] * 2; i++; }
+                else out.push(tiles[i]);
             }
-            while (out.length < this.size) out.push(0);
-            if (out.join() !== rotated[y].join()) moved = true;
-            rotated[y] = out;
+            while (out.length < self.size) out.push(0);
+            return out;
         }
-        this.grid = this.unrotateGrid(rotated, dir);
+        function same(a, b) {
+            for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+            return true;
+        }
+        if (dir === 'left' || dir === 'right') {
+            for (var y = 0; y < this.size; y++) {
+                var line = this.grid[y].slice();
+                if (dir === 'right') line.reverse();
+                var out = slide(line);
+                if (!same(out, line)) moved = true;
+                if (dir === 'right') out.reverse();
+                this.grid[y] = out;
+            }
+        } else {
+            for (var x = 0; x < this.size; x++) {
+                var col = [];
+                for (var yy = 0; yy < this.size; yy++) col.push(this.grid[yy][x]);
+                var cline = col.slice();
+                if (dir === 'down') cline.reverse();
+                var cout = slide(cline);
+                if (!same(cout, cline)) moved = true;
+                if (dir === 'down') cout.reverse();
+                for (var y2 = 0; y2 < this.size; y2++) this.grid[y2][x] = cout[y2];
+            }
+        }
         if (moved) {
             this.addTile();
             if (this.score > this.best) this.best = this.score;
             if (!this.canMove()) this.over = true;
         }
-    };
-    Game2048.prototype.rotateGrid = function (dir) {
-        var g = this.grid.map(function (r) { return r.slice(); });
-        var times = dir === 'left' ? 0 : dir === 'up' ? 1 : dir === 'right' ? 2 : 3;
-        for (var t = 0; t < times; t++) {
-            var n = [];
-            for (var x = 0; x < this.size; x++) {
-                var row = [];
-                for (var y = this.size - 1; y >= 0; y--) row.push(g[y][x]);
-                n.push(row);
-            }
-            g = n;
-        }
-        return g;
-    };
-    Game2048.prototype.unrotateGrid = function (g, dir) {
-        var times = dir === 'left' ? 0 : dir === 'up' ? 3 : dir === 'right' ? 2 : 1;
-        for (var t = 0; t < times; t++) {
-            var n = [];
-            for (var x = 0; x < this.size; x++) {
-                var row = [];
-                for (var y = this.size - 1; y >= 0; y--) row.push(g[y][x]);
-                n.push(row);
-            }
-            g = n;
-        }
-        return g;
     };
     Game2048.prototype.canMove = function () {
         for (var y = 0; y < this.size; y++)
@@ -843,7 +966,14 @@
         this.cell = 100;
         this.cards = [];
         var icons = ['★','♥','♣','♦','●','▲','■','◆'];
-        var all = icons.concat(icons).map(function (i, idx) { return { icon: i, id: Math.floor(idx / 2), flipped: false, matched: false }; });
+        // Пара — две одинаковые иконки с одним id. Раньше id считался как
+        // floor(idx/2) по склеенному списку, поэтому «пары» получались
+        // случайными (★ с ♥, ♣ с ♦ и т.д.).
+        var all = [];
+        icons.forEach(function (icon, idx) {
+            all.push({ icon: icon, id: idx, flipped: false, matched: false });
+            all.push({ icon: icon, id: idx, flipped: false, matched: false });
+        });
         for (var i = all.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = all[i]; all[i] = all[j]; all[j] = t; }
         this.cards = all;
         this.selected = [];
@@ -884,7 +1014,7 @@
             var a = this.cards[this.selected[0]];
             var b = this.cards[this.selected[1]];
             var self = this;
-            if (a.id === b.id) {
+            if (a.id === b.id && a.icon === b.icon) {
                 a.matched = b.matched = true;
                 this.score += 10; if (this.score > this.best) this.best = this.score;
                 this.selected = []; this.locked = false;
@@ -2223,10 +2353,11 @@
         var style = document.createElement('style');
         style.id = 'games20-styles';
         style.textContent = [
-            '.games20-list{padding-bottom:3em}',
-            '.games20-list__title{font-size:1.6em;font-weight:600;padding:1.2em 1.4em 0.2em}',
-            '.games20-list__hint{font-size:0.85em;opacity:0.5;padding:0 2.6em 1em}',
-            '.games20-grid{display:flex;flex-wrap:wrap;padding:0 1em;box-sizing:border-box}',
+            '.games20-list{display:flex;flex-direction:column;height:100%;width:100%;box-sizing:border-box;overflow:hidden}',
+            '.games20-list__title{font-size:1.6em;font-weight:600;padding:1.2em 1.4em 0.2em;flex:none}',
+            '.games20-list__hint{font-size:0.85em;opacity:0.5;padding:0 2.6em 1em;flex:none}',
+            '.games20-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:0 1em 1em;box-sizing:border-box}',
+            '.games20-grid{display:flex;flex-wrap:wrap;padding:0;box-sizing:border-box}',
             '.games20-card{position:relative;width:calc(25% - 1em);margin:0.5em;padding:1em;box-sizing:border-box;',
             'border-radius:1em;background:rgba(255,255,255,0.06);border:0.12em solid transparent;',
             'display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;',
@@ -2529,7 +2660,12 @@ ScreenNav.prototype.detach = function () {
 
     function GamesListComponent(object) {
         var _this = this;
-        var scroll = new Lampa.Scroll({ mask: true, over: true, scroll_by_item: true });
+        // Обычный прокручиваемый контейнер вместо Lampa.Scroll: у него
+        // transform-скролл, который не двигался за фокусом пульта, а без
+        // ограничения высоты нижний ряд просто уходил за край экрана.
+        // Нативный overflow + scrollIntoView (как в магазине) работает
+        // и на ТВ, и на телефоне.
+        var scrollBox = document.createElement('div');
         var html = document.createElement('div');
         var grid = document.createElement('div');
         var cards = [];
@@ -2574,8 +2710,9 @@ ScreenNav.prototype.detach = function () {
             html.appendChild(hint);
 
             grid.className = 'games20-grid';
-            html.appendChild(scroll.render(true));
-            scroll.append(grid);
+            scrollBox.className = 'games20-scroll';
+            scrollBox.appendChild(grid);
+            html.appendChild(scrollBox);
 
             GAMES.forEach(function (g) {
                 var el = document.createElement('div');
@@ -2599,7 +2736,8 @@ ScreenNav.prototype.detach = function () {
                 el.appendChild(recEl);
 
                 el.addEventListener('hover:focus', function () {
-                    scroll.update(el, true);
+                    try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+                    catch (e) { try { el.scrollIntoView(false); } catch (e2) {} }
                 });
                 el.addEventListener('hover:enter', function () {
                     Lampa.Activity.push({
@@ -2627,6 +2765,7 @@ ScreenNav.prototype.detach = function () {
                     container: grid,
                     items: cards,
                     cols: columns(),
+                    wrap: false,
                     onEnter: function (el) { el.click(); },
                     onBack: function () { Lampa.Activity.backward(); },
                     onLeftEdge: function () { Lampa.Controller.toggle('menu'); },
@@ -2645,7 +2784,6 @@ ScreenNav.prototype.detach = function () {
         this.render = function (js) { return js ? html : $(html); };
         this.destroy = function () {
             if (nav) { nav.detach(); nav = null; }
-            scroll.destroy();
             html.remove();
         };
     }
