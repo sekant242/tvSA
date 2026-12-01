@@ -1534,7 +1534,7 @@
                 + '<rect x="16" y="7" width="7" height="6" rx="1" fill="white"/>'
                 + '<path d="M16 23h7M16 27h4" stroke="white" stroke-width="2" stroke-linecap="round"/>'
                 + '</svg>',
-            after: 'iptv'
+            after: 'interface'
         });
 
         Lampa.SettingsApi.addParam({

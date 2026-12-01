@@ -40,7 +40,6 @@
         'horror': 'Horror',
         'games': 'Games',
         'games20': 'Games',
-        'iptv': 'IPTV',
         'wap': 'WAP',
         'store': 'Store',
         'lampa': 'Lampa',
@@ -116,7 +115,7 @@
         return String(arg);
     }
 
-    // «[IPTV] Загрузка плейлиста» -> «Загрузка плейлиста»
+    // «[WAP] Загрузка страницы» -> «Загрузка страницы»
     function stripTag(text) {
         return String(text || '').replace(/^\[[^\]]{1,24}\]\s*/, '');
     }
@@ -144,7 +143,7 @@
         var m = /^\[([A-Za-zА-Яа-яЁё0-9 _.-]{1,24})\]/.exec(body);
         if (m) return prettySource(m[1]);
 
-        // ошибки: .../ladd/iptv.js:123 -> IPTV
+        // ошибки: .../ladd/wap.js:123 -> WAP
         m = /(?:ladd\/|tvSA\/)([a-z0-9_-]+)\.js/i.exec(body);
         if (m) return prettySource(m[1]);
 
@@ -185,7 +184,7 @@
         }
     }
 
-    // «[IPTV] Текст» + колонка-источник «IPTV» -> «[IPTV] Текст»
+    // «[WAP] Текст» + колонка-источник «WAP» -> «[WAP] Текст»
     function displayText(entry) {
         var m = /^\[([^\]]{1,24})\]\s*/.exec(entry.text || '');
         if (!m) return entry.text;
