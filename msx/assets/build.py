@@ -190,7 +190,7 @@ def start_object():
     return {
         'name': 'tvSA · Стартовая страница',
         'version': CATS['version'],
-        'parameter': 'menu:{PREFIX}{SERVER}/msx/menu.json',
+        'parameter': 'menu:{}/menu.json'.format(BASE),
         'note': 'Media Station X 0.1.156 или новее.',
         'launcher': {
             'image': HERO,
