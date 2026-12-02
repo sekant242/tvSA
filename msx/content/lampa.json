@@ -268,6 +268,14 @@
    },
    "action": "link:https://prisma.ws/",
    "badge": "Кино · Lampa"
+  },
+  {
+   "id": "custom-lampa",
+   "title": "Мои ссылки",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/custom.jpg",
+   "imageFiller": "cover",
+   "badge": "На этом устройстве",
+   "action": "link:https://sekant242.github.io/tvSA/msx/custom.html?category=lampa"
   }
  ]
 }

@@ -291,6 +291,14 @@
     }
    },
    "action": "content:https://raw.githubusercontent.com/wals09/prog/main/avtoradio/diskoteka_80.json"
+  },
+  {
+   "id": "custom-music",
+   "title": "Мои ссылки",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/custom.jpg",
+   "imageFiller": "cover",
+   "badge": "На этом устройстве",
+   "action": "link:https://sekant242.github.io/tvSA/msx/custom.html?category=music"
   }
  ]
 }
