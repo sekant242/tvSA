@@ -1,7 +1,7 @@
 {
  "name": "tvSA",
  "version": "1.0.0",
- "type": "list",
+ "type": "pages",
  "compress": true,
  "preload": "next",
  "captionUnderlay": 1,
@@ -789,6 +789,14 @@
       }
      },
      "action": "execute:info:extended:http://kb-team.club/msx/enter.php"
+    },
+    {
+     "id": "custom-movie",
+     "title": "Мои ссылки",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/custom.jpg",
+     "imageFiller": "cover",
+     "badge": "На этом устройстве",
+     "action": "link:https://sekant242.github.io/tvSA/msx/custom.html?category=movie"
     }
    ]
   },
@@ -1026,6 +1034,14 @@
      },
      "action": "link:https://prisma.ws/",
      "badge": "Кино · Lampa"
+    },
+    {
+     "id": "custom-lampa",
+     "title": "Мои ссылки",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/custom.jpg",
+     "imageFiller": "cover",
+     "badge": "На этом устройстве",
+     "action": "link:https://sekant242.github.io/tvSA/msx/custom.html?category=lampa"
     }
    ]
   }

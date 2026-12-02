@@ -373,6 +373,14 @@
     }
    },
    "action": "content:https://kraycik.github.io/msx/start.json"
+  },
+  {
+   "id": "custom-iptv",
+   "title": "Мои ссылки",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/custom.jpg",
+   "imageFiller": "cover",
+   "badge": "На этом устройстве",
+   "action": "link:https://sekant242.github.io/tvSA/msx/custom.html?category=iptv"
   }
  ]
 }

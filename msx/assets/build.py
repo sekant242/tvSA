@@ -100,7 +100,7 @@ def tile(e, extra_badge=''):
         badge = (badge + ' · ' + extra_badge).strip(' ·') if badge else extra_badge
     it = {
         'id': e['id'],
-        'image': TILE.format(e['id']),
+        'image': e.get('image') or TILE.format(e['id']),
         'imageFiller': 'cover',
         'selection': {
             'important': True,
@@ -131,6 +131,18 @@ def tile(e, extra_badge=''):
     if badge:
         it['badge'] = badge
     return it
+
+
+def custom_tile(category_id):
+    """Entry to the device-local links stored for this category."""
+    return {
+        'id': 'custom-' + category_id,
+        'title': 'Мои ссылки',
+        'image': '{}/tiles/custom.jpg'.format(ASSETS),
+        'imageFiller': 'cover',
+        'badge': 'На этом устройстве',
+        'action': 'link:{}/custom.html?category={}'.format(BASE, category_id),
+    }
 
 
 def tile_page(title, entries, extra_badge=''):
@@ -262,51 +274,54 @@ def menu_root():
 # category pages
 # --------------------------------------------------------------------------
 def page_start():
-    """Home page: tiles of the ready-made start parameters + the brand hero."""
+    """Home page: catalog entries and a local links shortcut."""
     return templated({
         'headline': 'Стартовые страницы',
         'underlay': underlay(),
     }, [title_row('{col:msx-white}Стартовые страницы{col} {txt:msx-white-soft:· лучшие каталоги MSX}')
-        ] + [tile(e) for e in BY['start']])
+        ] + [tile(e) for e in BY['start']] + [custom_tile('start')])
 
 
 def page_movie():
+    # This root contains two horizontal subpages (movies and Lampa builds).
+    first = tile_page('Фильмы и сериалы', MOVIES)
+    first['items'].append(custom_tile('movie'))
+    second = tile_page('Lampa и сборки', LAMPASUB, 'Lampa')
+    second['items'].append(custom_tile('lampa'))
     return top({
+        'type': 'pages',
         'underlay': underlay(),
-        'pages': [
-            tile_page('Фильмы и сериалы', MOVIES),
-            tile_page('Lampa и сборки', LAMPASUB, 'Lampa'),
-        ],
+        'pages': [first, second],
     })
 
 
 def page_lampa():
     return templated({'underlay': underlay()},
-                     [tile(e, 'Lampa') for e in LAMPASUB])
+                     [tile(e, 'Lampa') for e in LAMPASUB] + [custom_tile('lampa')])
 
 
 def page_iptv():
-    return templated({'underlay': underlay()}, [tile(e) for e in BY['iptv']])
+    return templated({'underlay': underlay()}, [tile(e) for e in BY['iptv']] + [custom_tile('iptv')])
 
 
 def page_music():
-    return templated({'underlay': underlay()}, [tile(e) for e in BY['music']])
+    return templated({'underlay': underlay()}, [tile(e) for e in BY['music']] + [custom_tile('music')])
 
 
 def page_tv():
-    return templated({'underlay': underlay()}, [tile(e) for e in BY['tv']])
+    return templated({'underlay': underlay()}, [tile(e) for e in BY['tv']] + [custom_tile('tv')])
 
 
 def page_web():
-    return templated({'underlay': underlay()}, [tile(e) for e in BY['web']])
+    return templated({'underlay': underlay()}, [tile(e) for e in BY['web']] + [custom_tile('web')])
 
 
 def page_fxml():
-    return templated({'underlay': underlay()}, [tile(e) for e in BY['fxml']])
+    return templated({'underlay': underlay()}, [tile(e) for e in BY['fxml']] + [custom_tile('fxml')])
 
 
 def page_other():
-    return templated({'underlay': underlay()}, [tile(e) for e in BY['other']])
+    return templated({'underlay': underlay()}, [tile(e) for e in BY['other']] + [custom_tile('other')])
 
 
 def page_info():

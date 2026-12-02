@@ -92,6 +92,18 @@ def tile(entry, out):
         '-quality', '84', out)
 
 
+def custom_tile(out):
+    """Reusable artwork for the per-category, device-local links shortcut."""
+    grad = gradient('#1d3740', '#09151b', '400x225')
+    run('convert', grad,
+        '-fill', 'rgba(255,255,255,0.10)', '-draw', 'circle 330,40 330,150',
+        *font(96), '-fill', 'rgba(255,255,255,0.92)', '-gravity', 'center',
+        '-annotate', '+0-12', '+',
+        '-gravity', 'southwest', *font(18), '-fill', 'rgba(255,255,255,0.76)',
+        '-annotate', '+18+16', 'МОИ ССЫЛКИ',
+        '-quality', '84', out)
+
+
 def category_card(cat, out):
     """1280x720-ish 2:1 card with the category name and description."""
     top, bottom = PALETTE.get(cat['id'], PALETTE['web'])
@@ -147,6 +159,8 @@ def main():
             out = os.path.join(TILES, e['id'] + '.jpg')
             tile(e, out)
             print('tiles/' + e['id'] + '.jpg')
+        custom_tile(os.path.join(TILES, 'custom.jpg'))
+        print('tiles/custom.jpg')
     gp = os.path.join(ASSETS, '.grad.png')
     if os.path.exists(gp):
         os.remove(gp)

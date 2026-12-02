@@ -121,6 +121,14 @@
    },
    "action": "link:https://github.com/sekant242/tvSA",
    "badge": "Git"
+  },
+  {
+   "id": "custom-other",
+   "title": "Мои ссылки",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/custom.jpg",
+   "imageFiller": "cover",
+   "badge": "На этом устройстве",
+   "action": "link:https://sekant242.github.io/tvSA/msx/custom.html?category=other"
   }
  ]
 }

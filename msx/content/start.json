@@ -381,6 +381,14 @@
     }
    },
    "action": "menu:request:interaction:json:eyJoYW5kbGVySWQiOiJzdG9yZSIsInJlcXVlc3QiOiJtZW51In0=@http://v4.msxplayer.ru/plugins/interactions/msxplayer/index.html"
+  },
+  {
+   "id": "custom-start",
+   "title": "Мои ссылки",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/custom.jpg",
+   "imageFiller": "cover",
+   "badge": "На этом устройстве",
+   "action": "link:https://sekant242.github.io/tvSA/msx/custom.html?category=start"
   }
  ]
 }
