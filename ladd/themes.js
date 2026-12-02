@@ -11,7 +11,7 @@
     if (window.__lampa_radical_themes__) return;
     window.__lampa_radical_themes__ = true;
 
-    var PLUGIN_VERSION = '4.1.1';
+    var PLUGIN_VERSION = '4.2.0';
     var GALLERY_COMPONENT = 'radical_themes_gallery';
     var STYLE_ID = 'lampa-radical-themes';
     var ACTIVE_KEY = 'lampa_radical_theme_active';
@@ -98,6 +98,7 @@
         var ctx = null;
         var activeTheme = null;
         var active = false;
+        var interactive = false;
         var failed = false;
         var rafId = null;
         var rafFallback = false;
@@ -129,7 +130,7 @@
             while (node && node.nodeType === 1) {
                 if (node.hidden) return false;
                 var s = window.getComputedStyle ? window.getComputedStyle(node) : node.style;
-                // Do not test opacity: our own active-theme CSS makes .wrap
+                // Do not test opacity: our own CSS makes native catalog content
                 // transparent, but a newly inserted modal there must still win.
                 if (s && (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse')) return false;
                 node = node.parentNode;
@@ -145,7 +146,7 @@
             return false;
         }
 
-        function isCatalogScreen() {
+        function isCatalogScreen(backdrop, ignoreController) {
             if (!document.body || document.hidden) return false;
             var root = getRoot();
             if (!root || !document.body.contains(root)) return false;
@@ -153,7 +154,14 @@
                 var a = Lampa.Activity.active();
                 if (a && (a.component === 'full' || a.component === GALLERY_COMPONENT || a.component === 'player')) return false;
             } catch (e) {}
-            if (root.querySelector('.full-start, .full-start-new, .rt-gal')) return false;
+            if (root.querySelector('.full-start, .full-start-new, .rt-gal') || !root.querySelector('.card')) return false;
+            if (hasVisible('.player, .youtube-player, .search-box, .console, .screensaver') || /\bsearch--open\b/.test(document.body.className)) return false;
+            if (backdrop) {
+                // Leaving the card controller does not mean leaving the theme.
+                // Native chrome can own input over a frozen NES catalog. Unknown
+                // screens and dialogs inside theme-hidden content still fail open.
+                return !!(activeTheme && activeTheme.keepVisible && activeTheme.keepVisible(controllerName()) && !hasVisible('.wrap__content .modal'));
+            }
             if (/\b(settings--open|selectbox--open|menu--open|search--open)\b/.test(document.body.className)) return false;
             // Select.init() permanently appends a display:block .selectbox.
             // Its fixed content slides off screen when closed; neither DOM
@@ -162,9 +170,9 @@
             try {
                 if (Lampa.Select && typeof Lampa.Select.opened === 'function' && Lampa.Select.opened() === true) return false;
             } catch (e2) {}
-            if (hasVisible('.player, .youtube-player, .modal, .search-box, .console, .screensaver')) return false;
-            if (activeTheme && activeTheme.canDisplay && !activeTheme.canDisplay(controllerName())) return false;
-            return !!root.querySelector('.card');
+            if (hasVisible('.modal')) return false;
+            if (!ignoreController && activeTheme && activeTheme.canDisplay && !activeTheme.canDisplay(controllerName())) return false;
+            return true;
         }
 
         function cardData(c) {
@@ -173,11 +181,18 @@
             var ve = c.querySelector('.card__vote');
             var data = c.card_data || {};
             var more = c.classList.contains('card-more') || c.classList.contains('items-line__more');
+            var view = c.querySelector('.card__view') || ie;
+            // Layout dimensions ignore focus transforms and keep the user's
+            // native Lampa card size, including portrait/landscape variants.
+            var vw = view ? view.offsetWidth : 0;
+            var vh = view ? view.offsetHeight : 0;
             return {
                 el: c,
                 title: (te ? String(te.textContent || '').trim() : '') || data.title || data.name || (more ? 'Ещё' : 'Без названия'),
                 img: ie ? (ie.getAttribute('data-src') || ie.currentSrc || ie.src || '') : '',
                 imageEl: ie,
+                nativeWidth: vw, nativeHeight: vh,
+                captionHeight: vh ? Math.max(0, c.offsetHeight - vh) : 0,
                 vote: ve ? String(ve.textContent || '').trim() : '',
                 more: more
             };
@@ -266,12 +281,18 @@
             rafId = rafFallback ? setTimeout(drawFrame, 33) : window.requestAnimationFrame(drawFrame);
         }
 
+        function setInteractive(on) {
+            interactive = on;
+            setClass(document.body, 'rt-canvas-passive', active && !on);
+            if (activeTheme && typeof activeTheme.interaction === 'function') activeTheme.interaction(on);
+        }
+
         function setVisible(on) {
             var changed = active !== on;
             active = on;
             if (canvas) canvas.style.display = on ? 'block' : 'none';
             setClass(document.body, 'rt-canvas-active', on);
-            if (!on) stopLoop();
+            if (!on) { stopLoop(); setInteractive(false); }
             if (changed && activeTheme && typeof activeTheme.visibility === 'function') activeTheme.visibility(on);
         }
 
@@ -297,24 +318,29 @@
                 activeTheme.render(ctx, {
                     width: w, height: h,
                     time: (typeof ts === 'number' ? ts : Date.now()) / 1000,
-                    catalog: collectCatalog(), canvas: canvas
+                    catalog: collectCatalog(), canvas: canvas, interactive: interactive
                 });
             } catch (e) { fail(e); }
             ctx.restore();
-            scheduleFrame();
+            // Repaint a paused backdrop once (including resize), not a second
+            // animation loop running behind native menu/dialog navigation.
+            if (interactive) scheduleFrame();
         }
 
         function update() {
             syncTimer = null;
             if (!activeTheme || failed || !ctx) return;
             try {
-                if (!isCatalogScreen() || !collectCatalog().length) {
+                var input = isCatalogScreen(false);
+                if ((!input && !isCatalogScreen(true)) || !collectCatalog().length) {
                     setVisible(false);
                     return;
                 }
                 setVisible(true);
+                setInteractive(input);
                 // Reclaim only a catalog controller, never a menu, player or dialog.
-                if (typeof activeTheme.activate === 'function') activeTheme.activate();
+                if (input && typeof activeTheme.activate === 'function') activeTheme.activate();
+                if (!input) stopLoop();
                 scheduleFrame();
             } catch (e) { fail(e); }
         }
@@ -348,6 +374,7 @@
                 if (typeof activeTheme.mount === 'function') activeTheme.mount({
                     canvas: canvas, collectCatalog: collectCatalog, getRoot: getRoot,
                     refresh: refresh, canShow: isCatalogScreen,
+                    canResume: function () { return isCatalogScreen(false, true); },
                     isVisible: function () { return active; }
                 });
                 if (typeof MutationObserver === 'function') {
@@ -365,6 +392,8 @@
                     });
                 }
                 subscribe(Lampa.Listener, 'activity', refresh);
+                // Lampa can apply its card/font sizes after the window resize.
+                subscribe(Lampa.Listener, 'resize_end', refresh);
                 subscribe(Lampa.Controller && Lampa.Controller.listener, 'toggle', refresh);
                 window.addEventListener('resize', refresh);
                 document.addEventListener('visibilitychange', onVisibility);
@@ -373,7 +402,7 @@
         }
 
         function unmount() {
-            active = false;
+            active = interactive = false;
             stopLoop();
             if (syncTimer !== null) { clearTimeout(syncTimer); syncTimer = null; }
             if (observer) { observer.disconnect(); observer = null; }
@@ -393,6 +422,7 @@
             failed = false;
             if (canvas) canvas.style.display = 'none';
             setClass(document.body, 'rt-canvas-active', false);
+            setClass(document.body, 'rt-canvas-passive', false);
         }
 
         return { mount: mount, unmount: unmount, refresh: refresh, collectCatalog: collectCatalog };
@@ -403,8 +433,8 @@
     // =========================================================================
     var NESTheme = (function () {
         var CONTROL = 'radical_themes_nes';
-        var LEFT = 48, STEP = 172, CARD_W = 140, CARD_H = 122, CARD_TOP = 32;
-        var TOP = 72, ROW_H = 264, FLOOR = 234;
+        var LEFT = 48, CARD_TOP = 32, TOP = 72, ACTOR_GAP = 80;
+        var rowLayouts = [], sceneScale = 1, layoutScale = 0;
         // 6 x 4 frames, 40 x 40 pixels. The supplied 1440 x 960 sheet was
         // reduced losslessly by 6; alpha and the original black outlines remain.
         // Regenerate the inline copy with: python3 tools/embed-nes-sprite.py
@@ -416,11 +446,11 @@
         var host = null, sprite = null, scene = null, paint = null;
         var catalog = [], root = null, selected = null, previousFocus = null;
         var row = 0, column = 0, wantedColumn = 0;
-        var actor = { x: 118, y: 306, facing: 1 };
+        var actor = { x: 0, y: 0, facing: 1 };
         var motion = null, pending = null, landing = 0;
         var cameraX = 0, cameraY = 0, lastTime = null, clock = 0;
         var width = 1138, height = 640, footerH = 40;
-        var hits = [], coins = 0, mounted = false, shown = false;
+        var hits = [], coins = 0, mounted = false, shown = false, inputEnabled = false;
         var nativeName = 'content', nativeController = null;
         var imageCache = [], memories = [];
         var textCache = {}, textKeys = [];
@@ -512,8 +542,70 @@
         function clamp(n, a, b) { return Math.max(a, Math.min(b, n)); }
         function mix(a, b, p) { return a + (b - a) * p; }
         function pad(n) { return (n < 10 ? '0' : '') + n; }
-        function floorAt(r) { return TOP + r * ROW_H + FLOOR; }
-        function xAt(c) { return LEFT + c * STEP + CARD_W / 2; }
+        function cellAt(r, c) { return rowLayouts[r] && rowLayouts[r].cards[c]; }
+        function floorAt(r) { return rowLayouts[r] ? rowLayouts[r].floor : TOP + 400; }
+        function xAt(c, r) {
+            var cell = cellAt(typeof r === 'number' ? r : row, c);
+            return cell ? cell.x + cell.width / 2 : LEFT + 80;
+        }
+
+        function layoutCatalog(next) {
+            rowLayouts = [];
+            layoutScale = sceneScale;
+            var top = TOP;
+            for (var r = 0; r < next.length; r++) {
+                var films = next[r].films;
+                var fallbackW = 160, fallbackH = 240;
+                for (var f = 0; f < films.length; f++) {
+                    if (films[f].nativeWidth > 0 && films[f].nativeHeight > 0) {
+                        fallbackW = films[f].nativeWidth;
+                        fallbackH = films[f].nativeHeight;
+                        break;
+                    }
+                }
+                var line = { top: top, cards: [], height: 0, width: 0, floor: 0 };
+                var x = LEFT, tallest = 0;
+                for (var c = 0; c < films.length; c++) {
+                    var film = films[c];
+                    var pw = Math.max(1, Math.round((film.nativeWidth || fallbackW) / sceneScale));
+                    var ph = Math.max(1, Math.round((film.nativeHeight || fallbackH) / sceneScale));
+                    var caption = Math.max(48, Math.round((film.captionHeight || 0) / sceneScale));
+                    var cell = { x: x, top: 0, width: pw + 12, height: ph + 6 + caption, posterWidth: pw, posterHeight: ph };
+                    line.cards.push(cell);
+                    tallest = Math.max(tallest, cell.height);
+                    x += cell.width + 32;
+                }
+                line.width = x - 32 + LEFT;
+                line.floor = top + CARD_TOP + tallest + ACTOR_GAP;
+                // Align undersides, including mixed portrait/wide cards: the
+                // character always has room underneath and can hit every card.
+                for (c = 0; c < line.cards.length; c++) line.cards[c].top = line.floor - ACTOR_GAP - line.cards[c].height;
+                line.height = line.floor + 32 - top;
+                rowLayouts.push(line);
+                top += line.height;
+            }
+        }
+
+        function rowAtY(y) {
+            var low = 0, high = rowLayouts.length - 1;
+            while (low < high) {
+                var mid = Math.floor((low + high) / 2);
+                if (rowLayouts[mid].top + rowLayouts[mid].height < y) low = mid + 1;
+                else high = mid;
+            }
+            return low;
+        }
+
+        function cardRect(r, c) {
+            var cell = cellAt(r, c);
+            if (!cell) return null;
+            return {
+                x: (cell.x - cameraX) * sceneScale, y: (cell.top - cameraY) * sceneScale,
+                width: cell.width * sceneScale, height: cell.height * sceneScale,
+                posterWidth: cell.posterWidth * sceneScale, posterHeight: cell.posterHeight * sceneScale
+            };
+        }
+
         function enabled() {
             try { return Lampa.Controller.enabled(); } catch (e) { return { name: '', controller: null }; }
         }
@@ -521,8 +613,8 @@
             if (name === CONTROL) return true;
             if (name !== 'content' && name !== 'items_line') return false;
             // Category filters can share the content controller with cards.
-            // Give their native focused selector the whole UI, not an invisible
-            // focus behind the scene. Card descendants still count as cards.
+            // Give their native focused selector control, not an invisible
+            // focus behind the scene. The NES backdrop itself stays in place.
             var page = host && host.getRoot();
             var focus = page && page.querySelector('.selector.focus');
             if (!focus) return true;
@@ -531,6 +623,25 @@
                 focus = focus.parentNode;
             }
             return false;
+        }
+
+        function keepVisible(name) {
+            return name === CONTROL || name === 'content' || name === 'items_line' || name === 'menu' || name === 'head' || name === 'select' || name === 'modal' || name === 'settings' || name === 'settings_component';
+        }
+
+        function interaction(on) {
+            var changed = inputEnabled !== on;
+            inputEnabled = on;
+            if (changed) lastTime = null;
+            if (!on && changed) {
+                cancelAction();
+                remember();
+                touch = lastHover = null;
+            }
+            var nativeUI = host && host.isVisible() && !on;
+            var name = enabled().name;
+            setClass(document.body, 'rt-native-head', nativeUI && name === 'head');
+            setClass(document.body, 'rt-native-content', nativeUI && (name === 'content' || name === 'items_line'));
         }
 
         function emit(el, name) {
@@ -552,9 +663,11 @@
         }
 
         function adoptCatalog(next) {
-            if (next === catalog) return;
+            if (next === catalog && layoutScale === sceneScale) return;
             var newRoot = next.root !== root;
             var oldRow = row, oldColumn = column;
+            var oldX = xAt(column), oldY = floorAt(row);
+            layoutCatalog(next);
             var keep = selected && selected.el;
             if (newRoot) {
                 remember();
@@ -595,9 +708,12 @@
                 actor.y = floorAt(row);
                 cameraX = Math.max(0, actor.x - width * 0.5);
                 cameraY = Math.max(0, actor.y - (height - footerH - 20));
-            } else if (oldRow !== row || oldColumn !== column) {
-                // Reflow/insertions keep the selected element, not a stale index.
+            } else if (oldRow !== row || oldColumn !== column || oldX !== xAt(column) || oldY !== floorAt(row)) {
+                // Reflow/native card sizing keeps the selected element, not a
+                // stale index or a motion aimed at the previous block geometry.
                 cancelAction();
+                cameraX = targetCameraX();
+                cameraY = targetCameraY();
             }
             announce();
         }
@@ -679,7 +795,7 @@
         }
 
         function choose(r, c) {
-            if (!shown || pending || !catalog.length) return false;
+            if (!shown || !inputEnabled || pending || !catalog.length || !host.canShow()) return false;
             r = clamp(r, 0, catalog.length - 1);
             c = clamp(c, 0, catalog[r].films.length - 1);
             if (r === row && c === column) return true;
@@ -763,7 +879,7 @@
         }
 
         function longPress() {
-            if (!shown || !selected) return;
+            if (!shown || !selected || !inputEnabled || !host.canShow()) return;
             cancelAction();
             emit(selected.el, 'hover:long');
             host.refresh();
@@ -773,8 +889,18 @@
             return progress < 0.28 ? 0 : Math.sin(clamp((progress - 0.28) / 0.42, 0, 1) * Math.PI) * 12;
         }
 
+        function targetCameraX() {
+            var maxX = rowLayouts[row] ? Math.max(0, rowLayouts[row].width - width) : 0;
+            return clamp(xAt(column) - width * 0.5, 0, maxX);
+        }
+
+        function targetCameraY() { return Math.max(0, floorAt(row) - (height - footerH - 20)); }
+
         function tick(dt) {
             clock += dt;
+            // The native controller can change before the observer's 40ms sync.
+            // Cancel immediately rather than finishing a strike behind its UI.
+            if (pending && !host.canShow()) cancelAction();
             if (landing > 0) landing -= dt;
             if (motion) {
                 var m = motion;
@@ -784,7 +910,7 @@
                     // Crouch, jump into the underside, then land before opening.
                     var jump = clamp((p - 0.12) / 0.74, 0, 1);
                     var headHeight = [58, 70, 74, 74, 70, 60][Math.min(5, Math.floor(p * 6))];
-                    var contactLift = FLOOR - CARD_TOP - CARD_H - headHeight + strikeBump(p);
+                    var contactLift = ACTOR_GAP - headHeight + strikeBump(p);
                     // The raised fist meets the underside instead of passing
                     // through the poster/title. The block moves with the hit.
                     actor.y = m.sy - Math.min(Math.sin(jump * Math.PI) * 30, contactLift);
@@ -803,11 +929,8 @@
                     else if (m.type === 'fall' || m.type === 'jump') landing = 0.1;
                 }
             }
-            var maxX = catalog[row] ? Math.max(0, LEFT * 2 + (catalog[row].films.length - 1) * STEP + CARD_W - width) : 0;
-            var targetX = clamp(xAt(column) - width * 0.5, 0, maxX);
-            var targetY = Math.max(0, floorAt(row) - (height - footerH - 20));
-            cameraX = mix(cameraX, targetX, Math.min(1, dt * 9));
-            cameraY = mix(cameraY, targetY, Math.min(1, dt * 7));
+            cameraX = mix(cameraX, targetCameraX(), Math.min(1, dt * 9));
+            cameraY = mix(cameraY, targetCameraY(), Math.min(1, dt * 7));
         }
 
         function rect(x, y, w, h, color) {
@@ -844,9 +967,8 @@
             paint.drawImage(bitmap, Math.round(x), Math.round(y));
         }
 
-        function titleLines(value) {
+        function titleLines(value, limit) {
             var str = String(value || 'Без названия').toUpperCase();
-            var limit = 10;
             if (str.length <= limit) return [str];
             var split = str.lastIndexOf(' ', limit);
             if (split < 1) split = limit;
@@ -925,8 +1047,10 @@
             return null;
         }
 
-        function block(film, r, c, y) {
-            var x = Math.round(LEFT + c * STEP - cameraX);
+        function block(film, r, c) {
+            var cell = cellAt(r, c);
+            var CARD_W = cell.width, CARD_H = cell.height;
+            var x = Math.round(cell.x - cameraX), y = Math.round(cell.top - cameraY);
             if (x + CARD_W < 0 || x > width || y + CARD_H < 65 || y > height - footerH) return;
             var focused = r === row && c === column;
             var bump = 0;
@@ -941,17 +1065,20 @@
             var img = poster(film);
             if (img) {
                 var iw = img.naturalWidth, ih = img.naturalHeight;
-                var dw = CARD_W - 12, dh = CARD_H - 48;
-                var ratio = Math.max(dw / iw, dh / ih);
-                var sw = dw / ratio, sh = dh / ratio;
-                paint.drawImage(img, (iw - sw) / 2, Math.max(0, (ih - sh) * 0.25), sw, sh, x + 6, y + 6, dw, dh);
+                // Contain the ENTIRE source at native poster size. Never crop a
+                // portrait to the old short/wide question-block thumbnail.
+                var ratio = Math.min(cell.posterWidth / iw, cell.posterHeight / ih);
+                var dw = iw * ratio, dh = ih * ratio;
+                paint.drawImage(img, 0, 0, iw, ih, x + 6 + (cell.posterWidth - dw) / 2, y + 6 + (cell.posterHeight - dh) / 2, dw, dh);
             } else {
-                rect(x + 6, y + 6, CARD_W - 12, CARD_H - 48, film.more ? '#d88c30' : '#263b60');
-                text(film.more ? '→' : '?', x + CARD_W / 2 - 15, y + 21, 6, film.more ? '#fff0b0' : '#637aa4');
+                rect(x + 6, y + 6, cell.posterWidth, cell.posterHeight, film.more ? '#d88c30' : '#263b60');
+                text(film.more ? '→' : '?', x + CARD_W / 2 - 15, y + 6 + cell.posterHeight / 2 - 21, 6, film.more ? '#fff0b0' : '#637aa4');
             }
-            var lines = titleLines(film.title);
-            text(lines[0], x + 8, y + CARD_H - 36, 2, '#fff4dc', 10);
-            if (lines[1]) text(lines[1], x + 8, y + CARD_H - 20, 2, '#fff4dc', 10);
+            var limit = Math.max(1, Math.floor((CARD_W - 16) / 12));
+            var lines = titleLines(film.title, limit);
+            var captionY = y + 6 + cell.posterHeight + 8;
+            text(lines[0], x + 8, captionY, 2, '#fff4dc', limit);
+            if (lines[1]) text(lines[1], x + 8, captionY + 16, 2, '#fff4dc', limit);
             // Four metal pixels make a poster feel like an NES question block.
             rect(x + 2, y + 2, 2, 2, '#fff4c4');
             rect(x + CARD_W - 5, y + 2, 2, 2, '#fff4c4');
@@ -986,7 +1113,7 @@
             if (landing > 0) frame = 23;
             else if (motion) {
                 var progress = motion.elapsed / motion.duration;
-                if (motion.type === 'run') frame = (Math.abs(motion.tx - motion.sx) < STEP * 0.6 ? FRAMES.walk : FRAMES.run)[Math.floor(clock * 12) % 6];
+                if (motion.type === 'run') frame = (Math.abs(motion.tx - motion.sx) < (cellAt(row, column).width + 32) * 0.6 ? FRAMES.walk : FRAMES.run)[Math.floor(clock * 12) % 6];
                 if (motion.type === 'jump') frame = progress < 0.25 ? 19 : (progress < 0.65 ? 20 : 22);
                 if (motion.type === 'fall') frame = progress < 0.7 ? 21 : 22;
                 if (motion.type === 'strike') frame = FRAMES.jump[Math.min(5, Math.floor(progress * 6))];
@@ -1052,8 +1179,8 @@
 
         function render(ctx, env) {
             if (!mounted || !shown) return;
-            var scale = Math.max(1, Math.min(3, Math.min(env.height / 640, env.width / 390)));
-            var w = Math.round(env.width / scale), h = Math.round(env.height / scale);
+            sceneScale = Math.max(1, Math.min(3, Math.min(env.height / 640, env.width / 390)));
+            var w = Math.round(env.width / sceneScale), h = Math.round(env.height / sceneScale);
             if (w !== width || h !== height || !scene) {
                 width = w; height = h;
                 footerH = width < 700 ? 54 : 40;
@@ -1066,7 +1193,11 @@
             adoptCatalog(env.catalog);
             var dt = lastTime === null ? 0 : clamp(env.time - lastTime, 0, 0.05);
             lastTime = env.time;
-            tick(dt);
+            if (inputEnabled) tick(dt);
+            else {
+                cameraX = targetCameraX();
+                cameraY = targetCameraY();
+            }
             hits = [];
             rect(0, 0, width, height, '#5c94fc');
             // A tiny offscreen scene keeps pixel edges crisp at TV resolutions.
@@ -1074,10 +1205,10 @@
             paint.beginPath();
             paint.rect(0, 65, width, height - footerH - 65);
             paint.clip();
-            var first = Math.max(0, Math.floor((cameraY - TOP) / ROW_H));
-            var last = Math.min(catalog.length - 1, Math.ceil((cameraY + height) / ROW_H));
+            var first = rowAtY(cameraY + 65);
+            var last = Math.min(catalog.length - 1, rowAtY(cameraY + height - footerH));
             for (var r = first; r <= last; r++) {
-                var top = TOP + r * ROW_H - Math.round(cameraY);
+                var top = rowLayouts[r].top - Math.round(cameraY);
                 var floor = floorAt(r) - Math.round(cameraY);
                 if (top >= height - footerH || floor + 24 <= 65) continue;
                 cloud(width * 0.55 - (cameraX * 0.15 % 200), top + 12, 6);
@@ -1087,9 +1218,11 @@
                 rect(18, top + 1, Math.min(width - 36, 12 * Math.min(48, catalog[r].name.length) + 64), 24, '#345eb4');
                 text(pad(r + 1), 26, top + 6, 2, '#ffdf90');
                 text(catalog[r].name, 60, top + 6, 2, '#fff8e8', Math.min(48, Math.floor((width - 88) / 12)));
-                var startCol = Math.max(0, Math.floor((cameraX - LEFT - CARD_W) / STEP));
-                var endCol = Math.min(catalog[r].films.length - 1, Math.ceil((cameraX + width - LEFT) / STEP));
-                for (var c = startCol; c <= endCol; c++) block(catalog[r].films[c], r, c, top + CARD_TOP);
+                for (var c = 0; c < catalog[r].films.length; c++) {
+                    var cell = cellAt(r, c);
+                    if (cell.x > cameraX + width) break;
+                    if (cell.x + cell.width >= cameraX) block(catalog[r].films[c], r, c);
+                }
                 platform(floor, r);
             }
             // During a fall the sprite is drawn over the pass-through platforms.
@@ -1114,8 +1247,33 @@
             return null;
         }
 
+        function pointerAllowed() {
+            if (!shown || !host) return false;
+            if (inputEnabled) return host.canShow();
+            var name = enabled().name;
+            return (name === 'head' || name === 'content' || name === 'items_line') && host.canResume();
+        }
+
+        function resumePointer() {
+            if (!pointerAllowed()) return false;
+            if (inputEnabled) return true;
+            // A direct tap on the world/Down button returns from native chrome.
+            // Do not trap touch users at the header or steal a dialog's focus.
+            adoptCatalog(host.collectCatalog());
+            if (!selected) return false;
+            Lampa.Controller.toggle('content');
+            var focused = root.querySelectorAll('.selector.focus');
+            for (var i = 0; i < focused.length; i++) setClass(focused[i], 'focus', false);
+            if (Lampa.Controller.collectionFocus) Lampa.Controller.collectionFocus(selected.el, root);
+            setClass(selected.el, 'focus', true);
+            interaction(true);
+            takeControl();
+            host.refresh();
+            return host.canShow();
+        }
+
         function activateHit(hit) {
-            if (!hit || !shown || !host.canShow()) return;
+            if (!hit || !shown || !resumePointer()) return;
             if (hit.action) {
                 if (hit.action === 'enter') strike();
                 else if (hit.action === 'back' || hit.action === 'menu') leave(hit.action);
@@ -1132,7 +1290,7 @@
         }
 
         function onHover(e) {
-            if (!shown || pending || Date.now() - lastTouch < 700) return;
+            if (!shown || !inputEnabled || pending || !host.canShow() || Date.now() - lastTouch < 700) return;
             var hit = hitAt(point(e));
             if (!hit || hit.action || (lastHover && lastHover.row === hit.row && lastHover.column === hit.column)) return;
             lastHover = hit;
@@ -1140,7 +1298,7 @@
         }
 
         function onTouchStart(e) {
-            if (!shown || !e.touches || e.touches.length !== 1) { touch = null; return; }
+            if (!pointerAllowed() || !e.touches || e.touches.length !== 1) { touch = null; return; }
             touch = { x: e.touches[0].clientX, y: e.touches[0].clientY };
         }
 
@@ -1151,6 +1309,7 @@
             touch = null;
             lastTouch = Date.now();
             if (e.cancelable) e.preventDefault();
+            if (!resumePointer()) return;
             if (Math.max(Math.abs(dx), Math.abs(dy)) > 28) {
                 if (Math.abs(dx) > Math.abs(dy)) move(dx < 0 ? 'right' : 'left');
                 else move(dy > 0 ? 'down' : 'up');
@@ -1162,7 +1321,8 @@
         function mount(context) {
             host = context;
             mounted = true;
-            shown = false;
+            shown = inputEnabled = false;
+            rowLayouts = []; sceneScale = 1; layoutScale = 0;
             catalog = []; root = null; selected = previousFocus = null;
             row = column = wantedColumn = coins = 0;
             actor.facing = 1;
@@ -1221,7 +1381,9 @@
         }
 
         function unmount() {
-            mounted = shown = false;
+            mounted = shown = inputEnabled = false;
+            setClass(document.body, 'rt-native-head', false);
+            setClass(document.body, 'rt-native-content', false);
             cancelAction();
             if (host) {
                 host.canvas.removeEventListener('click', onClick);
@@ -1232,7 +1394,7 @@
             }
             if (enabled().name === CONTROL) Lampa.Controller.toggle(nativeName || 'content');
             for (var i = 0; i < imageCache.length; i++) imageCache[i].image.src = '';
-            imageCache = []; memories = []; hits = []; catalog = [];
+            imageCache = []; memories = []; hits = []; catalog = []; rowLayouts = [];
             textCache = {}; textKeys = [];
             sprite = scene = paint = root = selected = previousFocus = nativeController = host = null;
             lastTime = null;
@@ -1243,10 +1405,11 @@
             desc: 'Каталог-платформер. Бегайте между карточками, прыгайте и выбивайте фильм ударом снизу.',
             pixelRatio: 1, preview: SPRITE_DATA,
             mount: mount, activate: activate, visibility: visibility, unmount: unmount,
-            canDisplay: canDisplay, render: render,
-            // Read-only snapshot for diagnostics and regression tests.
+            canDisplay: canDisplay, keepVisible: keepVisible, interaction: interaction, render: render,
+            // Read-only screen bounds and state for diagnostics/regressions.
+            getCardRect: cardRect,
             getState: function () {
-                return { row: row, column: column, motion: motion ? motion.type : 'idle', x: actor.x, y: actor.y, coins: coins, title: selected ? selected.title : '', visible: shown };
+                return { row: row, column: column, motion: motion ? motion.type : 'idle', x: actor.x, y: actor.y, coins: coins, title: selected ? selected.title : '', visible: shown, interactive: inputEnabled, card: cardRect(row, column) };
             }
         };
     })();
@@ -1263,8 +1426,21 @@
         style.id = STYLE_ID;
         style.type = 'text/css';
         style.appendChild(document.createTextNode([
-            'body.rt-canvas-active .wrap,body.rt-canvas-active .head{opacity:0!important;pointer-events:none!important}',
+            'body.rt-canvas-active:not(.theme-nes) .wrap,body.rt-canvas-active .wrap__content,body.rt-canvas-active .head{opacity:0!important;pointer-events:none!important}',
+            'body.theme-nes.rt-canvas-active .wrap{z-index:46!important;pointer-events:none!important;background:transparent!important}',
+            'body.theme-nes.rt-canvas-active .wrap__content *{pointer-events:none!important}',
+            'body.theme-nes.rt-canvas-active .wrap__left{opacity:0!important;pointer-events:none!important}',
+            'body.theme-nes.rt-canvas-active.menu--open .wrap__left{opacity:1!important;pointer-events:auto!important;background:#101c36;box-shadow:4px 0 #e8a44c}',
+            'body.theme-nes.rt-canvas-active.menu--open .wrap__left>.scroll{background:#101c36;box-shadow:4px 0 #e8a44c}',
+            'body.rt-native-head.rt-canvas-active .head{opacity:1!important;pointer-events:auto!important;z-index:47!important;background:#101c36;border-bottom:3px solid #e8a44c}',
+            'body.rt-native-content.rt-canvas-active .wrap__content{opacity:1!important;pointer-events:none!important}',
+            'body.rt-native-content.rt-canvas-active .wrap__content .selector{pointer-events:auto!important}',
+            'body.rt-native-content.rt-canvas-active .wrap__content .card,body.rt-native-content.rt-canvas-active .wrap__content .card-more,body.rt-native-content.rt-canvas-active .wrap__content .items-line{opacity:0!important;pointer-events:none!important}',
+            'body.theme-nes.rt-canvas-active .menu__item,body.rt-native-head .head__action,body.rt-native-content .simple-button,body.rt-native-content .category-filter{border-radius:0!important}',
+            'body.theme-nes.rt-canvas-active .menu__item.focus,body.rt-native-head .head__action.focus,body.rt-native-content .simple-button.focus,body.rt-native-content .category-filter.focus{background:#f8c058!important;color:#101c36!important;box-shadow:0 0 0 2px #fff0cc}',
             '.rt-stage-canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:45;display:none;touch-action:none;image-rendering:pixelated;image-rendering:crisp-edges}',
+            'body.rt-canvas-passive .rt-stage-canvas{pointer-events:none!important}',
+            'body.rt-native-head.rt-canvas-passive .rt-stage-canvas,body.rt-native-content.rt-canvas-passive .rt-stage-canvas{pointer-events:auto!important}',
             '.rt-gal{display:flex;flex-direction:column;height:100%;width:100%;box-sizing:border-box;padding:1.4em;overflow:hidden}',
             '.rt-gal__head{display:flex;align-items:baseline;gap:0.8em;flex-wrap:wrap;margin-bottom:0.8em}',
             '.rt-gal__title{font-size:1.5em;font-weight:700}',

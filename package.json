@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node --test tests/themes.test.cjs",
     "test:browser": "node tests/themes.browser.cjs",
+    "test:lampa": "node tests/themes.lampa.cjs",
     "preview:themes": "node tests/preview-server.cjs"
   },
   "devDependencies": {
