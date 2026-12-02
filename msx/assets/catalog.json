@@ -1,0 +1,1048 @@
+[
+ {
+  "id": "lampa",
+  "name": "LAMPA",
+  "action": "link:https://lampa.mx",
+  "image": "",
+  "desc": "Онлайн-кинотеатр с торрент-поиском и плагинами. Фильмы, сериалы, ТВ. Для торрентов нужен TorrServe.",
+  "folders": [
+   "movie",
+   "lampa"
+  ],
+  "badge": "Кино",
+  "note": ""
+ },
+ {
+  "id": "lampa-land",
+  "name": "Lampa Land",
+  "action": "link:http://lampa.land",
+  "image": "",
+  "desc": "Ещё одна сборка Lampa с готовыми источниками.",
+  "folders": [
+   "movie",
+   "lampa"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "lampa-unc",
+  "name": "Lampa UnCensored",
+  "action": "link:http://bylampa.online",
+  "image": "",
+  "desc": "Модификация Lampa без рекламы, с предустановленными плагинами.",
+  "folders": [
+   "movie",
+   "lampa"
+  ],
+  "badge": "Кино",
+  "note": ""
+ },
+ {
+  "id": "lampa-noname",
+  "name": "Lampa noName",
+  "action": "link:http://lam.nnmtv.pw/",
+  "image": "",
+  "desc": "Сборка Lampa из портала NoName.",
+  "folders": [
+   "movie",
+   "lampa"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "lampa-lite",
+  "name": "Lampa lite noName",
+  "action": "link:http://lite.nnmtv.pw/",
+  "image": "",
+  "desc": "Облегчённая сборка Lampa для слабых телевизоров.",
+  "folders": [
+   "movie",
+   "lampa"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "lampa-skaz",
+  "name": "Lampa by Skaz",
+  "action": "link:http://lampa.byskaz.ru",
+  "image": "",
+  "desc": "Сборка Lampa с магазином плагинов.",
+  "folders": [
+   "movie",
+   "lampa"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "lampa-uspeh",
+  "name": "Lampa UspehTV",
+  "action": "link:http://uspeh.sbs",
+  "image": "",
+  "desc": "Lampa-сборка с бесплатным IPTV-провайдером (регистрация в Telegram).",
+  "folders": [
+   "movie",
+   "lampa",
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "prisma-tv",
+  "name": "Prisma TV",
+  "action": "link:https://prisma.ws/",
+  "image": "",
+  "desc": "Мод Lampa с готовыми источниками; часть источников по подписке.",
+  "folders": [
+   "movie",
+   "lampa"
+  ],
+  "badge": "Кино",
+  "note": ""
+ },
+ {
+  "id": "atodo",
+  "name": "ATODO",
+  "action": "menu:request:interaction:menu@http://atodo.fun/fun.html",
+  "image": "",
+  "desc": "Портал в оболочке MSX: фильмы, сериалы, аниме, торренты.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "atodo-web",
+  "name": "ATODO web",
+  "action": "link:http://msx.atodo.fun/",
+  "image": "",
+  "desc": "Веб-версия ATODO.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "vokino",
+  "name": "VoKINO",
+  "action": "link:https://web.vokino.pro/",
+  "image": "",
+  "desc": "Онлайн-кинотеатр и торренты; торренты бесплатно (нужен торрент-сервер).",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "zona",
+  "name": "ZONA MSX",
+  "action": "link:https://msx.zona.ms",
+  "image": "",
+  "desc": "Онлайн-просмотр без настройки; на телевизорах 2018 года и новее.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "netfix",
+  "name": "NetFix",
+  "action": "link:http://netfix.cc",
+  "image": "",
+  "desc": "Кино и сериалы в вебе.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "akter",
+  "name": "Akter Black",
+  "action": "link:http://abvidaa.ru/",
+  "image": "",
+  "desc": "Платная сборка на базе Lampa.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "filmix",
+  "name": "Filmix",
+  "action": "link:http://filmix.tv/",
+  "image": "",
+  "desc": "Кинотеатр Filmix, нужен PRO-аккаунт.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "tvoe",
+  "name": "TVOЁ",
+  "action": "link:https://tv.tvoe.live/",
+  "image": "",
+  "desc": "Онлайн-кинотеатр, 7 дней бесплатно, далее подписка.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "reelo",
+  "name": "Reelo",
+  "action": "link:http://msx.reelo.ru/msx/app",
+  "image": "",
+  "desc": "Кинотеатр Reelo в оболочке MSX.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "deeplex",
+  "name": "DEEPLEX",
+  "action": "link:http://smart.deeplex.cc/",
+  "image": "",
+  "desc": "Платное приложение для онлайн-просмотра.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "imboom",
+  "name": "IMPIRE BOOM",
+  "action": "link:http://web.imboom.ru/",
+  "image": "",
+  "desc": "Онлайн-просмотр и торренты (нужен торрент-сервер).",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "kinoboom",
+  "name": "KINOBOOM",
+  "action": "link:http://kb-team.club/msx/enter.php?welcome",
+  "image": "",
+  "desc": "Точка входа KinoBoom: MSX, DRM-Play и веб-приложение.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "tvboom",
+  "name": "TVBoom",
+  "action": "link:http://msx.tvboom.vip/msx/in.php",
+  "image": "",
+  "desc": "Онлайн ТВ и медиатека, тест 24 часа.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "tutkino",
+  "name": "Tutkino",
+  "action": "link:http://web.tutkino.fun/",
+  "image": "",
+  "desc": "Платное приложение для онлайн-просмотра.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "tutkino-lite",
+  "name": "Tutkino Lite",
+  "action": "link:http://lite.tutkino.fun/",
+  "image": "",
+  "desc": "Облегчённая версия Tutkino.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "tutkino-msx",
+  "name": "Tutkino MSX",
+  "action": "link:http://msx.tutkino.fun/msx/?ch=enter",
+  "image": "",
+  "desc": "Версия Tutkino в оболочке MSX.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "x-smart-tv",
+  "name": "X-SMART TV",
+  "action": "link:http://app.xsmart.tv",
+  "image": "",
+  "desc": "Приложение для просмотра видеоконтента.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "shara",
+  "name": "SHARA-CLUB",
+  "action": "link:https://sh.qqtv.in",
+  "image": "",
+  "desc": "ТВ, фильмы и сериалы в одном аккаунте, бесплатный тест 3 часа.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "kinopub",
+  "name": "KinoPUB",
+  "action": "link:https://kpms.cc/bootstrap.html",
+  "image": "",
+  "desc": "Клиент Kino.pub (нужна подписка kino.pub).",
+  "folders": [
+   "movie"
+  ],
+  "badge": "KinoPub",
+  "note": ""
+ },
+ {
+  "id": "kinopub-msx",
+  "name": "KinoPUB (MSX)",
+  "action": "menu:https://kp-msx.onrender.com/msx/menu?id={ID}",
+  "image": "",
+  "desc": "Открытый клиент Kino.pub в оболочке MSX; нужна подписка kino.pub.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "moovies",
+  "name": "Moovies",
+  "action": "menu:request:interaction:init@http://moovies.fun/index.html",
+  "image": "",
+  "desc": "Портал Moovies в оболочке MSX.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "kion",
+  "name": "KION",
+  "action": "link:https://kion.ru/EPG/smarttvlg/index.html",
+  "image": "",
+  "desc": "Кинотеатр KION (МТС), подписка.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "okko",
+  "name": "OKKO",
+  "action": "link:http://lge.okko.tv",
+  "image": "",
+  "desc": "Кинотеатр Okko для LG, подписка.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "webos",
+  "name": "Кинопоиск (WebOS)",
+  "action": "link:https://smarttv-app.ott.yandex.ru/",
+  "image": "",
+  "desc": "Кинопоиск в веб-версии для Smart TV.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "lamp-she",
+  "name": "Lamp!she",
+  "action": "link:https://web.lampishe.cc/",
+  "image": "",
+  "desc": "Мод для Android/Google TV; в MSX может работать некорректно.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "kinopub-sdnsl",
+  "name": "Kinopub sdnSL",
+  "action": "link:https://cdnservices.link",
+  "image": "",
+  "desc": "Веб-точка входа Kinopub (cdnservices.link).",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "kinoboom-enter",
+  "name": "KinoBoom (enter)",
+  "action": "execute:info:extended:http://kb-team.club/msx/enter.php",
+  "image": "",
+  "desc": "Расширенная info-карточка KinoBoom.",
+  "folders": [
+   "movie"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "ott-play",
+  "name": "OTT-play",
+  "action": "link:http://ott-play.com/f/",
+  "image": "",
+  "desc": "Универсальный IPTV-плеер. Заблокирован в РФ.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "ott-foss",
+  "name": "OTT-play FOSS",
+  "action": "link:http://ottp.eu.org/f/",
+  "image": "",
+  "desc": "Свободная сборка OTT-play: без nagware и аналитики.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "FOSS",
+  "note": ""
+ },
+ {
+  "id": "drm-play",
+  "name": "DRM-play",
+  "action": "link:http://drm-play.com",
+  "image": "",
+  "desc": "Мод OTT-play: m3u/m3u8, stalker-порталы, медиатека, архив передач.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "drm-ott",
+  "name": "DRM-play (ott)",
+  "action": "link:http://ott.drm-play.com",
+  "image": "",
+  "desc": "Зеркало DRM-play.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "icva",
+  "name": "ICVA",
+  "action": "link:http://icva.mx/",
+  "image": "",
+  "desc": "IPTV-плеер от разработчиков Lampa: свои плейлисты.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "ottplayer",
+  "name": "OTTplayer",
+  "action": "link:http://widget.ottplayer.tv",
+  "image": "",
+  "desc": "Бесплатный IPTV-плеер для разных устройств.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "oneplayer",
+  "name": "Oneplayer",
+  "action": "link:http://webos.oneplayer.me",
+  "image": "",
+  "desc": "IPTV-плеер для webOS.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "ipstream",
+  "name": "Ipstream",
+  "action": "link:https://pl.ipstr.im",
+  "image": "",
+  "desc": "IPTV-плеер Ipstream.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "ss-iptv",
+  "name": "SS-IPTV",
+  "action": "link:http://app.ss-iptv.com/",
+  "image": "",
+  "desc": "Плеер SS-IPTV.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "peers-tv",
+  "name": "Peers.TV",
+  "action": "link:http://smarttv.peers.tv/operatv/1.2.0/index.html",
+  "image": "",
+  "desc": "Телеканалы Peers.TV.",
+  "folders": [
+   "iptv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "kur",
+  "name": "KÜR IPTV",
+  "action": "content:https://kraycik.github.io/msx/start.json",
+  "image": "",
+  "desc": "Стартовая страница KÜR IPTV (портал в MSX).",
+  "folders": [
+   "iptv",
+   "start"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "soundcloud",
+  "name": "SoundCloud MSX",
+  "action": "menu:user:http://sc.msx.benzac.de/msx/service.php",
+  "image": "",
+  "desc": "Официальный сервис SoundCloud для MSX (MSX 0.1.97+).",
+  "folders": [
+   "music"
+  ],
+  "badge": "SC",
+  "note": ""
+ },
+ {
+  "id": "twitch",
+  "name": "Twitch MSX",
+  "action": "menu:request:interaction:init@https://ttv.msx.benzac.de/interaction",
+  "image": "",
+  "desc": "Официальный сервис Twitch для MSX (MSX 0.1.110+).",
+  "folders": [
+   "music"
+  ],
+  "badge": "Twitch",
+  "note": ""
+ },
+ {
+  "id": "radioplayer",
+  "name": "Radio Player",
+  "action": "link:https://tv.radioplayer.de/HiSense/",
+  "image": "",
+  "desc": "Веб-версия Radio Player для Smart TV.",
+  "folders": [
+   "music"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "mytuner-radio",
+  "name": "myTuner Radio",
+  "action": "link:https://devices.mytuner.mobi/",
+  "image": "",
+  "desc": "Радио myTuner для ТВ.",
+  "folders": [
+   "music"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "youtube",
+  "name": "YouTube",
+  "action": "link:https://www.youtube.com/tv#/",
+  "image": "",
+  "desc": "YouTube TV — официальный интерфейс для телевизоров.",
+  "folders": [
+   "music"
+  ],
+  "badge": "Web",
+  "note": ""
+ },
+ {
+  "id": "ytkids",
+  "name": "YouTube Kids",
+  "action": "link:https://www.youtube.com/tv/kids",
+  "image": "",
+  "desc": "YouTube Kids для телевизоров.",
+  "folders": [
+   "music"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "vk",
+  "name": "VK Video",
+  "action": "panel:https://wals09.github.io/msx/vkvideo/vk_template.json",
+  "image": "",
+  "desc": "VK Видео в оболочке MSX.",
+  "folders": [
+   "music"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "item",
+  "name": "Песни нашего времени",
+  "action": "panel:https://wals09.github.io/msx/pesni_nashego_leta/pesni_nashego_leta.json",
+  "image": "",
+  "desc": "Музыкальный сборник (песни).",
+  "folders": [
+   "music"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "80",
+  "name": "Дискотека 80-х",
+  "action": "content:https://raw.githubusercontent.com/wals09/prog/main/avtoradio/diskoteka_80.json",
+  "image": "",
+  "desc": "Клипы 80-х из подборки wals09.",
+  "folders": [
+   "music"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "rutube",
+  "name": "RUTUBE",
+  "action": "link:https://rutube.ru/tv-release/rutube.server-22.0.0/webos/",
+  "image": "",
+  "desc": "Проверка: открывает RUTUBE (используйте как тест внешних ссылок).",
+  "folders": [
+   "tv",
+   "info"
+  ],
+  "badge": "RU",
+  "note": ""
+ },
+ {
+  "id": "item-2",
+  "name": "Смотрим",
+  "action": "link:https://tv.smotrim.ru",
+  "image": "",
+  "desc": "Смотрим (ВГТРК) для телевизоров.",
+  "folders": [
+   "tv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "item-3",
+  "name": "Яндекс Видео",
+  "action": "link:https://yandex.ru/video/tvapp/?ui=tvapp",
+  "image": "",
+  "desc": "Яндекс Видео для ТВ.",
+  "folders": [
+   "tv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "tiktok",
+  "name": "TikTok TV",
+  "action": "link:https://tv.tiktok.com/webos",
+  "image": "",
+  "desc": "TikTok для webOS.",
+  "folders": [
+   "tv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "item-4",
+  "name": "Мультики",
+  "action": "content:https://wals09.github.io/msx/welcome.json",
+  "image": "",
+  "desc": "Подборка мультфильмов и детских каналов.",
+  "folders": [
+   "tv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "relax",
+  "name": "RELAX",
+  "action": "content:https://wals09.github.io/msx/bonus/relax.json",
+  "image": "",
+  "desc": "Релакс-плейлисты: природа, музыка, аквариумы.",
+  "folders": [
+   "tv"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "wals-msx",
+  "name": "WALS MSX",
+  "action": "content:https://wals09.github.io/msx/start.json",
+  "image": "",
+  "desc": "Большой каталог wals09: приложения, IPTV, темы, мультики.",
+  "folders": [
+   "start"
+  ],
+  "badge": "Каталог",
+  "note": ""
+ },
+ {
+  "id": "tvru",
+  "name": "TVRU",
+  "action": "content:https://tvru.github.io/msx/menu.json",
+  "image": "",
+  "desc": "Каталог TVRU: приложения для ТВ с описаниями.",
+  "folders": [
+   "start"
+  ],
+  "badge": "Каталог",
+  "note": ""
+ },
+ {
+  "id": "dstore",
+  "name": "Dstore",
+  "action": "content:http://msx.lh1.in/msx/content.json",
+  "image": "",
+  "desc": "Магазин приложений Dstore (msx.lh1.in).",
+  "folders": [
+   "start"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "ccua",
+  "name": "MSX CC UA",
+  "action": "content:http://msx.cc.ua/msx/start.json",
+  "image": "",
+  "desc": "Портал MSX CC UA: Lampa, ZONA, VoKino, IPTV и др.",
+  "folders": [
+   "start"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "no-name",
+  "name": "NoName Portal",
+  "action": "content:http://msx.nnmtv.pw/msx/start.json",
+  "image": "",
+  "desc": "Портал NoName: приложения, плееры, настройки MSX.",
+  "folders": [
+   "start"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "no-name-menu",
+  "name": "NoName (menu)",
+  "action": "content:http://msx.nnmtv.pw/msx/menu.json",
+  "image": "",
+  "desc": "Каталог NoName напрямую (без start.json).",
+  "folders": [
+   "start"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "alter",
+  "name": "AlterSTORE",
+  "action": "content:https://wals09.github.io/msx/alterstore/alterstore.json",
+  "image": "",
+  "desc": "Магазин стартовых страниц wals09 (WALS, TVRU, MSXPlayer, NoName).",
+  "folders": [
+   "start"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "launcher",
+  "name": "Launcher MSX",
+  "action": "link:https://launcher.msx.benzac.de",
+  "image": "",
+  "desc": "Официальный Launcher MSX: хранит список стартовых параметров.",
+  "folders": [
+   "start"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "forkplayer",
+  "name": "ForkPlayer Browser",
+  "action": "link:http://browser.appfxml.com/",
+  "image": "",
+  "desc": "Браузер FXML/ForkPlayer: fxml-сайты, m3u, видео.",
+  "folders": [
+   "start",
+   "fxml"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "appfxml",
+  "name": "APPFXML STORE",
+  "action": "content:request:interaction:my@http://msx.appfxml.com/msx/appfxmlstore.html",
+  "image": "",
+  "desc": "Магазин приложений APPFXML (FXML).",
+  "folders": [
+   "start",
+   "fxml"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "gdrive",
+  "name": "Google Drive MSX",
+  "action": "menu:request:interaction:init@https://gd.msx.benzac.de/interaction",
+  "image": "",
+  "desc": "Доступ к файлам Google Drive (MSX 0.1.130+).",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "onedrive-msx",
+  "name": "OneDrive MSX",
+  "action": "menu:request:interaction:init@https://od.msx.benzac.de/interaction",
+  "image": "",
+  "desc": "Доступ к файлам OneDrive (MSX 0.1.130+).",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "dropbox",
+  "name": "Dropbox MSX",
+  "action": "menu:request:interaction:init@https://db.msx.benzac.de/interaction",
+  "image": "",
+  "desc": "Доступ к файлам Dropbox (MSX 0.1.130+).",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "node-browser",
+  "name": "Node Browser MSX",
+  "action": "menu:request:interaction:init@https://nb.msx.benzac.de/interaction",
+  "image": "",
+  "desc": "Просмотр файлов на локальном Node.js-сервере.",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "tmdb",
+  "name": "TMDb MSX",
+  "action": "menu:https://tmdb.msx.benzac.de/msx/service.php",
+  "image": "",
+  "desc": "Каталог фильмов TMDb (официальный пример MSX).",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "yt-feeds",
+  "name": "YT Channel Feeds MSX",
+  "action": "menu:https://yt.msx.benzac.de/services/content.php?id={ID}",
+  "image": "",
+  "desc": "Ленты YouTube-каналов, свой список каналов на yt.msx.benzac.de.",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "euronews",
+  "name": "Euronews MSX",
+  "action": "menu:https://en.msx.benzac.de/msx/service.php?id={ID}",
+  "image": "",
+  "desc": "Новости Euronews через MRSS-фиды.",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "picsum",
+  "name": "Lorem Picsum MSX",
+  "action": "menu:user:https://lp.msx.benzac.de/msx/service.php",
+  "image": "",
+  "desc": "Демо MSX с фотографиями Lorem Picsum.",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "rbtv",
+  "name": "RBTV MSX",
+  "action": "menu:request:interaction:init@https://rbtv.msx.benzac.de/index.html",
+  "image": "",
+  "desc": "Медиатека Rocket Beans TV (открытый исходный код).",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "stremio",
+  "name": "Stremio Web",
+  "action": "content:https://bartche.github.io/msx/data/content.json",
+  "image": "",
+  "desc": "Открывает tv.strem.io в MSX; нужен Stremio-сервис.",
+  "folders": [
+   "web"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "forkplayer-su",
+  "name": "ForkPlayer (su)",
+  "action": "link:http://browser.appinfo.su/",
+  "image": "",
+  "desc": "Зеркало ForkPlayer.",
+  "folders": [
+   "fxml"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "msx",
+  "name": "Телеграм-чат MSX",
+  "action": "menu:http://nnmtv.pw/msx/tg.json",
+  "image": "",
+  "desc": "Ссылка на чат MSX (t.me/MSX_appstore).",
+  "folders": [
+   "other"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "msx-2",
+  "name": "Инфо MSX",
+  "action": "menu:https://msx.benzac.de/info/data/guide/menu.json",
+  "image": "",
+  "desc": "Официальный справочник по JSON-структурам и действиям MSX.",
+  "folders": [
+   "other",
+   "info"
+  ],
+  "badge": "",
+  "note": ""
+ },
+ {
+  "id": "github",
+  "name": "GitHub tvSA",
+  "action": "link:https://github.com/sekant242/tvSA",
+  "image": "",
+  "desc": "Исходники этой страницы и Lampa-плагинов.",
+  "folders": [
+   "other"
+  ],
+  "badge": "Git",
+  "note": ""
+ },
+ {
+  "id": "msxplayer",
+  "name": "MSXPlayer V4",
+  "action": "menu:request:interaction:json:eyJoYW5kbGVySWQiOiJzdG9yZSIsInJlcXVlc3QiOiJtZW51In0=@http://v4.msxplayer.ru/plugins/interactions/msxplayer/index.html",
+  "image": "",
+  "desc": "Лаунчер-магазин MSXPlayer V4 (может не работать на старых ТВ).",
+  "folders": [
+   "start"
+  ],
+  "badge": "",
+  "note": ""
+ }
+]

@@ -1,0 +1,10 @@
+{
+ "name": "tvSA · Стартовая страница",
+ "version": "1.0.0",
+ "parameter": "menu:{PREFIX}{SERVER}/msx/menu.json",
+ "note": "Media Station X 0.1.156 или новее.",
+ "launcher": {
+  "image": "https://sekant242.github.io/tvSA/msx/assets/hero.jpg",
+  "color": "#101418"
+ }
+}

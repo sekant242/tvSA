@@ -121,6 +121,16 @@
   - Настройки: показывать описания, открывать сразу «Установленные», проверить, что установлено.
 - **Установка**: [https://sekant242.github.io/tvSA/ladd/store.js](https://sekant242.github.io/tvSA/ladd/store.js)
 
+## Media Station X
+В репозитории также есть отдельная стартовая страница для **Media Station X**: каталог приложений, фильмов, IPTV, музыки и веб-сервисов с русскими описаниями и обложками.
+
+- [Открыть веб-предпросмотр MSX](https://sekant242.github.io/tvSA/msx/)
+- [Инструкция по подключению и настройке](https://github.com/sekant242/tvSA/blob/main/msx/README.md)
+- [Стартовый JSON](https://sekant242.github.io/tvSA/msx/start.json)
+- [Запустить в браузере MSX](https://msx.benzac.de?start=menu:https://sekant242.github.io/tvSA/msx/menu.json&welcome=none)
+
+Для установки в приложении MSX укажите `sekant242.github.io/tvSA` в настройке стартового параметра и включите HTTPS (значок замка). Страница MSX независима от плагинов Lampa в каталоге `ladd/`.
+
 ## Установка
 Скопируйте ссылки выше в раздел «Плагины» приложения Lampa или используйте менеджер плагинов.
 
