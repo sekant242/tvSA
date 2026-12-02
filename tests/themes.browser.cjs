@@ -29,6 +29,14 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
     await page.goto(base);
     await page.waitForFunction(() => window.RadicalThemes && RadicalThemes.getThemeMeta('nes').getState().visible);
     await settled(page);
+    // Native Select is mounted even before it has ever been opened. Its
+    // wrapper is display:block; only the body flag/panel position changes.
+    assert.equal(await page.locator('.selectbox').count(), 1);
+    assert.deepEqual(await page.evaluate(() => ({
+      display: getComputedStyle(fixture.selectRoot).display,
+      opened: Lampa.Select.opened(),
+      offscreen: fixture.selectRoot.querySelector('.selectbox__content').getBoundingClientRect().left >= innerWidth
+    })), { display: 'block', opened: false, offscreen: true });
     await shot(page, 'nes-desktop');
     assert.equal((await state(page)).column, 0);
     await page.keyboard.press('ArrowRight'); await settled(page);
@@ -60,10 +68,28 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
     await shot(page, 'nes-gallery');
     await page.keyboard.press('Escape'); await settled(page);
     await page.evaluate(() => RadicalThemes.openQuick());
+    await page.waitForFunction(() => Lampa.Select.opened() && !RadicalThemes.getThemeMeta('nes').getState().visible);
+    assert.equal(await page.evaluate(() => Lampa.Controller.enabled().name), 'select');
     await page.locator('.selectbox button').first().click();
-    await page.waitForFunction(() => RadicalThemes.current() === 'default');
+    await page.waitForFunction(() => RadicalThemes.current() === 'default' && !Lampa.Select.opened());
     assert.notEqual(await page.evaluate(() => Lampa.Controller.enabled().name), 'radical_themes_nes');
-    await page.evaluate(() => RadicalThemes.apply('nes', true)); await settled(page);
+    assert.equal(await page.locator('.selectbox').count(), 1, 'closing Select retains its shell');
+
+    // The reported path: select a theme in the gallery, then return to the
+    // catalog. Exercise the actual UI, not a direct apply() shortcut.
+    await page.evaluate(() => RadicalThemes.openGallery());
+    await page.locator('.rt-skin-card').first().click();
+    await page.waitForFunction(() => RadicalThemes.current() === 'nes');
+    assert.equal((await state(page)).visible, false);
+    assert.ok(await page.evaluate(() => fixture.records.notices.some(text => text.includes('Назад'))));
+    await page.keyboard.press('Escape'); await settled(page);
+    assert.equal(await page.locator('.selectbox').count(), 1);
+    await page.evaluate(() => RadicalThemes.openQuick());
+    await page.waitForFunction(() => Lampa.Select.opened() && !RadicalThemes.getThemeMeta('nes').getState().visible);
+    await page.locator('.selectbox button').nth(1).click();
+    await settled(page);
+    assert.equal(await page.evaluate(() => Lampa.Select.opened()), false);
+    assert.equal(await page.locator('.selectbox').count(), 1);
 
     const selectedId = await page.evaluate(() => {
       const s = RadicalThemes.getThemeMeta('nes').getState();
@@ -110,6 +136,6 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
     assert.equal((await state(phone)).row, 1);
     assert.equal(await phone.evaluate(() => fixture.records.opened.length), 1, 'a swipe must not open another film');
     assert.deepEqual(errors, []);
-    console.log('Browser checks passed: keyboard, fall/strike, native page/back/menu, gallery/reset, grid resize, trusted touch/swipe; no page errors.');
+    console.log('Browser checks passed: persistent native Select, gallery selection/back, quick selection/reset, keyboard, fall/strike, native page/back/menu, grid resize, trusted touch/swipe; no page errors.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });
