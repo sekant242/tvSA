@@ -96,8 +96,8 @@ test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
 
 test('registry, saved selection, duplicate-load guard and default opt-in', t => {
   const h = setup(t, { saved: 'default' });
-  assert.deepEqual(Array.from(h.api.list()), ['nes']);
-  assert.equal(h.api.version, '4.2.0');
+  assert.deepEqual(Array.from(h.api.list()), ['nes', 'tv']);
+  assert.equal(h.api.version, '4.3.0');
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
   h.api.apply('nes', true);
@@ -332,9 +332,9 @@ test('gallery offers the NES preview and standard reset; saved choice does not c
   const h = setup(t);
   h.api.openGallery(); await h.flush();
   assert.equal(h.state().visible, false);
-  assert.equal(h.w.document.querySelectorAll('.rt-skin-card').length, 2);
+  assert.equal(h.w.document.querySelectorAll('.rt-skin-card').length, 3);
   assert.ok(h.w.document.querySelector('.rt-skin-preview__hero').style.backgroundImage.includes('data:image/png'));
-  h.w.document.querySelectorAll('.rt-skin-card')[1].click();
+  h.w.document.querySelectorAll('.rt-skin-card')[2].click();
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.querySelectorAll('.rt-skin-card--active').length, 1);
 });
@@ -666,4 +666,115 @@ test('a direct tap returns from native header to NES, but never through an open 
   assert.equal(h.state().interactive, true);
   assert.equal(h.fixture.records.opened.length, 1);
   assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+});
+
+// ---------------------------------------------------------------------------
+// Телевизор: фильмы как каналы на экране пузатого GoldStar
+// ---------------------------------------------------------------------------
+
+test('tv embeds the room art and the preview from ladd/assets', () => {
+  const bg = source.match(/var TV_BG_DATA = 'data:image\/jpeg;base64,([^']+)'/);
+  assert.ok(bg);
+  assert.deepEqual(Buffer.from(bg[1], 'base64'), fs.readFileSync(path.join(__dirname, '../ladd/assets/tv-bg.jpg')));
+  const pv = source.match(/var TV_PREVIEW_DATA = 'data:image\/jpeg;base64,([^']+)'/);
+  assert.ok(pv);
+  assert.deepEqual(Buffer.from(pv[1], 'base64'), fs.readFileSync(path.join(__dirname, '../ladd/assets/tv-preview.jpg')));
+});
+
+test('tv channels: films flip like channels, the row is the channel number', async t => {
+  const h = setup(t, { saved: 'tv' });
+  await h.flush();
+  const tv = () => JSON.parse(JSON.stringify(h.api.getThemeMeta('tv').getState()));
+  let s = tv();
+  assert.equal(s.channel, '01');
+  assert.equal(s.column, 0);
+  assert.equal(s.visible, true);
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_tv');
+  h.fixture.trigger('right');
+  s = tv();
+  assert.equal(s.column, 1);
+  assert.equal(s.switches, 1);
+  assert.equal(s.osd, true);
+  assert.equal(s.switching, true);
+  h.advance(400);
+  assert.equal(tv().switching, false);
+  h.fixture.trigger('left');
+  h.fixture.trigger('left');
+  assert.equal(tv().column, 9, 'the dial wraps around the row');
+  h.fixture.trigger('down');
+  s = tv();
+  assert.equal(s.row, 1);
+  assert.equal(s.channel, '02');
+  h.fixture.trigger('up');
+  assert.equal(tv().row, 0);
+  h.fixture.trigger('up');
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'head');
+  assert.equal(h.errors.length, 0);
+});
+
+test('tv osd times out and returns on the next flip', async t => {
+  const h = setup(t, { saved: 'tv' });
+  await h.flush();
+  assert.equal(h.api.getThemeMeta('tv').getState().osd, true);
+  h.advance(3500);
+  assert.equal(h.api.getThemeMeta('tv').getState().osd, false);
+  h.fixture.trigger('right');
+  assert.equal(h.api.getThemeMeta('tv').getState().osd, true);
+  assert.equal(h.errors.length, 0);
+});
+
+test('tv prefers the film backdrop and falls back to the poster', async t => {
+  const h = setup(t, { saved: 'tv' });
+  await h.flush();
+  const cards = h.fixture.root.querySelectorAll('.card');
+  const poster = cards[0].querySelector('.card__img').src;
+  assert.equal(h.api.getThemeMeta('tv').getState().backdrop, poster);
+  cards[0].card_data.backdrop_path = '/x.jpg';
+  h.fixture.trigger('right');
+  h.fixture.trigger('left');
+  assert.equal(h.api.getThemeMeta('tv').getState().backdrop, 'https://image.tmdb.org/t/p/w1280/x.jpg');
+  assert.equal(h.errors.length, 0);
+});
+
+test('tv auto-channel flips films after a minute of idle', async t => {
+  const h = setup(t, { saved: 'tv' });
+  await h.flush();
+  h.fixture.store.radical_tv_auto = 'true';
+  const before = h.api.getThemeMeta('tv').getState().switches;
+  h.advance(46000);
+  const s = h.api.getThemeMeta('tv').getState();
+  assert.ok(s.switches > before);
+  assert.equal(s.column, 1);
+  assert.equal(h.errors.length, 0);
+});
+
+test('tv opens the film natively and Back leaves to Lampa', async t => {
+  const h = setup(t, { saved: 'tv', openFilms: false });
+  await h.flush();
+  h.fixture.trigger('enter');
+  assert.equal(h.fixture.records.opened.length, 1);
+  h.advance(200);
+  h.fixture.trigger('back');
+  await h.flush();
+  assert.equal(h.fixture.records.backward, 1);
+  assert.equal(h.errors.length, 0);
+});
+
+test('tv renders with and without the kinescope effects', async t => {
+  const h = setup(t, { saved: 'tv' });
+  await h.flush();
+  h.fixture.store.radical_tv_effects = 'false';
+  h.fixture.trigger('right');
+  assert.equal(h.api.getThemeMeta('tv').getState().switching, false, 'no noise burst without effects');
+  h.advance(400);
+  assert.equal(h.errors.length, 0);
+});
+
+test('gallery lists the tv card with its own preview art', async t => {
+  const h = setup(t, { saved: 'default' });
+  h.api.openGallery();
+  await h.flush();
+  const pv = h.w.document.querySelectorAll('.rt-skin-preview--tv');
+  assert.equal(pv.length, 1);
+  assert.ok(pv[0].querySelector('.rt-skin-preview__hero').style.backgroundImage.includes('data:image/jpeg'));
 });
