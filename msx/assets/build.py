@@ -318,17 +318,15 @@ def page_info():
         'радио и веб-сервисов, собранный в одну сетку. Всего разделов: {ncat}, '
         'записей: {n}.{br}{br}'
         '{col:msx-white}Как подключить{col}{br}'
-        '1. Настройки → Стартовый параметр → Настроить.{br}'
-        '2. Введите {col:msx-yellow}sekant242.github.io/tvSA{col} и включите замок (HTTPS).{br}'
-        '3. Или короткий код (ниже) — если стартовый параметр менять не хочется.{br}'
-        '4. В браузере: ссылка «Ссылка для браузера» ниже.{br}{br}'
+        'В настройках откройте Стартовый параметр → Настроить и введите короткий код ниже. '
+        'Путь с символом / на пульте набирать не нужно.{br}'
+        'В браузере: ссылка «Ссылка для браузера» ниже.{br}{br}'
         '{col:msx-white}Ссылка для браузера{col}{br}'
         '{col:msx-blue}https://msx.benzac.de?start=menu:{base}/menu.json{col}{br}{br}'
         '{col:msx-white}Короткий код{col}{br}'
-        '{col:msx-yellow}id:igd:xaofr0{col} — ссылка is.gd на эту страницу (сервис ID igd, '
-        'версия MSX 0.1.97+).{br}'
-        'Ввод принимает только цифры и строчные латинские буквы, заглавные — через дефис '
-        '({col:msx-yellow}tvSA{col} → {col:msx-yellow}t-v-s-a{col}).{br}{br}'
+        '{col:msx-yellow}id:vgd:jasvxm{col} — v.gd (нужна MSX 0.1.97+).{br}'
+        'Если v.gd недоступен, попробуйте {col:msx-yellow}id:trl:29vhkrzy{col} (TinyURL).{br}'
+        'Ввод короткого кода не требует символа /; только цифры, строчные буквы и двоеточия.{br}{br}'
         '{col:msx-white}Источники каталога{col}{br}'
         'wals09.github.io/msx, tvru.github.io, msx.benzac.de (официальные сервисы), '
         'kraycik.github.io, msx.nnmtv.pw, msx.lh1.in, msx.cc.ua.{br}'
@@ -474,10 +472,9 @@ def preview():
         <h2>Как подключить страницу</h2>
         <ol>
           <li>Настройки → <b>Стартовый параметр</b> → <b>Настроить</b>.</li>
-          <li>Введите <code>sekant242.github.io/tvSA</code> и включите <b>замок</b> (HTTPS).</li>
-          <li>Либо короткий код: <code>id:igd:xaofr0</code> — ссылка is.gd на эту страницу
-              (сервис <code>igd</code>, MSX 0.1.97+). Ввод принимает только <code>0-9</code>
-              и <code>a-z</code>; заглавные — через дефис.</li>
+          <li>Введите короткий код <code>id:vgd:jasvxm</code> (v.gd, MSX 0.1.97+).
+              Символ <code>/</code> на пульте вводить не нужно. Если v.gd недоступен,
+              попробуйте <code>id:trl:29vhkrzy</code> (TinyURL).</li>
           <li>В браузере: <a href="https://msx.benzac.de?start=menu:{base}/menu.json" target="_blank" rel="noopener">
               msx.benzac.de?start=menu:{base}/menu.json</a>.</li>
         </ol>
