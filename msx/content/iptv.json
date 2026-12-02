@@ -1,0 +1,378 @@
+{
+ "name": "tvSA",
+ "version": "1.0.0",
+ "type": "list",
+ "compress": true,
+ "preload": "next",
+ "captionUnderlay": 1,
+ "transparent": 1,
+ "extension": "{col:msx-white-soft}{ico:msx-white-soft:event} {now:date:dd.mm.yyyy}{tb}{ico:msx-white-soft:access-time} {now:time:hh:mm}",
+ "underlay": {
+  "action": "interaction:load:https://sekant242.github.io/tvSA/msx/plugin/backdrop.html?slides=https://sekant242.github.io/tvSA/msx/assets/slides.json",
+  "data": {
+   "backdrop": "auto"
+  },
+  "items": [
+   {
+    "type": "space",
+    "round": false,
+    "layout": "0,4,12,2",
+    "offset": "-1,0.2,2,-0.5",
+    "color": "msx-black-soft"
+   },
+   {
+    "id": "text",
+    "type": "space",
+    "layout": "1,4,10,2",
+    "headline": "",
+    "text": ""
+   }
+  ]
+ },
+ "template": {
+  "type": "default",
+  "layout": "0,0,2,2",
+  "area": "0,1,16,4",
+  "color": "msx-glass",
+  "imageFiller": "cover"
+ },
+ "items": [
+  {
+   "id": "lampa-uspeh",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-uspeh.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Lampa UspehTV",
+        "text": "Lampa-сборка с бесплатным IPTV-провайдером (регистрация в Telegram)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-uspeh.jpg",
+        "headline": "Lampa UspehTV"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://uspeh.sbs"
+  },
+  {
+   "id": "ott-play",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/ott-play.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "OTT-play",
+        "text": "Универсальный IPTV-плеер. Заблокирован в РФ."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/ott-play.jpg",
+        "headline": "OTT-play"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://ott-play.com/f/"
+  },
+  {
+   "id": "ott-foss",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/ott-foss.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "OTT-play FOSS",
+        "text": "Свободная сборка OTT-play: без nagware и аналитики."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/ott-foss.jpg",
+        "headline": "OTT-play FOSS"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://ottp.eu.org/f/",
+   "badge": "FOSS"
+  },
+  {
+   "id": "drm-play",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/drm-play.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "DRM-play",
+        "text": "Мод OTT-play: m3u/m3u8, stalker-порталы, медиатека, архив передач."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/drm-play.jpg",
+        "headline": "DRM-play"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://drm-play.com"
+  },
+  {
+   "id": "drm-ott",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/drm-ott.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "DRM-play (ott)",
+        "text": "Зеркало DRM-play."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/drm-ott.jpg",
+        "headline": "DRM-play (ott)"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://ott.drm-play.com"
+  },
+  {
+   "id": "icva",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/icva.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "ICVA",
+        "text": "IPTV-плеер от разработчиков Lampa: свои плейлисты."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/icva.jpg",
+        "headline": "ICVA"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://icva.mx/"
+  },
+  {
+   "id": "ottplayer",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/ottplayer.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "OTTplayer",
+        "text": "Бесплатный IPTV-плеер для разных устройств."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/ottplayer.jpg",
+        "headline": "OTTplayer"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://widget.ottplayer.tv"
+  },
+  {
+   "id": "oneplayer",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/oneplayer.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Oneplayer",
+        "text": "IPTV-плеер для webOS."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/oneplayer.jpg",
+        "headline": "Oneplayer"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://webos.oneplayer.me"
+  },
+  {
+   "id": "ipstream",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/ipstream.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Ipstream",
+        "text": "IPTV-плеер Ipstream."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/ipstream.jpg",
+        "headline": "Ipstream"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:https://pl.ipstr.im"
+  },
+  {
+   "id": "ss-iptv",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/ss-iptv.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "SS-IPTV",
+        "text": "Плеер SS-IPTV."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/ss-iptv.jpg",
+        "headline": "SS-IPTV"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://app.ss-iptv.com/"
+  },
+  {
+   "id": "peers-tv",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/peers-tv.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Peers.TV",
+        "text": "Телеканалы Peers.TV."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/peers-tv.jpg",
+        "headline": "Peers.TV"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://smarttv.peers.tv/operatv/1.2.0/index.html"
+  },
+  {
+   "id": "kur",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/kur.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "KÜR IPTV",
+        "text": "Стартовая страница KÜR IPTV (портал в MSX)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kur.jpg",
+        "headline": "KÜR IPTV"
+       }
+      }
+     ]
+    }
+   },
+   "action": "content:https://kraycik.github.io/msx/start.json"
+  }
+ ]
+}

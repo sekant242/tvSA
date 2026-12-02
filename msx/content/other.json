@@ -1,0 +1,126 @@
+{
+ "name": "tvSA",
+ "version": "1.0.0",
+ "type": "list",
+ "compress": true,
+ "preload": "next",
+ "captionUnderlay": 1,
+ "transparent": 1,
+ "extension": "{col:msx-white-soft}{ico:msx-white-soft:event} {now:date:dd.mm.yyyy}{tb}{ico:msx-white-soft:access-time} {now:time:hh:mm}",
+ "underlay": {
+  "action": "interaction:load:https://sekant242.github.io/tvSA/msx/plugin/backdrop.html?slides=https://sekant242.github.io/tvSA/msx/assets/slides.json",
+  "data": {
+   "backdrop": "auto"
+  },
+  "items": [
+   {
+    "type": "space",
+    "round": false,
+    "layout": "0,4,12,2",
+    "offset": "-1,0.2,2,-0.5",
+    "color": "msx-black-soft"
+   },
+   {
+    "id": "text",
+    "type": "space",
+    "layout": "1,4,10,2",
+    "headline": "",
+    "text": ""
+   }
+  ]
+ },
+ "template": {
+  "type": "default",
+  "layout": "0,0,2,2",
+  "area": "0,1,16,4",
+  "color": "msx-glass",
+  "imageFiller": "cover"
+ },
+ "items": [
+  {
+   "id": "msx",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/msx.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Телеграм-чат MSX",
+        "text": "Ссылка на чат MSX (t.me/MSX_appstore)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/msx.jpg",
+        "headline": "Телеграм-чат MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:http://nnmtv.pw/msx/tg.json"
+  },
+  {
+   "id": "msx-2",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/msx-2.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Инфо MSX",
+        "text": "Официальный справочник по JSON-структурам и действиям MSX."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/msx-2.jpg",
+        "headline": "Инфо MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:https://msx.benzac.de/info/data/guide/menu.json"
+  },
+  {
+   "id": "github",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/github.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "GitHub tvSA",
+        "text": "Исходники этой страницы и Lampa-плагинов."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/github.jpg",
+        "headline": "GitHub tvSA"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:https://github.com/sekant242/tvSA",
+   "badge": "Git"
+  }
+ ]
+}

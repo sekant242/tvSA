@@ -1,0 +1,273 @@
+{
+ "name": "tvSA",
+ "version": "1.0.0",
+ "type": "list",
+ "compress": true,
+ "preload": "next",
+ "captionUnderlay": 1,
+ "transparent": 1,
+ "extension": "{col:msx-white-soft}{ico:msx-white-soft:event} {now:date:dd.mm.yyyy}{tb}{ico:msx-white-soft:access-time} {now:time:hh:mm}",
+ "underlay": {
+  "action": "interaction:load:https://sekant242.github.io/tvSA/msx/plugin/backdrop.html?slides=https://sekant242.github.io/tvSA/msx/assets/slides.json",
+  "data": {
+   "backdrop": "auto"
+  },
+  "items": [
+   {
+    "type": "space",
+    "round": false,
+    "layout": "0,4,12,2",
+    "offset": "-1,0.2,2,-0.5",
+    "color": "msx-black-soft"
+   },
+   {
+    "id": "text",
+    "type": "space",
+    "layout": "1,4,10,2",
+    "headline": "",
+    "text": ""
+   }
+  ]
+ },
+ "template": {
+  "type": "default",
+  "layout": "0,0,2,2",
+  "area": "0,1,16,4",
+  "color": "msx-glass",
+  "imageFiller": "cover"
+ },
+ "items": [
+  {
+   "id": "lampa",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "LAMPA",
+        "text": "Онлайн-кинотеатр с торрент-поиском и плагинами. Фильмы, сериалы, ТВ. Для торрентов нужен TorrServe."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa.jpg",
+        "headline": "LAMPA"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:https://lampa.mx",
+   "badge": "Кино · Lampa"
+  },
+  {
+   "id": "lampa-land",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-land.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Lampa Land",
+        "text": "Ещё одна сборка Lampa с готовыми источниками."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-land.jpg",
+        "headline": "Lampa Land"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://lampa.land",
+   "badge": "Lampa"
+  },
+  {
+   "id": "lampa-unc",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-unc.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Lampa UnCensored",
+        "text": "Модификация Lampa без рекламы, с предустановленными плагинами."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-unc.jpg",
+        "headline": "Lampa UnCensored"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://bylampa.online",
+   "badge": "Кино · Lampa"
+  },
+  {
+   "id": "lampa-noname",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-noname.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Lampa noName",
+        "text": "Сборка Lampa из портала NoName."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-noname.jpg",
+        "headline": "Lampa noName"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://lam.nnmtv.pw/",
+   "badge": "Lampa"
+  },
+  {
+   "id": "lampa-lite",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-lite.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Lampa lite noName",
+        "text": "Облегчённая сборка Lampa для слабых телевизоров."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-lite.jpg",
+        "headline": "Lampa lite noName"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://lite.nnmtv.pw/",
+   "badge": "Lampa"
+  },
+  {
+   "id": "lampa-skaz",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-skaz.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Lampa by Skaz",
+        "text": "Сборка Lampa с магазином плагинов."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-skaz.jpg",
+        "headline": "Lampa by Skaz"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://lampa.byskaz.ru",
+   "badge": "Lampa"
+  },
+  {
+   "id": "lampa-uspeh",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-uspeh.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Lampa UspehTV",
+        "text": "Lampa-сборка с бесплатным IPTV-провайдером (регистрация в Telegram)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-uspeh.jpg",
+        "headline": "Lampa UspehTV"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://uspeh.sbs",
+   "badge": "Lampa"
+  },
+  {
+   "id": "prisma-tv",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/prisma-tv.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Prisma TV",
+        "text": "Мод Lampa с готовыми источниками; часть источников по подписке."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/prisma-tv.jpg",
+        "headline": "Prisma TV"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:https://prisma.ws/",
+   "badge": "Кино · Lampa"
+  }
+ ]
+}

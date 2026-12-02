@@ -1,0 +1,321 @@
+{
+ "name": "tvSA",
+ "version": "1.0.0",
+ "type": "list",
+ "compress": true,
+ "preload": "next",
+ "captionUnderlay": 1,
+ "transparent": 1,
+ "extension": "{col:msx-white-soft}{ico:msx-white-soft:event} {now:date:dd.mm.yyyy}{tb}{ico:msx-white-soft:access-time} {now:time:hh:mm}",
+ "underlay": {
+  "action": "interaction:load:https://sekant242.github.io/tvSA/msx/plugin/backdrop.html?slides=https://sekant242.github.io/tvSA/msx/assets/slides.json",
+  "data": {
+   "backdrop": "auto"
+  },
+  "items": [
+   {
+    "type": "space",
+    "round": false,
+    "layout": "0,4,12,2",
+    "offset": "-1,0.2,2,-0.5",
+    "color": "msx-black-soft"
+   },
+   {
+    "id": "text",
+    "type": "space",
+    "layout": "1,4,10,2",
+    "headline": "",
+    "text": ""
+   }
+  ]
+ },
+ "template": {
+  "type": "default",
+  "layout": "0,0,2,2",
+  "area": "0,1,16,4",
+  "color": "msx-glass",
+  "imageFiller": "cover"
+ },
+ "items": [
+  {
+   "id": "gdrive",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/gdrive.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Google Drive MSX",
+        "text": "Доступ к файлам Google Drive (MSX 0.1.130+)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/gdrive.jpg",
+        "headline": "Google Drive MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:request:interaction:init@https://gd.msx.benzac.de/interaction"
+  },
+  {
+   "id": "onedrive-msx",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/onedrive-msx.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "OneDrive MSX",
+        "text": "Доступ к файлам OneDrive (MSX 0.1.130+)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/onedrive-msx.jpg",
+        "headline": "OneDrive MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:request:interaction:init@https://od.msx.benzac.de/interaction"
+  },
+  {
+   "id": "dropbox",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/dropbox.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Dropbox MSX",
+        "text": "Доступ к файлам Dropbox (MSX 0.1.130+)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/dropbox.jpg",
+        "headline": "Dropbox MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:request:interaction:init@https://db.msx.benzac.de/interaction"
+  },
+  {
+   "id": "node-browser",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/node-browser.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Node Browser MSX",
+        "text": "Просмотр файлов на локальном Node.js-сервере."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/node-browser.jpg",
+        "headline": "Node Browser MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:request:interaction:init@https://nb.msx.benzac.de/interaction"
+  },
+  {
+   "id": "tmdb",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/tmdb.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "TMDb MSX",
+        "text": "Каталог фильмов TMDb (официальный пример MSX)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tmdb.jpg",
+        "headline": "TMDb MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:https://tmdb.msx.benzac.de/msx/service.php"
+  },
+  {
+   "id": "yt-feeds",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/yt-feeds.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "YT Channel Feeds MSX",
+        "text": "Ленты YouTube-каналов, свой список каналов на yt.msx.benzac.de."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/yt-feeds.jpg",
+        "headline": "YT Channel Feeds MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:https://yt.msx.benzac.de/services/content.php?id={ID}"
+  },
+  {
+   "id": "euronews",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/euronews.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Euronews MSX",
+        "text": "Новости Euronews через MRSS-фиды."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/euronews.jpg",
+        "headline": "Euronews MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:https://en.msx.benzac.de/msx/service.php?id={ID}"
+  },
+  {
+   "id": "picsum",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/picsum.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Lorem Picsum MSX",
+        "text": "Демо MSX с фотографиями Lorem Picsum."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/picsum.jpg",
+        "headline": "Lorem Picsum MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:user:https://lp.msx.benzac.de/msx/service.php"
+  },
+  {
+   "id": "rbtv",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/rbtv.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "RBTV MSX",
+        "text": "Медиатека Rocket Beans TV (открытый исходный код)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/rbtv.jpg",
+        "headline": "RBTV MSX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "menu:request:interaction:init@https://rbtv.msx.benzac.de/index.html"
+  },
+  {
+   "id": "stremio",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/stremio.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Stremio Web",
+        "text": "Открывает tv.strem.io в MSX; нужен Stremio-сервис."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/stremio.jpg",
+        "headline": "Stremio Web"
+       }
+      }
+     ]
+    }
+   },
+   "action": "content:https://bartche.github.io/msx/data/content.json"
+  }
+ ]
+}

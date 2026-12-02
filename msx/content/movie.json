@@ -1,0 +1,1033 @@
+{
+ "name": "tvSA",
+ "version": "1.0.0",
+ "type": "list",
+ "compress": true,
+ "preload": "next",
+ "captionUnderlay": 1,
+ "transparent": 1,
+ "extension": "{col:msx-white-soft}{ico:msx-white-soft:event} {now:date:dd.mm.yyyy}{tb}{ico:msx-white-soft:access-time} {now:time:hh:mm}",
+ "underlay": {
+  "action": "interaction:load:https://sekant242.github.io/tvSA/msx/plugin/backdrop.html?slides=https://sekant242.github.io/tvSA/msx/assets/slides.json",
+  "data": {
+   "backdrop": "auto"
+  },
+  "items": [
+   {
+    "type": "space",
+    "round": false,
+    "layout": "0,4,12,2",
+    "offset": "-1,0.2,2,-0.5",
+    "color": "msx-black-soft"
+   },
+   {
+    "id": "text",
+    "type": "space",
+    "layout": "1,4,10,2",
+    "headline": "",
+    "text": ""
+   }
+  ]
+ },
+ "pages": [
+  {
+   "headline": "Фильмы и сериалы {txt:msx-white-soft:(27)}",
+   "items": [
+    {
+     "id": "atodo",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/atodo.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "ATODO",
+          "text": "Портал в оболочке MSX: фильмы, сериалы, аниме, торренты."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/atodo.jpg",
+          "headline": "ATODO"
+         }
+        }
+       ]
+      }
+     },
+     "action": "menu:request:interaction:menu@http://atodo.fun/fun.html"
+    },
+    {
+     "id": "atodo-web",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/atodo-web.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "ATODO web",
+          "text": "Веб-версия ATODO."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/atodo-web.jpg",
+          "headline": "ATODO web"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://msx.atodo.fun/"
+    },
+    {
+     "id": "vokino",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/vokino.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "VoKINO",
+          "text": "Онлайн-кинотеатр и торренты; торренты бесплатно (нужен торрент-сервер)."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/vokino.jpg",
+          "headline": "VoKINO"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://web.vokino.pro/"
+    },
+    {
+     "id": "zona",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/zona.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "ZONA MSX",
+          "text": "Онлайн-просмотр без настройки; на телевизорах 2018 года и новее."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/zona.jpg",
+          "headline": "ZONA MSX"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://msx.zona.ms"
+    },
+    {
+     "id": "netfix",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/netfix.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "NetFix",
+          "text": "Кино и сериалы в вебе."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/netfix.jpg",
+          "headline": "NetFix"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://netfix.cc"
+    },
+    {
+     "id": "akter",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/akter.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Akter Black",
+          "text": "Платная сборка на базе Lampa."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/akter.jpg",
+          "headline": "Akter Black"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://abvidaa.ru/"
+    },
+    {
+     "id": "filmix",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/filmix.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Filmix",
+          "text": "Кинотеатр Filmix, нужен PRO-аккаунт."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/filmix.jpg",
+          "headline": "Filmix"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://filmix.tv/"
+    },
+    {
+     "id": "tvoe",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/tvoe.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "TVOЁ",
+          "text": "Онлайн-кинотеатр, 7 дней бесплатно, далее подписка."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tvoe.jpg",
+          "headline": "TVOЁ"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://tv.tvoe.live/"
+    },
+    {
+     "id": "reelo",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/reelo.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Reelo",
+          "text": "Кинотеатр Reelo в оболочке MSX."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/reelo.jpg",
+          "headline": "Reelo"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://msx.reelo.ru/msx/app"
+    },
+    {
+     "id": "deeplex",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/deeplex.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "DEEPLEX",
+          "text": "Платное приложение для онлайн-просмотра."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/deeplex.jpg",
+          "headline": "DEEPLEX"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://smart.deeplex.cc/"
+    },
+    {
+     "id": "imboom",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/imboom.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "IMPIRE BOOM",
+          "text": "Онлайн-просмотр и торренты (нужен торрент-сервер)."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/imboom.jpg",
+          "headline": "IMPIRE BOOM"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://web.imboom.ru/"
+    },
+    {
+     "id": "kinoboom",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinoboom.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "KINOBOOM",
+          "text": "Точка входа KinoBoom: MSX, DRM-Play и веб-приложение."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinoboom.jpg",
+          "headline": "KINOBOOM"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://kb-team.club/msx/enter.php?welcome"
+    },
+    {
+     "id": "tvboom",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/tvboom.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "TVBoom",
+          "text": "Онлайн ТВ и медиатека, тест 24 часа."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tvboom.jpg",
+          "headline": "TVBoom"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://msx.tvboom.vip/msx/in.php"
+    },
+    {
+     "id": "tutkino",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Tutkino",
+          "text": "Платное приложение для онлайн-просмотра."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino.jpg",
+          "headline": "Tutkino"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://web.tutkino.fun/"
+    },
+    {
+     "id": "tutkino-lite",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino-lite.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Tutkino Lite",
+          "text": "Облегчённая версия Tutkino."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino-lite.jpg",
+          "headline": "Tutkino Lite"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://lite.tutkino.fun/"
+    },
+    {
+     "id": "tutkino-msx",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino-msx.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Tutkino MSX",
+          "text": "Версия Tutkino в оболочке MSX."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino-msx.jpg",
+          "headline": "Tutkino MSX"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://msx.tutkino.fun/msx/?ch=enter"
+    },
+    {
+     "id": "x-smart-tv",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/x-smart-tv.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "X-SMART TV",
+          "text": "Приложение для просмотра видеоконтента."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/x-smart-tv.jpg",
+          "headline": "X-SMART TV"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://app.xsmart.tv"
+    },
+    {
+     "id": "shara",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/shara.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "SHARA-CLUB",
+          "text": "ТВ, фильмы и сериалы в одном аккаунте, бесплатный тест 3 часа."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/shara.jpg",
+          "headline": "SHARA-CLUB"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://sh.qqtv.in"
+    },
+    {
+     "id": "kinopub",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "KinoPUB",
+          "text": "Клиент Kino.pub (нужна подписка kino.pub)."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub.jpg",
+          "headline": "KinoPUB"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://kpms.cc/bootstrap.html",
+     "badge": "KinoPub"
+    },
+    {
+     "id": "kinopub-msx",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub-msx.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "KinoPUB (MSX)",
+          "text": "Открытый клиент Kino.pub в оболочке MSX; нужна подписка kino.pub."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub-msx.jpg",
+          "headline": "KinoPUB (MSX)"
+         }
+        }
+       ]
+      }
+     },
+     "action": "menu:https://kp-msx.onrender.com/msx/menu?id={ID}"
+    },
+    {
+     "id": "moovies",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/moovies.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Moovies",
+          "text": "Портал Moovies в оболочке MSX."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/moovies.jpg",
+          "headline": "Moovies"
+         }
+        }
+       ]
+      }
+     },
+     "action": "menu:request:interaction:init@http://moovies.fun/index.html"
+    },
+    {
+     "id": "kion",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/kion.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "KION",
+          "text": "Кинотеатр KION (МТС), подписка."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kion.jpg",
+          "headline": "KION"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://kion.ru/EPG/smarttvlg/index.html"
+    },
+    {
+     "id": "okko",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/okko.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "OKKO",
+          "text": "Кинотеатр Okko для LG, подписка."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/okko.jpg",
+          "headline": "OKKO"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://lge.okko.tv"
+    },
+    {
+     "id": "webos",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/webos.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Кинопоиск (WebOS)",
+          "text": "Кинопоиск в веб-версии для Smart TV."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/webos.jpg",
+          "headline": "Кинопоиск (WebOS)"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://smarttv-app.ott.yandex.ru/"
+    },
+    {
+     "id": "lamp-she",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lamp-she.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Lamp!she",
+          "text": "Мод для Android/Google TV; в MSX может работать некорректно."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lamp-she.jpg",
+          "headline": "Lamp!she"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://web.lampishe.cc/"
+    },
+    {
+     "id": "kinopub-sdnsl",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub-sdnsl.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Kinopub sdnSL",
+          "text": "Веб-точка входа Kinopub (cdnservices.link)."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub-sdnsl.jpg",
+          "headline": "Kinopub sdnSL"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://cdnservices.link"
+    },
+    {
+     "id": "kinoboom-enter",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinoboom-enter.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "KinoBoom (enter)",
+          "text": "Расширенная info-карточка KinoBoom."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinoboom-enter.jpg",
+          "headline": "KinoBoom (enter)"
+         }
+        }
+       ]
+      }
+     },
+     "action": "execute:info:extended:http://kb-team.club/msx/enter.php"
+    }
+   ]
+  },
+  {
+   "headline": "Lampa и сборки {txt:msx-white-soft:(8)}",
+   "items": [
+    {
+     "id": "lampa",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "LAMPA",
+          "text": "Онлайн-кинотеатр с торрент-поиском и плагинами. Фильмы, сериалы, ТВ. Для торрентов нужен TorrServe."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa.jpg",
+          "headline": "LAMPA"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://lampa.mx",
+     "badge": "Кино · Lampa"
+    },
+    {
+     "id": "lampa-land",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-land.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Lampa Land",
+          "text": "Ещё одна сборка Lampa с готовыми источниками."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-land.jpg",
+          "headline": "Lampa Land"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://lampa.land",
+     "badge": "Lampa"
+    },
+    {
+     "id": "lampa-unc",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-unc.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Lampa UnCensored",
+          "text": "Модификация Lampa без рекламы, с предустановленными плагинами."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-unc.jpg",
+          "headline": "Lampa UnCensored"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://bylampa.online",
+     "badge": "Кино · Lampa"
+    },
+    {
+     "id": "lampa-noname",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-noname.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Lampa noName",
+          "text": "Сборка Lampa из портала NoName."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-noname.jpg",
+          "headline": "Lampa noName"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://lam.nnmtv.pw/",
+     "badge": "Lampa"
+    },
+    {
+     "id": "lampa-lite",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-lite.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Lampa lite noName",
+          "text": "Облегчённая сборка Lampa для слабых телевизоров."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-lite.jpg",
+          "headline": "Lampa lite noName"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://lite.nnmtv.pw/",
+     "badge": "Lampa"
+    },
+    {
+     "id": "lampa-skaz",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-skaz.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Lampa by Skaz",
+          "text": "Сборка Lampa с магазином плагинов."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-skaz.jpg",
+          "headline": "Lampa by Skaz"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://lampa.byskaz.ru",
+     "badge": "Lampa"
+    },
+    {
+     "id": "lampa-uspeh",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-uspeh.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Lampa UspehTV",
+          "text": "Lampa-сборка с бесплатным IPTV-провайдером (регистрация в Telegram)."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-uspeh.jpg",
+          "headline": "Lampa UspehTV"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:http://uspeh.sbs",
+     "badge": "Lampa"
+    },
+    {
+     "id": "prisma-tv",
+     "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/prisma-tv.jpg",
+     "imageFiller": "cover",
+     "selection": {
+      "important": true,
+      "action": "data",
+      "data": {
+       "actions": [
+        {
+         "action": "update:content:underlay:text",
+         "data": {
+          "headline": "Prisma TV",
+          "text": "Мод Lampa с готовыми источниками; часть источников по подписке."
+         }
+        },
+        {
+         "action": "interaction:commit",
+         "data": {
+          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/prisma-tv.jpg",
+          "headline": "Prisma TV"
+         }
+        }
+       ]
+      }
+     },
+     "action": "link:https://prisma.ws/",
+     "badge": "Кино · Lampa"
+    }
+   ]
+  }
+ ]
+}

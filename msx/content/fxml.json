@@ -1,0 +1,125 @@
+{
+ "name": "tvSA",
+ "version": "1.0.0",
+ "type": "list",
+ "compress": true,
+ "preload": "next",
+ "captionUnderlay": 1,
+ "transparent": 1,
+ "extension": "{col:msx-white-soft}{ico:msx-white-soft:event} {now:date:dd.mm.yyyy}{tb}{ico:msx-white-soft:access-time} {now:time:hh:mm}",
+ "underlay": {
+  "action": "interaction:load:https://sekant242.github.io/tvSA/msx/plugin/backdrop.html?slides=https://sekant242.github.io/tvSA/msx/assets/slides.json",
+  "data": {
+   "backdrop": "auto"
+  },
+  "items": [
+   {
+    "type": "space",
+    "round": false,
+    "layout": "0,4,12,2",
+    "offset": "-1,0.2,2,-0.5",
+    "color": "msx-black-soft"
+   },
+   {
+    "id": "text",
+    "type": "space",
+    "layout": "1,4,10,2",
+    "headline": "",
+    "text": ""
+   }
+  ]
+ },
+ "template": {
+  "type": "default",
+  "layout": "0,0,2,2",
+  "area": "0,1,16,4",
+  "color": "msx-glass",
+  "imageFiller": "cover"
+ },
+ "items": [
+  {
+   "id": "forkplayer",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/forkplayer.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "ForkPlayer Browser",
+        "text": "Браузер FXML/ForkPlayer: fxml-сайты, m3u, видео."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/forkplayer.jpg",
+        "headline": "ForkPlayer Browser"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://browser.appfxml.com/"
+  },
+  {
+   "id": "appfxml",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/appfxml.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "APPFXML STORE",
+        "text": "Магазин приложений APPFXML (FXML)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/appfxml.jpg",
+        "headline": "APPFXML STORE"
+       }
+      }
+     ]
+    }
+   },
+   "action": "content:request:interaction:my@http://msx.appfxml.com/msx/appfxmlstore.html"
+  },
+  {
+   "id": "forkplayer-su",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/forkplayer-su.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "ForkPlayer (su)",
+        "text": "Зеркало ForkPlayer."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/forkplayer-su.jpg",
+        "headline": "ForkPlayer (su)"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:http://browser.appinfo.su/"
+  }
+ ]
+}

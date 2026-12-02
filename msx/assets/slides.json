@@ -1,0 +1,75 @@
+{
+ "type": "slideshow",
+ "slides": [
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/cfT29Im5VDvjE0RpyKOSdCKZal7.jpg",
+   "headline": "Тёмный рыцарь",
+   "year": "2008"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/dyJvKsNs2KP8qQnAXbRwDjblViy.jpg",
+   "headline": "Унесённые призраками",
+   "year": "2001"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/ctiw6FZK4N36LmkjSklWEbuvlq9.jpg",
+   "headline": "Властелин колец: Возвращение короля",
+   "year": "2003"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/amZavErrjrdgDwhsIdpWxHNenIx.jpg",
+   "headline": "Зелёная миля",
+   "year": "1999"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/tsRy63Mu5cu8etL1X7ZLyf7UP1M.jpg",
+   "headline": "Во все тяжкие",
+   "year": "2008"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/rBOnrVlck7BIlGeWVlzYiZeg4l2.jpg",
+   "headline": "Фрирен, провожающая в последний путь",
+   "year": "2023"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/2oZklIzUbvZXXzIFzv7Hi68d6xf.jpg",
+   "headline": "Джанго освобождённый",
+   "year": "2012"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/hofnlIyF6bePkgQOpcuRWLvzf15.jpg",
+   "headline": "Коралина в стране кошмаров",
+   "year": "2009"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/9svsJni0pNROt53QBEj9JqZMuEK.jpg",
+   "headline": "Гарри Поттер и Орден Феникса",
+   "year": "2007"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/66Kn4XWhkuPkJxOJyPEx4U2CUfN.jpg",
+   "headline": "Форрест Гамп",
+   "year": "1994"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/pQBjQCtldmru3EhWVH83qKfnvPL.jpg",
+   "headline": "Человек-бензопила. Фильм: История Резе",
+   "year": "2025"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/t2KFGH07Al4XuIZLHRlF1Hj9IJB.jpg",
+   "headline": "Аватар: Семь убежищ",
+   "year": "2026"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/9hawX1f0AMDA1ApygiHqb2qrmSf.jpg",
+   "headline": "Остров забвения",
+   "year": "2026"
+  },
+  {
+   "image": "https://image.tmdb.org/t/p/w1280/vcZ3UUVmFNk90DBSrTBlTKCdbbE.jpg",
+   "headline": "Обрезка розовых кустов",
+   "year": "2026"
+  }
+ ]
+}

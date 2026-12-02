@@ -1,0 +1,210 @@
+{
+ "name": "tvSA",
+ "version": "1.0.0",
+ "type": "list",
+ "compress": true,
+ "preload": "next",
+ "captionUnderlay": 1,
+ "transparent": 1,
+ "extension": "{col:msx-white-soft}{ico:msx-white-soft:event} {now:date:dd.mm.yyyy}{tb}{ico:msx-white-soft:access-time} {now:time:hh:mm}",
+ "underlay": {
+  "action": "interaction:load:https://sekant242.github.io/tvSA/msx/plugin/backdrop.html?slides=https://sekant242.github.io/tvSA/msx/assets/slides.json",
+  "data": {
+   "backdrop": "auto"
+  },
+  "items": [
+   {
+    "type": "space",
+    "round": false,
+    "layout": "0,4,12,2",
+    "offset": "-1,0.2,2,-0.5",
+    "color": "msx-black-soft"
+   },
+   {
+    "id": "text",
+    "type": "space",
+    "layout": "1,4,10,2",
+    "headline": "",
+    "text": ""
+   }
+  ]
+ },
+ "template": {
+  "type": "default",
+  "layout": "0,0,2,2",
+  "area": "0,1,16,4",
+  "color": "msx-glass",
+  "imageFiller": "cover"
+ },
+ "items": [
+  {
+   "id": "rutube",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/rutube.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "RUTUBE",
+        "text": "Проверка: открывает RUTUBE (используйте как тест внешних ссылок)."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/rutube.jpg",
+        "headline": "RUTUBE"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:https://rutube.ru/tv-release/rutube.server-22.0.0/webos/",
+   "badge": "RU"
+  },
+  {
+   "id": "item-2",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-2.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Смотрим",
+        "text": "Смотрим (ВГТРК) для телевизоров."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-2.jpg",
+        "headline": "Смотрим"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:https://tv.smotrim.ru"
+  },
+  {
+   "id": "item-3",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-3.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Яндекс Видео",
+        "text": "Яндекс Видео для ТВ."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-3.jpg",
+        "headline": "Яндекс Видео"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:https://yandex.ru/video/tvapp/?ui=tvapp"
+  },
+  {
+   "id": "tiktok",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/tiktok.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "TikTok TV",
+        "text": "TikTok для webOS."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tiktok.jpg",
+        "headline": "TikTok TV"
+       }
+      }
+     ]
+    }
+   },
+   "action": "link:https://tv.tiktok.com/webos"
+  },
+  {
+   "id": "item-4",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-4.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "Мультики",
+        "text": "Подборка мультфильмов и детских каналов."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-4.jpg",
+        "headline": "Мультики"
+       }
+      }
+     ]
+    }
+   },
+   "action": "content:https://wals09.github.io/msx/welcome.json"
+  },
+  {
+   "id": "relax",
+   "image": "https://sekant242.github.io/tvSA/msx/assets/tiles/relax.jpg",
+   "imageFiller": "cover",
+   "selection": {
+    "important": true,
+    "action": "data",
+    "data": {
+     "actions": [
+      {
+       "action": "update:content:underlay:text",
+       "data": {
+        "headline": "RELAX",
+        "text": "Релакс-плейлисты: природа, музыка, аквариумы."
+       }
+      },
+      {
+       "action": "interaction:commit",
+       "data": {
+        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/relax.jpg",
+        "headline": "RELAX"
+       }
+      }
+     ]
+    }
+   },
+   "action": "content:https://wals09.github.io/msx/bonus/relax.json"
+  }
+ ]
+}
