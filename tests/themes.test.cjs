@@ -1,0 +1,421 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const acorn = require('acorn');
+const { JSDOM } = require('jsdom');
+const createFixture = require('./lampa-fixture.js');
+const source = fs.readFileSync(path.join(__dirname, '../ladd/themes.js'), 'utf8');
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+function setup(t, options = {}) {
+  const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', {
+    url: 'https://lampa.test/', runScripts: 'outside-only', pretendToBeVisual: true
+  });
+  const w = dom.window;
+  w.innerWidth = 1280; w.innerHeight = 720;
+  let time = 0, nextFrame = 0, maxPending = 0;
+  const frames = new Map(), errors = [];
+  w.console = { log() {}, info() {}, warn() {}, error(...args) { errors.push(args); } };
+  w.requestAnimationFrame = callback => {
+    const id = ++nextFrame; frames.set(id, callback);
+    maxPending = Math.max(maxPending, frames.size); return id;
+  };
+  w.cancelAnimationFrame = id => frames.delete(id);
+  const contexts = [];
+  w.HTMLCanvasElement.prototype.getContext = function () {
+    if (options.noCanvas) return null;
+    if (!this.testContext) {
+      this.testContext = {
+        draws: 0, save() {}, restore() {}, setTransform() {}, translate() {}, scale() {},
+        fillRect() {}, beginPath() {}, rect() {}, clip() {},
+        drawImage() { this.draws++; }
+      };
+      contexts.push(this.testContext);
+    }
+    return this.testContext;
+  };
+  w.HTMLCanvasElement.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: w.innerWidth, height: w.innerHeight });
+  w.Image = class {
+    set src(value) {
+      this._src = value; this.complete = !!value;
+      this.naturalWidth = value && !options.imagesFail ? 240 : 0;
+      this.naturalHeight = value && !options.imagesFail ? 160 : 0;
+    }
+    get src() { return this._src; }
+  };
+  const fixture = createFixture(w, { test: true, saved: 'nes', ...options });
+  w.eval(source);
+  const api = w.RadicalThemes;
+  const state = () => JSON.parse(JSON.stringify(api.getThemeMeta('nes').getState()));
+  function step(ms = 16) {
+    time += ms;
+    const next = [...frames.values()]; frames.clear();
+    for (const callback of next) callback(time);
+  }
+  function advance(ms) { for (let elapsed = 0; elapsed < ms; elapsed += 16) step(); }
+  async function flush() { await delay(65); step(); }
+  function touch(type, x, y) {
+    const e = new w.Event(type, { cancelable: true });
+    e.touches = type === 'touchstart' ? [{ clientX: x, clientY: y }] : [];
+    e.changedTouches = [{ clientX: x, clientY: y }];
+    canvas().dispatchEvent(e); return e;
+  }
+  const canvas = () => w.document.getElementById('rt-stage-canvas');
+  t.after(() => { api.reset(true); w.close(); });
+  step();
+  return { w, api, fixture, state, step, advance, flush, touch, canvas, frames, contexts, errors, maxPending: () => maxPending };
+}
+
+test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
+  acorn.parse(source, { ecmaVersion: 5 });
+  const match = source.match(/var SPRITE_DATA = 'data:image\/png;base64,([^']+)'/);
+  assert.ok(match);
+  const image = Buffer.from(match[1], 'base64');
+  assert.deepEqual(image, fs.readFileSync(path.join(__dirname, '../ladd/assets/nes-character.png')));
+  assert.equal(image.readUInt32BE(16), 240); assert.equal(image.readUInt32BE(20), 160);
+  assert.equal(image[25], 6, 'RGBA alpha must be retained');
+});
+
+test('registry, saved selection, duplicate-load guard and default opt-in', t => {
+  const h = setup(t, { saved: 'default' });
+  assert.deepEqual(Array.from(h.api.list()), ['nes']);
+  assert.equal(h.api.version, '4.1.0');
+  assert.equal(h.api.current(), 'default');
+  assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
+  h.api.apply('nes', true);
+  assert.equal(h.fixture.store.radical_theme, 'nes');
+  assert.equal(h.w.localStorage.getItem('lampa_radical_theme_active'), 'nes');
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+  const count = h.w.Lampa.SettingsApi.params.length;
+  h.w.eval(source);
+  assert.equal(h.w.Lampa.SettingsApi.params.length, count);
+  assert.equal(h.w.document.querySelectorAll('#rt-stage-canvas').length, 1);
+});
+
+test('right/left run, down falls with acceleration, up jumps', async t => {
+  const h = setup(t);
+  await h.flush();
+  const start = h.state();
+  h.fixture.trigger('right');
+  assert.equal(h.state().column, 1); assert.equal(h.state().motion, 'run');
+  assert.equal(h.fixture.root.querySelectorAll('.card.focus').length, 1);
+  h.advance(80); assert.ok(h.state().x > start.x && h.state().x < start.x + 172);
+  h.advance(500); assert.equal(h.state().motion, 'idle');
+  h.fixture.trigger('down');
+  assert.equal(h.state().row, 1); assert.equal(h.state().motion, 'fall');
+  assert.equal(h.fixture.root.querySelectorAll('.card.focus').length, 1);
+  h.advance(96); const first = h.state().y - start.y;
+  h.advance(96); const second = h.state().y - start.y - first;
+  assert.ok(first > 0 && second > first, 'fall is gravity-driven, not a row teleport');
+  h.advance(500); const bottom = h.state().y;
+  h.fixture.trigger('up'); assert.equal(h.state().motion, 'jump');
+  h.advance(80); assert.ok(h.state().y < bottom);
+  h.advance(600); assert.equal(h.state().y, start.y);
+  h.fixture.trigger('left'); h.advance(500); assert.equal(h.state().column, 0);
+  assert.ok(h.fixture.records.nativeRows.includes(1), 'native row scroll/pagination was notified');
+  assert.equal(h.errors.length, 0);
+});
+
+test('unequal row lengths clamp and remember the requested column; rapid input stays finite', t => {
+  const h = setup(t, { counts: [8, 2, 8] });
+  for (let i = 0; i < 6; i++) h.fixture.trigger('right');
+  assert.equal(h.state().column, 6);
+  h.fixture.trigger('down'); assert.equal(h.state().column, 1);
+  h.fixture.trigger('down'); assert.equal(h.state().column, 6);
+  h.fixture.trigger('down'); assert.equal(h.state().row, 2);
+  for (let i = 0; i < 25; i++) h.fixture.trigger('right');
+  assert.equal(h.state().column, 7);
+  h.advance(800);
+  assert.equal(h.state().motion, 'idle');
+  assert.ok(Number.isFinite(h.state().x) && Number.isFinite(h.state().y));
+});
+
+test('OK performs a single strike, coin and native activation, then returns to the same card', async t => {
+  const h = setup(t);
+  h.fixture.trigger('right'); h.advance(500);
+  const selected = h.state().title;
+  h.fixture.trigger('enter');
+  assert.equal(h.state().motion, 'strike');
+  for (let i = 0; i < 10; i++) h.fixture.trigger('enter');
+  h.fixture.trigger('right'); // Locked only while the short strike is pending.
+  h.advance(240);
+  assert.equal(h.fixture.records.opened.length, 0);
+  assert.equal(h.state().column, 1);
+  h.advance(80); assert.equal(h.state().coins, 1);
+  h.advance(400); assert.equal(h.fixture.records.opened.length, 1);
+  assert.equal(h.fixture.active().component, 'full');
+  await h.flush();
+  assert.equal(h.canvas().style.display, 'none');
+  assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
+  h.fixture.trigger('back'); await h.flush();
+  assert.equal(h.state().visible, true);
+  assert.equal(h.state().title, selected);
+  assert.equal(h.state().column, 1);
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+});
+
+test('menu/head/dialog/settings own their controls and never receive a delayed strike', async t => {
+  const h = setup(t);
+  h.fixture.trigger('left'); await h.flush();
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'menu');
+  assert.equal(h.canvas().style.display, 'none');
+  h.fixture.trigger('back'); await h.flush();
+  assert.equal(h.state().visible, true);
+  h.fixture.trigger('up'); await h.flush();
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'head');
+  assert.equal(h.state().visible, false);
+  h.fixture.trigger('down'); await h.flush();
+  for (const type of ['modal', 'settings']) {
+    h.fixture.trigger('enter'); h.advance(100);
+    h.fixture.showOverlay(type); await h.flush();
+    assert.equal(h.state().visible, false);
+    assert.equal(h.w.Lampa.Controller.enabled().name, type);
+    h.advance(1000); assert.equal(h.fixture.records.opened.length, 0);
+    h.fixture.trigger('back'); await h.flush();
+    assert.equal(h.state().visible, true);
+  }
+});
+
+test('Back and long OK cancel pending activation and dispatch only native actions', async t => {
+  const h = setup(t, { openFilms: false });
+  h.fixture.trigger('enter'); h.advance(160);
+  h.fixture.trigger('long'); h.advance(1000);
+  assert.equal(h.fixture.records.longs.length, 1); assert.equal(h.fixture.records.opened.length, 0);
+  h.fixture.trigger('enter'); h.advance(100);
+  h.fixture.trigger('back'); await h.flush(); h.advance(1000);
+  assert.equal(h.fixture.records.backward, 1); assert.equal(h.fixture.records.opened.length, 0);
+  assert.equal(h.state().visible, true, 'Back at the root must not freeze the scene');
+});
+
+test('click runs to the target before striking; touch swipes and synthetic click suppression', async t => {
+  const h = setup(t, { openFilms: false });
+  const clientX = (48 + 2 * 172 + 70) * (720 / 640), clientY = 160 * (720 / 640);
+  h.canvas().dispatchEvent(new h.w.MouseEvent('click', { clientX, clientY }));
+  assert.equal(h.state().column, 2); assert.equal(h.state().motion, 'run');
+  h.advance(100); assert.equal(h.fixture.records.opened.length, 0);
+  h.advance(1200); assert.equal(h.fixture.records.opened.length, 1);
+  await h.flush();
+  h.touch('touchstart', 500, 450); h.touch('touchend', 500, 530);
+  assert.equal(h.state().row, 1); assert.equal(h.state().motion, 'fall');
+  h.advance(700);
+  h.touch('touchstart', 600, 500); h.touch('touchend', 500, 500);
+  assert.equal(h.state().column, 3);
+  h.advance(700);
+  // Footer OK is always accessible on touch devices.
+  const x = h.w.innerWidth * 4.5 / 6, y = 704;
+  h.touch('touchstart', x, y); h.touch('touchend', x, y);
+  h.canvas().dispatchEvent(new h.w.MouseEvent('click', { clientX: x, clientY: y }));
+  h.advance(800);
+  assert.equal(h.fixture.records.opened.length, 2);
+});
+
+test('catalog cache, appended rows/cards, visibility-once, and no cross-activity leakage', async t => {
+  const h = setup(t, { counts: [4, 3] });
+  await h.flush();
+  const initial = h.api.host.collectCatalog();
+  h.advance(500);
+  assert.equal(h.api.host.collectCatalog(), initial, 'DOM is not rescanned every animation frame');
+  const body = h.fixture.rows[0].querySelector('.items-line__body');
+  const added = h.fixture.makeCard(0, 4); body.appendChild(added);
+  // Hidden by Lampa's lazy layer, not removed from the catalog.
+  h.fixture.rows[1].style.visibility = 'hidden';
+  await h.flush();
+  const next = h.api.host.collectCatalog();
+  assert.equal(next.length, 2); assert.equal(next[0].films.length, 5);
+  assert.notEqual(next, initial);
+  h.fixture.trigger('right'); h.fixture.trigger('left'); h.fixture.trigger('right');
+  const card = next[0].films[1].el;
+  assert.equal(h.fixture.records.visible.filter(el => el === card).length, 1);
+  h.w.Lampa.Activity.push({ component: 'full', title: 'Другой экран' });
+  await h.flush();
+  assert.equal(h.api.host.collectCatalog().length, 0);
+  assert.equal(h.state().visible, false);
+});
+
+test('plain grids are grouped into real rows and reflow retains the selected element', async t => {
+  const h = setup(t, { counts: [8], nativeLines: false });
+  const root = h.fixture.root;
+  const cards = Array.from(root.querySelectorAll('.card'));
+  root.innerHTML = '';
+  let columns = 4;
+  cards.forEach((card, i) => {
+    card.getBoundingClientRect = () => ({ width: 160, height: 240, left: (i % columns) * 180, top: Math.floor(i / columns) * 280 - (card.classList.contains('focus') ? 20 : 0) });
+    Object.defineProperty(card, 'offsetParent', { get: () => root });
+    Object.defineProperty(card, 'offsetTop', { get: () => Math.floor(i / columns) * 280 });
+    root.appendChild(card);
+  });
+  await h.flush();
+  assert.equal(h.api.host.collectCatalog().length, 2);
+  h.fixture.trigger('right'); h.fixture.trigger('right'); h.fixture.trigger('down');
+  h.advance(800); await h.flush(); const title = h.state().title;
+  assert.equal(h.api.host.collectCatalog().length, 2, 'focus lift must not split grid rows');
+  assert.equal(h.state().row, 1); assert.equal(h.state().column, 2);
+  columns = 2; h.w.innerWidth = 390; h.w.innerHeight = 844;
+  h.w.dispatchEvent(new h.w.Event('resize')); await h.flush();
+  assert.equal(h.api.host.collectCatalog().length, 4);
+  assert.equal(h.state().title, title); assert.equal(h.state().row, 3); assert.equal(h.state().column, 0);
+  assert.equal(h.state().x, 118); assert.equal(h.state().y, 306 + 3 * 264);
+  assert.equal(h.canvas().width, 390); assert.equal(h.canvas().height, 844);
+});
+
+test('visibilitychange stops the loop and cancels a queued opening', async t => {
+  const h = setup(t, { openFilms: false });
+  h.fixture.trigger('enter'); h.advance(100);
+  Object.defineProperty(h.w.document, 'hidden', { configurable: true, value: true });
+  h.w.document.dispatchEvent(new h.w.Event('visibilitychange'));
+  assert.equal(h.frames.size, 0); assert.equal(h.state().visible, false);
+  h.advance(2000); assert.equal(h.fixture.records.opened.length, 0);
+  Object.defineProperty(h.w.document, 'hidden', { configurable: true, value: false });
+  h.w.document.dispatchEvent(new h.w.Event('visibilitychange')); await h.flush();
+  assert.equal(h.state().visible, true); assert.equal(h.frames.size, 1);
+});
+
+test('reset/reapply cleans every scoped listener and keeps exactly one RAF loop', async t => {
+  const h = setup(t);
+  for (let i = 0; i < 8; i++) {
+    h.api.host.refresh(); h.api.host.refresh(); await h.flush();
+    h.fixture.trigger('enter'); h.advance(48);
+    h.api.reset(true);
+    assert.equal(h.frames.size, 0);
+    assert.equal(h.w.Lampa.Listener.count('activity'), 0);
+    assert.equal(h.w.Lampa.Controller.listener.count('toggle'), 0);
+    assert.notEqual(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+    assert.equal(h.w.document.body.getAttribute('data-rt-theme'), null);
+    h.api.apply('nes', true); h.step();
+    assert.equal(h.w.Lampa.Listener.count('activity'), 1);
+    assert.equal(h.w.Lampa.Controller.listener.count('toggle'), 1);
+  }
+  assert.equal(h.fixture.records.opened.length, 0);
+  assert.equal(h.maxPending(), 1, 'refresh must not fork the RAF loop');
+  assert.equal(h.w.document.querySelectorAll('#rt-stage-canvas').length, 1);
+});
+
+test('quick selector can reset to default without reviving a dead NES controller', async t => {
+  const h = setup(t);
+  h.api.openQuick(); await h.flush();
+  h.w.document.querySelector('.selectbox button').click(); await h.flush();
+  assert.equal(h.api.current(), 'default');
+  assert.notEqual(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+  assert.equal(h.frames.size, 0);
+});
+
+test('gallery offers the NES preview and standard reset; saved choice does not cover it', async t => {
+  const h = setup(t);
+  h.api.openGallery(); await h.flush();
+  assert.equal(h.state().visible, false);
+  assert.equal(h.w.document.querySelectorAll('.rt-skin-card').length, 2);
+  assert.ok(h.w.document.querySelector('.rt-skin-preview__hero').style.backgroundImage.includes('data:image/png'));
+  h.w.document.querySelectorAll('.rt-skin-card')[1].click();
+  assert.equal(h.api.current(), 'default');
+  assert.equal(h.w.document.querySelectorAll('.rt-skin-card--active').length, 1);
+});
+
+test('no Canvas or a failing renderer leaves native Lampa visible and controllable', t => {
+  const h = setup(t, { noCanvas: true });
+  assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
+  assert.notEqual(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+  assert.equal(h.frames.size, 0);
+});
+
+test('renderer exception fails open and does not schedule another frame', t => {
+  const h = setup(t);
+  h.api.register('broken', { name: 'Broken test', render() { throw new Error('fixture render failure'); } });
+  h.api.apply('broken', true); h.step();
+  assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
+  assert.equal(h.frames.size, 0);
+  assert.equal(h.errors.length, 1);
+});
+
+test('native category filters sharing content can be reached and return to the focused card', async t => {
+  const h = setup(t, { nativeLines: false, counts: [4] });
+  const filter = h.w.document.createElement('button');
+  filter.className = 'selector category-filter'; filter.textContent = 'Фильтры';
+  h.fixture.root.prepend(filter);
+  h.fixture.controllers.content.up = () => {
+    h.fixture.root.querySelectorAll('.focus').forEach(node => node.classList.remove('focus'));
+    filter.classList.add('focus');
+  };
+  h.fixture.trigger('up'); await h.flush();
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'content');
+  assert.equal(h.state().visible, false);
+  filter.classList.remove('focus');
+  const target = h.fixture.root.querySelectorAll('.card')[2];
+  target.classList.add('focus'); h.fixture.event(target, 'hover:focus');
+  await h.flush();
+  assert.equal(h.state().visible, true); assert.equal(h.state().column, 2);
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+});
+
+test('last-row Down delegates native lazy-row loading rather than trapping the catalog', async t => {
+  const h = setup(t, { counts: [3] });
+  let calls = 0;
+  const original = h.fixture.controllers.items_line.down;
+  h.fixture.controllers.items_line.down = () => {
+    calls++;
+    const line = h.w.document.createElement('section'); line.className = 'items-line';
+    line.innerHTML = '<h2 class="items-line__title">Подгруженный ряд</h2><div class="items-line__body"></div>';
+    line.lastChild.appendChild(h.fixture.makeCard(1, 0));
+    h.fixture.rows.push(line); h.fixture.root.appendChild(line);
+    original();
+  };
+  h.fixture.trigger('down'); await h.flush();
+  assert.equal(calls, 1); assert.equal(h.api.host.collectCatalog().length, 2);
+  h.fixture.trigger('down'); h.advance(800);
+  assert.equal(h.state().row, 1);
+  assert.equal(h.errors.length, 0);
+});
+
+test('native more actions are included once, and missing posters are not misidentified as more', async t => {
+  const h = setup(t, { counts: [2], openFilms: false });
+  const line = h.fixture.rows[0];
+  const heading = h.w.document.createElement('div'); heading.className = 'items-line__more selector';
+  line.prepend(heading); await h.flush();
+  assert.equal(h.api.host.collectCatalog()[0].films.length, 3);
+  const more = h.w.document.createElement('div'); more.className = 'card-more selector';
+  more.innerHTML = '<div class="card-more__title">Ещё</div>';
+  let opens = 0; more.addEventListener('hover:enter', () => opens++);
+  line.querySelector('.items-line__body').appendChild(more);
+  const missingPoster = line.querySelector('.card');
+  missingPoster.querySelector('.card__img').remove();
+  await h.flush();
+  const films = h.api.host.collectCatalog()[0].films;
+  assert.equal(films.length, 3); assert.equal(films[0].more, false); assert.equal(films[2].more, true);
+  h.fixture.trigger('right'); h.fixture.trigger('right'); h.advance(700);
+  h.fixture.trigger('enter'); h.advance(800);
+  assert.equal(opens, 1);
+});
+
+test('removed cards and an immediately opened overlay cannot receive stale activation', async t => {
+  const h = setup(t, { openFilms: false });
+  h.fixture.trigger('enter'); h.advance(160);
+  h.fixture.root.querySelector('.card').remove();
+  h.advance(1000);
+  assert.equal(h.fixture.records.opened.length, 0);
+  await h.flush();
+  h.fixture.trigger('enter'); h.advance(160);
+  const modal = h.w.document.createElement('div'); modal.className = 'modal'; h.w.document.body.appendChild(modal);
+  // No timer/observer tick before the pending strike reaches its commit guard.
+  h.advance(1000);
+  assert.equal(h.fixture.records.opened.length, 0);
+});
+
+test('sprite/poster failures retain a usable fallback cursor and native card action', t => {
+  const h = setup(t, { imagesFail: true, openFilms: false });
+  h.fixture.trigger('right'); h.advance(500);
+  h.fixture.trigger('enter'); h.advance(800);
+  assert.equal(h.fixture.records.opened.length, 1);
+  assert.equal(h.state().visible, true); assert.equal(h.errors.length, 0);
+});
+
+test('reselecting NES in quick select reacquires the real native row controller', async t => {
+  const h = setup(t);
+  h.api.openQuick(); await h.flush();
+  h.w.document.querySelectorAll('.selectbox button')[1].click(); await h.flush();
+  assert.equal(h.state().visible, true);
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+  const previous = h.fixture.records.nativeRows.length;
+  h.fixture.trigger('down'); h.advance(700);
+  assert.equal(h.state().row, 1);
+  assert.ok(h.fixture.records.nativeRows.length > previous, 'row scrolling/pagination must survive quick re-apply');
+});
