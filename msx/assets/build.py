@@ -318,14 +318,14 @@ def page_info():
         'радио и веб-сервисов, собранный в одну сетку. Всего разделов: {ncat}, '
         'записей: {n}.{br}{br}'
         '{col:msx-white}Как подключить{col}{br}'
-        'В настройках откройте Стартовый параметр → Настроить и введите короткий код ниже. '
+        'Для установки плейлиста откройте Настройки → Плейлист → Установка и введите короткий код ниже. '
         'Путь с символом / на пульте набирать не нужно.{br}'
         'В браузере: ссылка «Ссылка для браузера» ниже.{br}{br}'
         '{col:msx-white}Ссылка для браузера{col}{br}'
         '{col:msx-blue}https://msx.benzac.de?start=menu:{base}/menu.json{col}{br}{br}'
         '{col:msx-white}Короткий код{col}{br}'
-        '{col:msx-yellow}id:vgd:jasvxm{col} — v.gd (нужна MSX 0.1.97+).{br}'
-        'Если v.gd недоступен, попробуйте {col:msx-yellow}id:trl:29vhkrzy{col} (TinyURL).{br}'
+        '{col:msx-yellow}id:vgd:tvsastart{col} — код v.gd ведёт прямо на JSON стартового объекта (MSX 0.1.97+).{br}'
+        'Для установки плейлиста не используйте коды, которые ведут на HTML-страницу MSX.{br}'
         'Ввод короткого кода не требует символа /; только цифры, строчные буквы и двоеточия.{br}{br}'
         '{col:msx-white}Источники каталога{col}{br}'
         'wals09.github.io/msx, tvru.github.io, msx.benzac.de (официальные сервисы), '
@@ -471,10 +471,10 @@ def preview():
       <div class="about" id="about" style="display:none">
         <h2>Как подключить страницу</h2>
         <ol>
-          <li>Настройки → <b>Стартовый параметр</b> → <b>Настроить</b>.</li>
-          <li>Введите короткий код <code>id:vgd:jasvxm</code> (v.gd, MSX 0.1.97+).
-              Символ <code>/</code> на пульте вводить не нужно. Если v.gd недоступен,
-              попробуйте <code>id:trl:29vhkrzy</code> (TinyURL).</li>
+          <li>Настройки → <b>Плейлист</b> → <b>Установка</b> (Start Parameter → Setup).</li>
+          <li>Введите короткий код <code>id:vgd:tvsastart</code> (MSX 0.1.97+).
+              Он ведёт прямо на JSON стартового объекта, не на HTML-страницу.
+              Символ <code>/</code> на пульте вводить не нужно.</li>
           <li>В браузере: <a href="https://msx.benzac.de?start=menu:{base}/menu.json" target="_blank" rel="noopener">
               msx.benzac.de?start=menu:{base}/menu.json</a>.</li>
         </ol>
