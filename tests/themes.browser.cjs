@@ -17,7 +17,7 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
   const errors = [];
   function observe(page) { page.on('pageerror', error => errors.push(error.message)); page.setDefaultTimeout(8000); }
   const state = page => page.evaluate(() => RadicalThemes.getThemeMeta('nes').getState());
-  async function settled(page) { await page.waitForFunction(() => RadicalThemes.getThemeMeta('nes').getState().visible && RadicalThemes.getThemeMeta('nes').getState().motion === 'idle'); }
+  async function settled(page) { await page.waitForFunction(() => RadicalThemes.getThemeMeta('nes').getState().visible && RadicalThemes.getThemeMeta('nes').getState().interactive && RadicalThemes.getThemeMeta('nes').getState().motion === 'idle'); }
   async function shot(page, name) {
     if (!screenshots) return;
     fs.mkdirSync(screenshots, { recursive: true });
@@ -37,8 +37,33 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
       opened: Lampa.Select.opened(),
       offscreen: fixture.selectRoot.querySelector('.selectbox__content').getBoundingClientRect().left >= innerWidth
     })), { display: 'block', opened: false, offscreen: true });
+    const nativePoster = await page.locator('.card__view').first().evaluate(el => ({ width: el.offsetWidth, height: el.offsetHeight }));
+    const bounds = (await state(page)).card;
+    assert.ok(Math.abs(bounds.posterWidth - nativePoster.width) < 2);
+    assert.ok(Math.abs(bounds.posterHeight - nativePoster.height) < 2);
+    assert.ok(bounds.posterHeight > bounds.posterWidth, 'portrait is not replaced by a small wide thumbnail');
     await shot(page, 'nes-desktop');
     assert.equal((await state(page)).column, 0);
+
+    // Repeated edge exits must keep NES drawn, yet native controls must really
+    // be visible/clickable above it (the sidebar is a child of .wrap in Lampa).
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForFunction(() => Lampa.Controller.enabled().name === 'menu' && !RadicalThemes.getThemeMeta('nes').getState().interactive);
+      assert.equal((await state(page)).visible, true);
+      assert.equal(await page.locator('.wrap__content').evaluate(el => getComputedStyle(el).opacity), '0');
+      await shot(page, 'nes-menu');
+      await page.locator('.wrap__left button').first().click();
+      await settled(page);
+      await page.keyboard.press('ArrowUp');
+      await page.waitForFunction(() => Lampa.Controller.enabled().name === 'head' && !RadicalThemes.getThemeMeta('nes').getState().interactive);
+      assert.equal((await state(page)).visible, true);
+      assert.equal(await page.locator('.head').evaluate(el => getComputedStyle(el).opacity), '1');
+      await shot(page, 'nes-head');
+      await page.keyboard.press('ArrowDown'); await settled(page);
+      assert.equal((await state(page)).column, 0);
+      assert.equal(await page.evaluate(() => RadicalThemes.current()), 'nes');
+    }
     await page.keyboard.press('ArrowRight'); await settled(page);
     assert.equal((await state(page)).column, 1);
     const beforeFall = (await state(page)).y;
@@ -57,7 +82,8 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
     assert.equal((await state(page)).row, 1); assert.equal((await state(page)).column, 1);
 
     await page.evaluate(() => Lampa.Controller.trigger('long'));
-    await page.waitForFunction(() => !RadicalThemes.getThemeMeta('nes').getState().visible);
+    await page.waitForFunction(() => !RadicalThemes.getThemeMeta('nes').getState().interactive);
+    assert.equal((await state(page)).visible, true);
     assert.equal(await page.evaluate(() => Lampa.Controller.enabled().name), 'modal');
     await page.keyboard.press('Escape'); await settled(page);
 
@@ -68,7 +94,7 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
     await shot(page, 'nes-gallery');
     await page.keyboard.press('Escape'); await settled(page);
     await page.evaluate(() => RadicalThemes.openQuick());
-    await page.waitForFunction(() => Lampa.Select.opened() && !RadicalThemes.getThemeMeta('nes').getState().visible);
+    await page.waitForFunction(() => Lampa.Select.opened() && !RadicalThemes.getThemeMeta('nes').getState().interactive);
     assert.equal(await page.evaluate(() => Lampa.Controller.enabled().name), 'select');
     await page.locator('.selectbox button').first().click();
     await page.waitForFunction(() => RadicalThemes.current() === 'default' && !Lampa.Select.opened());
@@ -85,7 +111,7 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
     await page.keyboard.press('Escape'); await settled(page);
     assert.equal(await page.locator('.selectbox').count(), 1);
     await page.evaluate(() => RadicalThemes.openQuick());
-    await page.waitForFunction(() => Lampa.Select.opened() && !RadicalThemes.getThemeMeta('nes').getState().visible);
+    await page.waitForFunction(() => Lampa.Select.opened() && !RadicalThemes.getThemeMeta('nes').getState().interactive);
     await page.locator('.selectbox button').nth(1).click();
     await settled(page);
     assert.equal(await page.evaluate(() => Lampa.Select.opened()), false);
@@ -123,8 +149,12 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
     await phone.goto(base);
     await phone.waitForFunction(() => window.RadicalThemes && RadicalThemes.getThemeMeta('nes').getState().visible);
     await settled(phone); await shot(phone, 'nes-mobile');
+    // A touch user must be able to return from the header without a remote.
+    await phone.keyboard.press('ArrowUp');
+    await phone.waitForFunction(() => Lampa.Controller.enabled().name === 'head' && !RadicalThemes.getThemeMeta('nes').getState().interactive);
     // Trusted browser touch, including its compatibility mouse/click sequence.
-    await phone.touchscreen.tap(290, 160);
+    const tap = await phone.evaluate(() => RadicalThemes.getThemeMeta('nes').getCardRect(0, 1));
+    await phone.touchscreen.tap(tap.x + tap.width / 2, tap.y + tap.height / 2);
     await phone.waitForFunction(() => Lampa.Activity.active().component === 'full');
     assert.equal(await phone.evaluate(() => fixture.records.opened.length), 1);
     await phone.keyboard.press('Escape'); await settled(phone);
@@ -136,6 +166,6 @@ const screenshots = process.env.THEMES_SCREENSHOTS;
     assert.equal((await state(phone)).row, 1);
     assert.equal(await phone.evaluate(() => fixture.records.opened.length), 1, 'a swipe must not open another film');
     assert.deepEqual(errors, []);
-    console.log('Browser checks passed: persistent native Select, gallery selection/back, quick selection/reset, keyboard, fall/strike, native page/back/menu, grid resize, trusted touch/swipe; no page errors.');
+    console.log('Browser checks passed: native-size portraits, persistent NES at menu/head edges, native Select, gallery/quick selection/reset, keyboard, fall/strike, native page/back, grid resize, trusted touch/swipe; no page errors.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

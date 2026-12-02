@@ -45,6 +45,7 @@
             if (overlay && overlay !== selectRoot) overlay.remove();
             overlay = null;
             doc.body.classList.remove('menu--open', 'settings--open', 'selectbox--open');
+            if (menuRoot) menuRoot.classList.add('wrap__left--hidden');
         }
         function showOverlay(type) {
             returnController = current;
@@ -61,10 +62,18 @@
                 panel.appendChild(button('Стандартная Lampa', function () { closeOverlay(); win.RadicalThemes.reset(true); L.Controller.toggle('content'); }));
                 panel.appendChild(button('Сетка карточек / ряды', function () { closeOverlay(); switchLayout(); }));
             }
-            overlay.appendChild(panel); doc.body.appendChild(overlay);
+            overlay.appendChild(panel);
+            // Native desktop menu lives INSIDE .wrap, not in a body-level
+            // modal. This catches opacity/z-index regressions in the theme.
+            if (type === 'menu') { menuRoot.appendChild(overlay); menuRoot.classList.remove('wrap__left--hidden'); }
+            else doc.body.appendChild(overlay);
             if (type === 'menu' || type === 'settings') doc.body.classList.add(type + '--open');
             var name = type === 'menu' ? 'menu' : type;
-            L.Controller.add(name, { toggle: function () {}, back: function () { closeOverlay(); L.Controller.toggle(returnController === name ? 'content' : returnController); } });
+            L.Controller.add(name, {
+                toggle: function () {},
+                right: function () { if (type === 'menu') { closeOverlay(); L.Controller.toggle('content'); } },
+                back: function () { closeOverlay(); L.Controller.toggle(returnController === name ? 'content' : returnController); }
+            });
             L.Controller.toggle(name);
         }
 
@@ -99,7 +108,8 @@
         head.appendChild(button('Темы', function () { win.RadicalThemes.openGallery(); }));
         head.appendChild(button('Включить NES', function () { win.RadicalThemes.apply('nes', true); }));
         var wrap = el('div', 'wrap'), content = el('div', 'wrap__content');
-        wrap.appendChild(content); doc.body.appendChild(head); doc.body.appendChild(wrap);
+        var menuRoot = el('div', 'wrap__left wrap__left--hidden');
+        wrap.appendChild(menuRoot); wrap.appendChild(content); doc.body.appendChild(head); doc.body.appendChild(wrap);
         // Match Select.init()/hideHtml() and selectbox/box.scss: a permanently
         // mounted, display:block wrapper with fixed children off screen. Merely
         // querying .selectbox (or its computed display) does NOT mean it is open.
@@ -113,7 +123,11 @@
             + '.fixture-select .selectbox__head{padding:20px 24px 0}.fixture-select .selectbox__title{margin:0;font:24px Arial,sans-serif}'
             + '.fixture-select .fixture-panel{width:100%;min-width:0;margin:0;padding:20px 24px;border:0;border-radius:0}'
             + 'body.selectbox--open .fixture-select>.selectbox__layer{display:block}'
-            + 'body.selectbox--open .fixture-select>.selectbox__content{transform:translateX(-100%)}';
+            + 'body.selectbox--open .fixture-select>.selectbox__content{transform:translateX(-100%)}'
+            + '.wrap{position:relative;z-index:10}.head{position:relative;z-index:15}'
+            + '.wrap__left{position:fixed;top:0;left:0;width:300px;max-width:86vw;height:100%;overflow:auto;z-index:2}'
+            + '.wrap__left--hidden{visibility:hidden}.wrap__left .fixture-menu{position:static;display:block;background:#101c36;padding:16px}'
+            + '.wrap__left .fixture-panel{width:100%;padding:0;background:none;border:0;border-radius:0}.wrap__left button{border-radius:0}';
         doc.head.appendChild(selectStyles);
         doc.body.appendChild(selectRoot);
         var rows = [];

@@ -27,9 +27,12 @@ function setup(t, options = {}) {
     if (options.noCanvas) return null;
     if (!this.testContext) {
       this.testContext = {
-        draws: 0, save() {}, restore() {}, setTransform() {}, translate() {}, scale() {},
+        draws: 0, posters: [], save() {}, restore() {}, setTransform() {}, translate() {}, scale() {},
         fillRect() {}, beginPath() {}, rect() {}, clip() {},
-        drawImage() { this.draws++; }
+        drawImage(...args) {
+          this.draws++;
+          if (options.nativeCard && args[0].tagName === 'IMG' && args.length === 9) this.posters.push(args.slice(1));
+        }
       };
       contexts.push(this.testContext);
     }
@@ -45,6 +48,20 @@ function setup(t, options = {}) {
     get src() { return this._src; }
   };
   const fixture = createFixture(w, { test: true, saved: 'nes', ...options });
+  if (options.nativeCard) {
+    for (const card of fixture.root.querySelectorAll('.card')) {
+      const view = card.querySelector('.card__view');
+      Object.defineProperty(view, 'offsetWidth', { get: () => options.nativeCard.width });
+      Object.defineProperty(view, 'offsetHeight', { get: () => options.nativeCard.height });
+      Object.defineProperty(card, 'offsetHeight', { get: () => options.nativeCard.height + 48 });
+      const image = card.querySelector('.card__img');
+      Object.defineProperty(image, 'naturalWidth', { value: 240 });
+      Object.defineProperty(image, 'naturalHeight', { value: 360 });
+      Object.defineProperty(image, 'complete', { value: true });
+      // Focus transforms must not change the measured poster dimensions.
+      view.getBoundingClientRect = () => ({ width: options.nativeCard.width * 1.1, height: options.nativeCard.height * 1.1 });
+    }
+  }
   w.eval(source);
   const api = w.RadicalThemes;
   const state = () => JSON.parse(JSON.stringify(api.getThemeMeta('nes').getState()));
@@ -80,7 +97,7 @@ test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
 test('registry, saved selection, duplicate-load guard and default opt-in', t => {
   const h = setup(t, { saved: 'default' });
   assert.deepEqual(Array.from(h.api.list()), ['nes']);
-  assert.equal(h.api.version, '4.1.1');
+  assert.equal(h.api.version, '4.2.0');
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
   h.api.apply('nes', true);
@@ -155,25 +172,32 @@ test('OK performs a single strike, coin and native activation, then returns to t
   assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
 });
 
-test('menu/head/dialog/settings own their controls and never receive a delayed strike', async t => {
+test('menu/head/dialog/settings keep the backdrop but own input and cancel delayed strikes', async t => {
   const h = setup(t);
   h.fixture.trigger('left'); await h.flush();
   assert.equal(h.w.Lampa.Controller.enabled().name, 'menu');
-  assert.equal(h.canvas().style.display, 'none');
+  assert.equal(h.canvas().style.display, 'block');
+  assert.equal(h.state().interactive, false);
   h.fixture.trigger('back'); await h.flush();
   assert.equal(h.state().visible, true);
+  assert.equal(h.state().interactive, true);
   h.fixture.trigger('up'); await h.flush();
   assert.equal(h.w.Lampa.Controller.enabled().name, 'head');
-  assert.equal(h.state().visible, false);
+  assert.equal(h.state().visible, true);
+  assert.equal(h.state().interactive, false);
+  assert.ok(h.w.document.body.classList.contains('rt-native-head'));
   h.fixture.trigger('down'); await h.flush();
+  assert.equal(h.w.document.body.classList.contains('rt-native-head'), false);
   for (const type of ['modal', 'settings']) {
     h.fixture.trigger('enter'); h.advance(100);
     h.fixture.showOverlay(type); await h.flush();
-    assert.equal(h.state().visible, false);
+    assert.equal(h.state().visible, true);
+    assert.equal(h.state().interactive, false);
     assert.equal(h.w.Lampa.Controller.enabled().name, type);
     h.advance(1000); assert.equal(h.fixture.records.opened.length, 0);
     h.fixture.trigger('back'); await h.flush();
     assert.equal(h.state().visible, true);
+    assert.equal(h.state().interactive, true);
   }
 });
 
@@ -190,7 +214,8 @@ test('Back and long OK cancel pending activation and dispatch only native action
 
 test('click runs to the target before striking; touch swipes and synthetic click suppression', async t => {
   const h = setup(t, { openFilms: false });
-  const clientX = (48 + 2 * 172 + 70) * (720 / 640), clientY = 160 * (720 / 640);
+  const target = h.api.getThemeMeta('nes').getCardRect(0, 2);
+  const clientX = target.x + target.width / 2, clientY = target.y + target.height / 2;
   h.canvas().dispatchEvent(new h.w.MouseEvent('click', { clientX, clientY }));
   assert.equal(h.state().column, 2); assert.equal(h.state().motion, 'run');
   h.advance(100); assert.equal(h.fixture.records.opened.length, 0);
@@ -255,7 +280,10 @@ test('plain grids are grouped into real rows and reflow retains the selected ele
   h.w.dispatchEvent(new h.w.Event('resize')); await h.flush();
   assert.equal(h.api.host.collectCatalog().length, 4);
   assert.equal(h.state().title, title); assert.equal(h.state().row, 3); assert.equal(h.state().column, 0);
-  assert.equal(h.state().x, 118); assert.equal(h.state().y, 306 + 3 * 264);
+  const card = h.state().card;
+  assert.equal(h.state().x, 48 + card.width / 2);
+  assert.equal(h.state().y, 72 + 3 * (32 + card.height + 80 + 32) + 32 + card.height + 80);
+  assert.ok(card.y >= 65 && card.y + card.height < 844 - 54, 'selected full-size card fits after reflow');
   assert.equal(h.canvas().width, 390); assert.equal(h.canvas().height, 844);
 });
 
@@ -338,7 +366,11 @@ test('native category filters sharing content can be reached and return to the f
   };
   h.fixture.trigger('up'); await h.flush();
   assert.equal(h.w.Lampa.Controller.enabled().name, 'content');
-  assert.equal(h.state().visible, false);
+  assert.equal(h.state().visible, true);
+  assert.equal(h.state().interactive, false);
+  assert.equal(h.w.document.body.classList.contains('rt-native-content'), true);
+  assert.equal(h.w.getComputedStyle(h.fixture.content).opacity, '1', 'native filters remain visible');
+  assert.equal(h.w.getComputedStyle(h.fixture.root.querySelector('.card')).opacity, '0', 'native cards do not replace the NES backdrop');
   filter.classList.remove('focus');
   const target = h.fixture.root.querySelectorAll('.card')[2];
   target.classList.add('focus'); h.fixture.event(target, 'hover:focus');
@@ -465,8 +497,10 @@ test('native select open state suspends the scene and closing resumes it', async
   h.fixture.trigger('enter'); h.advance(100);
   h.w.document.body.classList.add('selectbox--open');
   await h.flush();
-  assert.equal(h.state().visible, false);
-  assert.equal(h.canvas().style.display, 'none');
+  assert.equal(h.state().visible, true);
+  assert.equal(h.state().interactive, false);
+  assert.equal(h.canvas().style.display, 'block');
+  assert.equal(h.frames.size, 0);
   h.advance(1000);
   assert.equal(h.fixture.records.opened.length, 0);
   h.w.document.body.classList.remove('selectbox--open');
@@ -479,13 +513,15 @@ test('Select.opened is respected without a body class and older builds can omit 
   const h = setup(t);
   h.w.Lampa.Select.opened = () => true;
   h.api.host.refresh(); await h.flush();
-  assert.equal(h.state().visible, false, 'native Select state takes precedence');
+  assert.equal(h.state().visible, true);
+  assert.equal(h.state().interactive, false, 'native Select state takes precedence');
   delete h.w.Lampa.Select.opened;
   h.api.host.refresh(); await h.flush();
   assert.equal(h.state().visible, true);
   h.w.document.body.classList.add('selectbox--open');
   await h.flush();
-  assert.equal(h.state().visible, false, 'body state works even without opened()');
+  assert.equal(h.state().visible, true);
+  assert.equal(h.state().interactive, false, 'body state works even without opened()');
   h.w.document.body.classList.remove('selectbox--open');
   await h.flush();
   assert.equal(h.state().visible, true);
@@ -515,4 +551,119 @@ test('theme-hidden native content does not hide a newly inserted modal from the 
   assert.equal(h.state().visible, false);
   modal.remove(); await h.flush();
   assert.equal(h.state().visible, true);
+});
+
+test('NES keeps the native full-size portrait instead of cropping it into a short block', async t => {
+  const h = setup(t, { nativeCard: { width: 198, height: 297 } });
+  await h.flush();
+  const card = h.state().card;
+  assert.ok(card, 'the selected card exposes its screen bounds');
+  assert.ok(Math.abs(card.posterWidth - 198) <= 2);
+  assert.ok(Math.abs(card.posterHeight - 297) <= 2);
+  assert.ok(card.height > card.posterHeight, 'title is below the complete poster');
+  const draws = h.contexts.flatMap(ctx => ctx.posters);
+  assert.ok(draws.length > 0);
+  for (const [sx, sy, sw, sh, dx, dy, dw, dh] of draws) {
+    assert.deepEqual([sx, sy, sw, sh], [0, 0, 240, 360], 'source poster is not cropped');
+    assert.ok(Math.abs(dw / dh - 2 / 3) < 0.001, 'source proportions are not stretched');
+  }
+  h.fixture.trigger('right'); h.advance(600); await h.flush();
+  assert.equal(h.state().card.posterWidth, card.posterWidth, 'focus does not rescale the card');
+});
+
+test('leaving a catalog edge retains the NES scene while native menu/head own input', async t => {
+  const h = setup(t, { openFilms: false });
+  for (const edge of ['left', 'up']) {
+    h.fixture.trigger(edge); await h.flush();
+    assert.equal(h.api.current(), 'nes');
+    assert.equal(h.state().visible, true, 'no return to the standard catalog');
+    assert.equal(h.state().interactive, false);
+    assert.equal(h.canvas().style.display, 'block');
+    assert.equal(h.frames.size, 0, 'background scene freezes while native UI has focus');
+    assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), true);
+    const title = h.state().title;
+    h.canvas().dispatchEvent(new h.w.MouseEvent(edge === 'left' ? 'click' : 'mousemove', { clientX: 150, clientY: 180 }));
+    h.advance(1000);
+    assert.equal(h.fixture.records.opened.length, 0);
+    h.fixture.trigger('back'); await h.flush();
+    assert.equal(h.state().visible, true);
+    assert.equal(h.state().interactive, true);
+    assert.equal(h.state().title, title);
+    assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+  }
+});
+
+test('native card size changes, wide posters and resize during a paused menu retain selection', async t => {
+  const nativeCard = { width: 198, height: 297 };
+  const h = setup(t, { nativeCard });
+  h.fixture.trigger('right'); h.advance(600);
+  h.fixture.trigger('down'); h.advance(800);
+  const title = h.state().title;
+  h.fixture.showOverlay('menu'); await h.flush();
+  nativeCard.width = 280; nativeCard.height = 158;
+  h.w.innerWidth = 1920; h.w.innerHeight = 1080;
+  // The native resize-end event can arrive after window resize.
+  h.w.dispatchEvent(new h.w.Event('resize')); await h.flush();
+  h.w.Lampa.Listener.send('resize_end'); await h.flush();
+  assert.equal(h.state().visible, true); assert.equal(h.state().interactive, false);
+  assert.equal(h.state().title, title);
+  assert.ok(Math.abs(h.state().card.posterWidth - 280) < 2);
+  assert.ok(Math.abs(h.state().card.posterHeight - 158) < 2);
+  assert.equal(h.frames.size, 0);
+  h.fixture.trigger('right'); await h.flush();
+  assert.equal(h.state().title, title); assert.equal(h.state().interactive, true);
+  h.fixture.trigger('enter'); h.advance(800);
+  assert.equal(h.fixture.records.opened.length, 1, 'strike still reaches the resized block');
+});
+
+test('repeated right/bottom edge input scrolls or clamps without hiding NES', async t => {
+  const h = setup(t, { counts: [12, 9], nativeCard: { width: 198, height: 297 } });
+  for (let i = 0; i < 20; i++) h.fixture.trigger('right');
+  h.advance(1200); await h.flush();
+  assert.equal(h.state().column, 11); assert.equal(h.state().visible, true);
+  assert.equal(h.state().interactive, true);
+  assert.ok(h.state().card.x >= 0 && h.state().card.x + h.state().card.width <= 1282);
+  for (let i = 0; i < 8; i++) { h.fixture.trigger('down'); h.advance(800); await h.flush(); }
+  assert.equal(h.state().row, 1); assert.equal(h.state().column, 8);
+  assert.equal(h.state().visible, true); assert.equal(h.state().interactive, true);
+  assert.equal(h.api.current(), 'nes');
+  assert.ok(h.state().card.y >= 64 && h.state().card.y + h.state().card.height < 720 - 40);
+});
+
+test('reset from native chrome removes backdrop styles and restores normal Lampa', async t => {
+  const h = setup(t);
+  h.fixture.trigger('up'); await h.flush();
+  assert.ok(h.w.document.body.classList.contains('rt-native-head'));
+  h.api.reset(true);
+  assert.equal(h.canvas().style.display, 'none');
+  assert.equal(h.frames.size, 0);
+  for (const cls of ['rt-native-head', 'rt-native-content', 'rt-canvas-passive', 'rt-canvas-active']) {
+    assert.equal(h.w.document.body.classList.contains(cls), false, cls + ' must be removed');
+  }
+  assert.equal(h.w.Lampa.Listener.count('resize_end'), 0);
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'head', 'reset must not steal native focus');
+  h.fixture.trigger('down');
+  h.api.apply('nes', true); h.step();
+  assert.equal(h.state().interactive, true); assert.equal(h.frames.size, 1);
+});
+
+test('a direct tap returns from native header to NES, but never through an open dialog', async t => {
+  const h = setup(t, { openFilms: false });
+  h.fixture.trigger('up'); await h.flush();
+  assert.equal(h.state().interactive, false);
+  const card = h.state().card;
+  const x = card.x + card.width / 2, y = card.y + card.height / 2;
+  // A newly opened panel wins even before the 40ms observer synchronization.
+  h.w.document.body.classList.add('selectbox--open');
+  h.canvas().dispatchEvent(new h.w.MouseEvent('click', { clientX: x, clientY: y }));
+  h.advance(1000);
+  assert.equal(h.fixture.records.opened.length, 0);
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'head');
+  h.w.document.body.classList.remove('selectbox--open');
+  await h.flush();
+  h.touch('touchstart', x, y); h.touch('touchend', x, y);
+  await h.flush(); h.advance(800);
+  assert.equal(h.state().interactive, true);
+  assert.equal(h.fixture.records.opened.length, 1);
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
 });
