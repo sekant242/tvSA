@@ -41,7 +41,8 @@
             if (c && c[name]) c[name]();
         }
         function closeOverlay() {
-            if (overlay) overlay.remove();
+            // Real Lampa keeps Select's shell in the DOM after hide()/close().
+            if (overlay && overlay !== selectRoot) overlay.remove();
             overlay = null;
             doc.body.classList.remove('menu--open', 'settings--open', 'selectbox--open');
         }
@@ -99,6 +100,22 @@
         head.appendChild(button('Включить NES', function () { win.RadicalThemes.apply('nes', true); }));
         var wrap = el('div', 'wrap'), content = el('div', 'wrap__content');
         wrap.appendChild(content); doc.body.appendChild(head); doc.body.appendChild(wrap);
+        // Match Select.init()/hideHtml() and selectbox/box.scss: a permanently
+        // mounted, display:block wrapper with fixed children off screen. Merely
+        // querying .selectbox (or its computed display) does NOT mean it is open.
+        var selectRoot = el('div', 'selectbox fixture-select');
+        selectRoot.innerHTML = '<div class="selectbox__layer"></div><div class="selectbox__content"><div class="selectbox__head"><h1 class="selectbox__title"></h1></div><div class="selectbox__body"></div></div>';
+        var selectBody = selectRoot.querySelector('.selectbox__body');
+        var selectStyles = el('style');
+        selectStyles.textContent = '.selectbox.fixture-select{position:fixed;top:0;right:0;bottom:auto;left:auto;width:auto;height:auto;display:block;background:none;padding:0;overflow:visible;z-index:60}'
+            + '.fixture-select>.selectbox__layer{position:fixed;top:0;right:0;bottom:0;left:0;display:none;background:rgba(8,12,24,.65)}'
+            + '.fixture-select>.selectbox__content{position:fixed;top:0;left:100%;width:35%;min-width:300px;max-width:100%;height:100%;overflow:auto;background:#182236;transform:translateX(0)}'
+            + '.fixture-select .selectbox__head{padding:20px 24px 0}.fixture-select .selectbox__title{margin:0;font:24px Arial,sans-serif}'
+            + '.fixture-select .fixture-panel{width:100%;min-width:0;margin:0;padding:20px 24px;border:0;border-radius:0}'
+            + 'body.selectbox--open .fixture-select>.selectbox__layer{display:block}'
+            + 'body.selectbox--open .fixture-select>.selectbox__content{transform:translateX(-100%)}';
+        doc.head.appendChild(selectStyles);
+        doc.body.appendChild(selectRoot);
         var rows = [];
         var cardIndex = 0;
         function makeCard(r, c) {
@@ -238,14 +255,20 @@
                     showActivity(active());
                 }
             },
-            Select: { show: function (data) {
-                returnController = current; closeOverlay();
-                overlay = el('div', 'selectbox'); var panel = el('div', 'fixture-panel');
-                panel.appendChild(el('h1', '', data.title));
-                data.items.forEach(function (item) { panel.appendChild(button(item.title, function () { closeOverlay(); data.onSelect(item); })); });
-                overlay.appendChild(panel); doc.body.appendChild(overlay);
-                L.Controller.add('select', { back: function () { closeOverlay(); data.onBack(); } }); L.Controller.toggle('select');
-            } }
+            Select: {
+                opened: function () { return doc.body.classList.contains('selectbox--open'); },
+                show: function (data) {
+                    returnController = current; closeOverlay();
+                    overlay = selectRoot;
+                    selectBody.innerHTML = '';
+                    selectRoot.querySelector('.selectbox__title').textContent = data.title;
+                    var panel = el('div', 'fixture-panel');
+                    data.items.forEach(function (item) { panel.appendChild(button(item.title, function () { closeOverlay(); data.onSelect(item); })); });
+                    selectBody.appendChild(panel);
+                    doc.body.classList.add('selectbox--open');
+                    L.Controller.add('select', { back: function () { closeOverlay(); data.onBack(); } }); L.Controller.toggle('select');
+                }
+            }
         };
         L.Controller.add('head', { toggle: function () {}, down: function () { L.Controller.toggle('content'); }, back: function () { L.Controller.toggle('content'); }, enter: function () { win.RadicalThemes.openGallery(); } });
         setupContent(); L.Controller.toggle('content'); win.appready = true;
@@ -256,7 +279,7 @@
                 if (action) { e.preventDefault(); L.Controller.trigger(action); }
             });
         }
-        return { records: records, rows: rows, root: catalogRoot, content: content, store: store, bus: bus, trigger: trigger, event: event, makeCard: makeCard, showOverlay: showOverlay, closeOverlay: closeOverlay, switchLayout: switchLayout, active: active, controllers: controllers };
+        return { records: records, rows: rows, root: catalogRoot, content: content, selectRoot: selectRoot, store: store, bus: bus, trigger: trigger, event: event, makeCard: makeCard, showOverlay: showOverlay, closeOverlay: closeOverlay, switchLayout: switchLayout, active: active, controllers: controllers };
     }
     if (typeof module !== 'undefined' && module.exports) module.exports = createLampaFixture;
     else scope.createLampaFixture = createLampaFixture;

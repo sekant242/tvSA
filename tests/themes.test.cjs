@@ -80,7 +80,7 @@ test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
 test('registry, saved selection, duplicate-load guard and default opt-in', t => {
   const h = setup(t, { saved: 'default' });
   assert.deepEqual(Array.from(h.api.list()), ['nes']);
-  assert.equal(h.api.version, '4.1.0');
+  assert.equal(h.api.version, '4.1.1');
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
   h.api.apply('nes', true);
@@ -418,4 +418,101 @@ test('reselecting NES in quick select reacquires the real native row controller'
   h.fixture.trigger('down'); h.advance(700);
   assert.equal(h.state().row, 1);
   assert.ok(h.fixture.records.nativeRows.length > previous, 'row scrolling/pagination must survive quick re-apply');
+});
+
+test('a permanently mounted closed native selectbox must not block the NES catalog', t => {
+  const h = setup(t);
+  const shell = h.fixture.selectRoot;
+  assert.ok(h.w.document.body.contains(shell));
+  assert.equal(h.w.getComputedStyle(shell).display, 'block');
+  assert.equal(h.w.getComputedStyle(shell.querySelector('.selectbox__content')).left, '100%');
+  assert.equal(h.w.Lampa.Select.opened(), false);
+  assert.equal(h.api.current(), 'nes');
+  assert.equal(h.state().visible, true, 'a closed native selectbox is not a modal');
+  assert.equal(h.canvas().style.display, 'block');
+});
+
+test('choosing NES in the gallery appears on return to the catalog with native panels mounted', async t => {
+  const h = setup(t, { saved: 'default' });
+  h.api.openGallery();
+  h.w.document.querySelector('.rt-skin-card').click();
+  await h.flush();
+  assert.equal(h.api.current(), 'nes');
+  assert.equal(h.state().visible, false, 'gallery remains native until Back');
+  assert.match(h.fixture.records.notices.at(-1), /Назад/);
+  h.fixture.trigger('back'); await h.flush();
+  assert.equal(h.fixture.active().component, 'main');
+  assert.ok(h.w.document.body.contains(h.fixture.selectRoot));
+  assert.equal(h.state().visible, true);
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+});
+
+test('a first quick selection activates NES without removing Lampa Select from the DOM', async t => {
+  const h = setup(t, { saved: 'default' });
+  h.api.openQuick();
+  assert.equal(h.w.Lampa.Select.opened(), true);
+  h.w.document.querySelectorAll('.selectbox button')[1].click();
+  await h.flush();
+  assert.equal(h.w.Lampa.Select.opened(), false);
+  assert.ok(h.w.document.body.contains(h.fixture.selectRoot));
+  assert.equal(h.state().visible, true);
+  h.fixture.trigger('right'); h.advance(600);
+  assert.equal(h.state().column, 1);
+});
+
+test('native select open state suspends the scene and closing resumes it', async t => {
+  const h = setup(t, { openFilms: false });
+  h.fixture.trigger('enter'); h.advance(100);
+  h.w.document.body.classList.add('selectbox--open');
+  await h.flush();
+  assert.equal(h.state().visible, false);
+  assert.equal(h.canvas().style.display, 'none');
+  h.advance(1000);
+  assert.equal(h.fixture.records.opened.length, 0);
+  h.w.document.body.classList.remove('selectbox--open');
+  await h.flush();
+  assert.equal(h.state().visible, true);
+  assert.equal(h.state().motion, 'idle');
+});
+
+test('Select.opened is respected without a body class and older builds can omit it', async t => {
+  const h = setup(t);
+  h.w.Lampa.Select.opened = () => true;
+  h.api.host.refresh(); await h.flush();
+  assert.equal(h.state().visible, false, 'native Select state takes precedence');
+  delete h.w.Lampa.Select.opened;
+  h.api.host.refresh(); await h.flush();
+  assert.equal(h.state().visible, true);
+  h.w.document.body.classList.add('selectbox--open');
+  await h.flush();
+  assert.equal(h.state().visible, false, 'body state works even without opened()');
+  h.w.document.body.classList.remove('selectbox--open');
+  await h.flush();
+  assert.equal(h.state().visible, true);
+});
+
+test('overlay descendants inside a hidden retained wrapper do not block the catalog', async t => {
+  const h = setup(t);
+  const retained = h.w.document.createElement('div');
+  retained.style.display = 'none';
+  retained.innerHTML = '<div class="modal"></div><div class="player"></div><div class="screensaver"></div>';
+  h.w.document.body.appendChild(retained);
+  await h.flush();
+  assert.equal(h.state().visible, true);
+  retained.style.display = 'block';
+  h.api.host.refresh(); await h.flush();
+  assert.equal(h.state().visible, false);
+  retained.style.display = 'none';
+  h.api.host.refresh(); await h.flush();
+  assert.equal(h.state().visible, true);
+});
+
+test('theme-hidden native content does not hide a newly inserted modal from the guard', async t => {
+  const h = setup(t);
+  const modal = h.w.document.createElement('div'); modal.className = 'modal';
+  h.fixture.root.appendChild(modal);
+  await h.flush();
+  assert.equal(h.state().visible, false);
+  modal.remove(); await h.flush();
+  assert.equal(h.state().visible, true);
 });

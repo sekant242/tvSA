@@ -11,7 +11,7 @@
     if (window.__lampa_radical_themes__) return;
     window.__lampa_radical_themes__ = true;
 
-    var PLUGIN_VERSION = '4.1.0';
+    var PLUGIN_VERSION = '4.1.1';
     var GALLERY_COMPONENT = 'radical_themes_gallery';
     var STYLE_ID = 'lampa-radical-themes';
     var ACTIVE_KEY = 'lampa_radical_theme_active';
@@ -123,9 +123,18 @@
         }
 
         function visible(node) {
-            if (!node || node.hidden) return false;
-            var s = window.getComputedStyle ? window.getComputedStyle(node) : node.style;
-            return !s || (s.display !== 'none' && s.visibility !== 'hidden');
+            if (!node || node.nodeType !== 1) return false;
+            // Retained dialogs/screensavers can be hidden by their parent, not
+            // by the matching element itself. Their mere presence is not a lock.
+            while (node && node.nodeType === 1) {
+                if (node.hidden) return false;
+                var s = window.getComputedStyle ? window.getComputedStyle(node) : node.style;
+                // Do not test opacity: our own active-theme CSS makes .wrap
+                // transparent, but a newly inserted modal there must still win.
+                if (s && (s.display === 'none' || s.visibility === 'hidden' || s.visibility === 'collapse')) return false;
+                node = node.parentNode;
+            }
+            return true;
         }
 
         function hasVisible(selector, root) {
@@ -146,7 +155,14 @@
             } catch (e) {}
             if (root.querySelector('.full-start, .full-start-new, .rt-gal')) return false;
             if (/\b(settings--open|selectbox--open|menu--open|search--open)\b/.test(document.body.className)) return false;
-            if (hasVisible('.player, .youtube-player, .modal, .selectbox, .search-box, .console, .screensaver')) return false;
+            // Select.init() permanently appends a display:block .selectbox.
+            // Its fixed content slides off screen when closed; neither DOM
+            // presence nor the wrapper's computed display tells us it is open.
+            // Use native state (and the body class above), never that wrapper.
+            try {
+                if (Lampa.Select && typeof Lampa.Select.opened === 'function' && Lampa.Select.opened() === true) return false;
+            } catch (e2) {}
+            if (hasVisible('.player, .youtube-player, .modal, .search-box, .console, .screensaver')) return false;
             if (activeTheme && activeTheme.canDisplay && !activeTheme.canDisplay(controllerName())) return false;
             return !!root.querySelector('.card');
         }
@@ -1328,7 +1344,11 @@
         try { Lampa.Listener.send('theme_pack_changed', { theme: id }); } catch (e4) {}
 
         if (!silent) {
-            try { Lampa.Noty.show('Тема: ' + (t.name || id)); } catch (e5) {}
+            var notice = 'Тема: ' + (t.name || id);
+            try {
+                if (Lampa.Activity.active().component === GALLERY_COMPONENT) notice += '. Нажмите «Назад», чтобы увидеть каталог.';
+            } catch (e5) {}
+            try { Lampa.Noty.show(notice); } catch (e6) {}
             logInfo('Тема применена', { theme: id });
         }
     }
