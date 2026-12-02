@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NES · Киноприключение — стенд темы Lampa</title>
+  <style>
+    *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#111623;color:#edf0f8;font-family:Arial,sans-serif}body{overflow:hidden}button{border:1px solid #4a5470;background:#263148;color:#fff;padding:14px 20px;font:inherit;cursor:pointer;border-radius:6px}button:hover,button:focus{border-color:#ffc75e;background:#35435e;outline:none}.head{height:80px;display:flex;align-items:center;gap:14px;padding:14px 32px;background:#151d2c}.head strong{margin-right:auto}.wrap{height:calc(100vh - 80px);overflow:auto}.wrap__content{height:100%}.activity{padding:24px 36px}.items-line{margin-bottom:30px}.items-line__title{font-size:22px;margin:0 0 20px}.items-line__body{display:flex;gap:20px;overflow:auto;padding:4px 4px 15px}.card{width:160px;flex:0 0 160px;cursor:pointer}.card__view{position:relative;background:#263148}.card__img{display:block;width:160px;height:226px;object-fit:cover}.card__vote{position:absolute;top:10px;right:10px;background:#162135;padding:4px 6px;font-size:13px}.card__title{margin-top:9px;font-size:15px}.card.focus .card__view{outline:3px solid #ffc75e;outline-offset:3px}.fixture-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:24px}.fixture-panel{width:min(600px,calc(100vw - 40px));margin:auto;background:#182236;padding:32px;border:1px solid #46536e;border-radius:12px}.fixture-panel h1{margin-top:0;font-size:30px}.fixture-panel p{line-height:1.6;color:#b0bdd5}.fixture-panel button{display:block;width:100%;text-align:left;margin-top:12px}.fixture-menu,.settings,.modal,.selectbox{position:fixed;inset:0;background:rgba(8,12,24,.93);z-index:60;display:flex;align-items:center;overflow:auto;padding:24px}.fixture-notice{position:fixed;bottom:30px;left:50%;transform:translateX(-50%);z-index:80;border:1px solid #ffc75e;padding:16px 24px;background:#172237;border-radius:6px}.full-start{display:flex;gap:48px;align-items:center;max-width:1000px;margin:40px auto}.fixture-poster{width:280px;max-width:35vw;box-shadow:0 20px 60px #0006}.fixture-film{max-width:560px}.fixture-film small{color:#ffc75e;letter-spacing:2px;font-size:11px}.fixture-film h1{font-size:48px;margin:18px 0}.fixture-film p{line-height:1.8;color:#b0bdd5;margin-bottom:30px}.rt-gal{min-height:calc(100vh - 80px)}.rt-skin-card{max-width:380px}.rt-gal__grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))!important}
+    @media(max-width:700px){.head{padding:12px;height:70px}.head strong{font-size:12px}.head button{font-size:12px;padding:9px}.activity{padding:18px}.full-start{display:block;margin:10px}.fixture-poster{width:140px;max-width:none}.fixture-film h1{font-size:30px}.fixture-panel{padding:22px}.fixture-panel h1{font-size:24px}}
+  </style>
+</head>
+<body>
+<script src="/tests/lampa-fixture.js"></script>
+<script>window.fixture = createLampaFixture(window, {saved: 'nes'});</script>
+<script src="/ladd/themes.js"></script>
+</body>
+</html>

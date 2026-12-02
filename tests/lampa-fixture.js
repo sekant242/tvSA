@@ -1,0 +1,263 @@
+/* Minimal Lampa contract fixture shared by tests and the interactive preview.
+ * This is NOT a replacement for testing on a real television/Lampa build.
+ */
+(function (scope) {
+    'use strict';
+    function createLampaFixture(win, options) {
+        options = options || {};
+        var doc = win.document;
+        var records = { opened: [], longs: [], notices: [], backward: 0, focused: [], visible: [], nativeRows: [] };
+        var components = {}, controllers = {}, store = { radical_theme: options.saved || 'default' };
+        var current = '', stack = [], nativeRow = 0, rowFocus = [];
+        var overlay = null, returnController = 'content';
+        var nativeLines = options.nativeLines !== false;
+
+        function bus() {
+            var events = {};
+            return {
+                follow: function (name, fn) { (events[name] || (events[name] = [])).push(fn); },
+                remove: function (name, fn) { events[name] = (events[name] || []).filter(function (f) { return f !== fn; }); },
+                send: function (name, e) { (events[name] || []).slice().forEach(function (fn) { fn(e || {}); }); },
+                count: function (name) { return (events[name] || []).length; }
+            };
+        }
+        function event(el, name) {
+            var e = doc.createEvent('Event'); e.initEvent(name, false, true); el.dispatchEvent(e);
+        }
+        function button(label, fn) {
+            var b = doc.createElement('button'); b.textContent = label; b.onclick = fn; return b;
+        }
+        function el(tag, cls, text) {
+            var node = doc.createElement(tag); node.className = cls || '';
+            if (text) node.textContent = text;
+            return node;
+        }
+        function active() { return stack[stack.length - 1]; }
+        function record(root, component, title) {
+            return { component: component, title: title, root: root, activity: { render: function () { return root; } } };
+        }
+        function trigger(name) {
+            var c = controllers[current];
+            if (c && c[name]) c[name]();
+        }
+        function closeOverlay() {
+            if (overlay) overlay.remove();
+            overlay = null;
+            doc.body.classList.remove('menu--open', 'settings--open', 'selectbox--open');
+        }
+        function showOverlay(type) {
+            returnController = current;
+            closeOverlay();
+            overlay = el('div', type === 'menu' ? 'fixture-menu' : type);
+            var panel = el('div', 'fixture-panel');
+            panel.appendChild(el('h1', '', type === 'menu' ? 'LAMPA / NES' : (type === 'settings' ? 'Настройки Lampa' : 'Меню карточки')));
+            panel.appendChild(el('p', '', 'Интерактивный стенд плагина. Каталог и API Lampa здесь эмулируются; постеры — тестовые иллюстрации.'));
+            panel.appendChild(button('Вернуться в каталог', function () { closeOverlay(); L.Controller.toggle('content'); }));
+            if (type === 'menu') {
+                panel.appendChild(button('Галерея тем', function () { closeOverlay(); win.RadicalThemes.openGallery(); }));
+                panel.appendChild(button('Быстрый выбор темы', function () { closeOverlay(); win.RadicalThemes.openQuick(); }));
+                panel.appendChild(button('Проверить настройки', function () { showOverlay('settings'); }));
+                panel.appendChild(button('Стандартная Lampa', function () { closeOverlay(); win.RadicalThemes.reset(true); L.Controller.toggle('content'); }));
+                panel.appendChild(button('Сетка карточек / ряды', function () { closeOverlay(); switchLayout(); }));
+            }
+            overlay.appendChild(panel); doc.body.appendChild(overlay);
+            if (type === 'menu' || type === 'settings') doc.body.classList.add(type + '--open');
+            var name = type === 'menu' ? 'menu' : type;
+            L.Controller.add(name, { toggle: function () {}, back: function () { closeOverlay(); L.Controller.toggle(returnController === name ? 'content' : returnController); } });
+            L.Controller.toggle(name);
+        }
+
+        function art(i) {
+            var palettes = [ ['#1c1933','#db7743','#f6d6a6'], ['#0b1c35','#3d6d9b','#b6dde5'], ['#251c40','#c8518d','#fcbb79'], ['#163c36','#53875c','#d7df9f'], ['#172b4b','#5c8fa8','#f7c56b'], ['#503b4c','#a26453','#f6ca90'] ];
+            var p = palettes[i % palettes.length];
+            var variant = i % 6;
+            var landscape = variant === 1 || variant === 4;
+            var shapes = '<circle cx="' + (landscape ? 153 : 66) + '" cy="68" r="' + (landscape ? 37 : 46) + '" fill="' + p[2] + '"/>';
+            if (variant === 2) {
+                for (var k = 0; k < 8; k++) {
+                    var h = 50 + k % 3 * 28;
+                    shapes += '<rect x="' + (k * 30) + '" y="' + (210 - h) + '" width="24" height="' + (h + 100) + '" fill="' + (k % 2 ? p[1] : p[0]) + '"/>';
+                    shapes += '<rect x="' + (k * 30 + 6) + '" y="' + (217 - h) + '" width="4" height="14" fill="' + p[2] + '"/>';
+                }
+            } else {
+                shapes += '<path d="M0 200L58 90L107 181L161 119L240 195V340H0Z" fill="' + p[1] + '"/>';
+                shapes += '<path d="M0 247L77 165L126 229L200 170L240 219V340H0Z" fill="' + p[0] + '"/>';
+                if (variant === 3) shapes += '<path d="M28 212L52 132L76 212ZM129 218L154 119L180 218Z" fill="#234b40"/>';
+                shapes += '<path d="M104 340L115 212L124 212L145 340Z" fill="' + p[2] + '" opacity=".36"/>';
+            }
+            var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="340" viewBox="0 0 240 340"><rect width="240" height="340" fill="' + p[0] + '"/><path d="M0 80L240 10V150L0 220Z" fill="' + p[1] + '" opacity=".22"/>' + shapes + '<circle cx="121" cy="196" r="5" fill="#080e1c"/><path d="M116 201H126L130 227H111Z" fill="#080e1c"/><text x="120" y="293" fill="' + p[2] + '" font-family="monospace" font-size="10" text-anchor="middle" letter-spacing="4">CINEMA ' + (i + 1) + '</text></svg>';
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+        var titles = ['Песчаная планета', 'За пределами', 'Город огней', 'Лесные духи', 'Лунный экспресс', 'Путь домой', 'Последний маяк', 'Ветер с востока', 'Тихий океан', 'Другая сторона', 'Полночный рейс', 'Звёздная пыль'];
+        var names = ['Продолжим приключение', 'Новые миры', 'Для всей семьи', 'Легенды большого экрана', 'За горизонтом'];
+        var counts = options.counts || [10, 8, 6, 10, 4];
+        var catalogRoot = el('div', 'activity activity--active');
+        var head = el('div', 'head');
+        head.appendChild(el('strong', '', 'LAMPA · тестовый каталог'));
+        head.appendChild(button('Меню', function () { showOverlay('menu'); }));
+        head.appendChild(button('Темы', function () { win.RadicalThemes.openGallery(); }));
+        head.appendChild(button('Включить NES', function () { win.RadicalThemes.apply('nes', true); }));
+        var wrap = el('div', 'wrap'), content = el('div', 'wrap__content');
+        wrap.appendChild(content); doc.body.appendChild(head); doc.body.appendChild(wrap);
+        var rows = [];
+        var cardIndex = 0;
+        function makeCard(r, c) {
+            var i = cardIndex++;
+            var card = el('div', 'card selector');
+            card.setAttribute('data-fixture-id', r + ':' + c);
+            card.card_data = { id: i + 1, title: titles[i % titles.length] };
+            var view = el('div', 'card__view');
+            var img = el('img', 'card__img'); img.src = art(i); img.alt = '';
+            view.appendChild(img); view.appendChild(el('div', 'card__vote', (7.1 + (i % 18) / 10).toFixed(1)));
+            card.appendChild(view); card.appendChild(el('div', 'card__title', card.card_data.title));
+            card.addEventListener('hover:focus', function () {
+                nativeRow = r; rowFocus[r] = c; records.focused.push(card);
+                if (options.onFocus) options.onFocus(card, r, c);
+            });
+            card.addEventListener('visible', function () { records.visible.push(card); });
+            card.addEventListener('hover:enter', function () {
+                records.opened.push(card);
+                if (options.openFilms !== false) L.Activity.push({ component: 'full', title: card.card_data.title, card: card.card_data, poster: img.src });
+            });
+            card.addEventListener('hover:long', function () { records.longs.push(card); if (!options.test) showOverlay('modal'); });
+            card.addEventListener('click', function () { event(card, 'hover:enter'); });
+            return card;
+        }
+        counts.forEach(function (count, r) {
+            var line = el('section', 'items-line');
+            line.appendChild(el('h2', 'items-line__title', names[r] || 'Ряд ' + (r + 1)));
+            var body = el('div', 'items-line__body'); line.appendChild(body);
+            for (var c = 0; c < count; c++) body.appendChild(makeCard(r, c));
+            rows.push(line); catalogRoot.appendChild(line);
+        });
+        content.appendChild(catalogRoot);
+        stack.push(record(catalogRoot, 'main', 'Главная'));
+
+        function nativeFocus(r, c) {
+            var cards = rows[r] && rows[r].querySelectorAll('.card');
+            if (!cards || !cards.length) return;
+            c = Math.max(0, Math.min(cards.length - 1, c || 0));
+            catalogRoot.querySelectorAll('.focus').forEach(function (node) { node.classList.remove('focus'); });
+            cards[c].classList.add('focus'); event(cards[c], 'hover:focus');
+        }
+        function lineController(r) {
+            return {
+                link: { render: function () { return rows[r]; } },
+                toggle: function () { records.nativeRows.push(r); nativeFocus(r, rowFocus[r]); },
+                left: function () { if (!rowFocus[r]) showOverlay('menu'); else nativeFocus(r, rowFocus[r] - 1); },
+                right: function () { nativeFocus(r, (rowFocus[r] || 0) + 1); },
+                down: function () { openLine(Math.min(rows.length - 1, nativeRow + 1)); },
+                up: function () { if (nativeRow) openLine(nativeRow - 1); else L.Controller.toggle('head'); },
+                back: function () { L.Activity.backward(); },
+                enter: function () { var card = rows[r].querySelectorAll('.card')[rowFocus[r] || 0]; if (card) event(card, 'hover:enter'); }
+            };
+        }
+        function openLine(r) {
+            L.Controller.add('items_line', lineController(r)); L.Controller.toggle('items_line');
+        }
+        function setupContent() {
+            L.Controller.add('content', {
+                toggle: function () { if (active().component === 'main' && nativeLines) openLine(nativeRow); },
+                back: function () { L.Activity.backward(); },
+                left: function () { showOverlay('menu'); }, up: function () { L.Controller.toggle('head'); }
+            });
+        }
+        function showActivity(rec) {
+            content.innerHTML = ''; content.appendChild(rec.root);
+            closeOverlay(); setupContent();
+            if (rec.instance) rec.instance.start();
+            else L.Controller.toggle('content');
+            L.Listener.send('activity', { type: 'start', component: rec.component, object: rec });
+        }
+        function switchLayout() {
+            nativeLines = !nativeLines;
+            if (!nativeLines) {
+                var grid = el('div', 'fixture-grid');
+                rows.forEach(function (r) { r.querySelectorAll('.card').forEach(function (card) { grid.appendChild(card); }); });
+                catalogRoot.innerHTML = ''; catalogRoot.appendChild(grid);
+            } else {
+                catalogRoot.innerHTML = '';
+                counts.forEach(function (count, r) {
+                    var b = rows[r].querySelector('.items-line__body'); b.innerHTML = '';
+                    for (var c = 0; c < count; c++) b.appendChild(makeCard(r, c));
+                    catalogRoot.appendChild(rows[r]);
+                });
+            }
+            setupContent(); L.Controller.toggle('content'); L.Listener.send('activity', { type: 'start' });
+        }
+        var L = win.Lampa = {
+            Manifest: {}, Listener: bus(),
+            Storage: { field: function (k) { return store[k]; }, get: function (k, fallback) { return k in store ? store[k] : fallback; }, set: function (k, v) { store[k] = v; } },
+            SettingsApi: { params: [], addComponent: function () {}, addParam: function (p) { this.params.push(p); } },
+            Component: { add: function (name, factory) { components[name] = factory; } },
+            Head: { addIcon: function () { return {}; } }, Menu: { addButton: function () { return {}; } },
+            Noty: { show: function (message) {
+                records.notices.push(message);
+                if (!options.test) { var n = el('div', 'fixture-notice', message); doc.body.appendChild(n); win.setTimeout(function () { n.remove(); }, 2200); }
+            } },
+            Controller: {
+                listener: bus(), add: function (name, c) { controllers[name] = c; },
+                toggle: function (name) {
+                    if (name === 'menu' && !overlay) { showOverlay('menu'); return; }
+                    if (!controllers[name]) return;
+                    var old = controllers[current]; if (old && old.gone) old.gone(name);
+                    current = name;
+                    var next = controllers[name];
+                    if (next.toggle) next.toggle(); if (next.update) next.update();
+                    this.listener.send('toggle', { name: name });
+                },
+                enabled: function () { return { name: current, controller: controllers[current] }; },
+                collectionSet: function () {}, collectionFocus: function () {}, clear: function () {}, trigger: trigger
+            },
+            Activity: {
+                active: active,
+                push: function (data) {
+                    var node, rec;
+                    if (components[data.component]) {
+                        var instance = new components[data.component](data);
+                        instance.activity = { loader: function () {}, toggle: function () {} };
+                        instance.create(); node = instance.render(true);
+                        rec = record(node, data.component, data.title); rec.instance = instance;
+                    } else {
+                        node = el('div', 'activity activity--active');
+                        var full = el('section', 'full-start');
+                        var image = el('img', 'fixture-poster'); image.src = data.poster || art(0); full.appendChild(image);
+                        var info = el('div', 'fixture-film');
+                        info.appendChild(el('small', '', 'ШТАТНАЯ СТРАНИЦА ФИЛЬМА / ТЕСТОВЫЙ СТЕНД'));
+                        info.appendChild(el('h1', '', data.title || 'Фильм'));
+                        info.appendChild(el('p', '', 'Удар снизу завершён. Плагин передал штатное событие hover:enter карточке и убрал игровую сцену. Здесь в Lampa открываются описание, источники и плеер.'));
+                        info.appendChild(button('← Назад в мир', function () { L.Activity.backward(); }));
+                        full.appendChild(info); node.appendChild(full);
+                        rec = record(node, data.component || 'full', data.title);
+                    }
+                    stack.push(rec); showActivity(rec);
+                },
+                backward: function () {
+                    records.backward++;
+                    if (stack.length > 1) { var old = stack.pop(); if (old.instance) old.instance.destroy(); }
+                    showActivity(active());
+                }
+            },
+            Select: { show: function (data) {
+                returnController = current; closeOverlay();
+                overlay = el('div', 'selectbox'); var panel = el('div', 'fixture-panel');
+                panel.appendChild(el('h1', '', data.title));
+                data.items.forEach(function (item) { panel.appendChild(button(item.title, function () { closeOverlay(); data.onSelect(item); })); });
+                overlay.appendChild(panel); doc.body.appendChild(overlay);
+                L.Controller.add('select', { back: function () { closeOverlay(); data.onBack(); } }); L.Controller.toggle('select');
+            } }
+        };
+        L.Controller.add('head', { toggle: function () {}, down: function () { L.Controller.toggle('content'); }, back: function () { L.Controller.toggle('content'); }, enter: function () { win.RadicalThemes.openGallery(); } });
+        setupContent(); L.Controller.toggle('content'); win.appready = true;
+        if (!options.test) {
+            doc.addEventListener('keydown', function (e) {
+                var map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Enter: 'enter', Escape: 'back', Backspace: 'back' };
+                var action = map[e.key];
+                if (action) { e.preventDefault(); L.Controller.trigger(action); }
+            });
+        }
+        return { records: records, rows: rows, root: catalogRoot, content: content, store: store, bus: bus, trigger: trigger, event: event, makeCard: makeCard, showOverlay: showOverlay, closeOverlay: closeOverlay, switchLayout: switchLayout, active: active, controllers: controllers };
+    }
+    if (typeof module !== 'undefined' && module.exports) module.exports = createLampaFixture;
+    else scope.createLampaFixture = createLampaFixture;
+})(typeof window === 'undefined' ? this : window);
