@@ -1,6 +1,6 @@
 {
  "name": "tvSA",
- "version": "1.0.0",
+ "version": "1.0.1",
  "type": "list",
  "compress": true,
  "preload": "next",
@@ -52,13 +52,6 @@
         "headline": "LAMPA",
         "text": "Онлайн-кинотеатр с торрент-поиском и плагинами. Фильмы, сериалы, ТВ. Для торрентов нужен TorrServe."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa.jpg",
-        "headline": "LAMPA"
-       }
       }
      ]
     }
@@ -80,13 +73,6 @@
        "data": {
         "headline": "Lampa Land",
         "text": "Ещё одна сборка Lampa с готовыми источниками."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-land.jpg",
-        "headline": "Lampa Land"
        }
       }
      ]
@@ -110,13 +96,6 @@
         "headline": "Lampa UnCensored",
         "text": "Модификация Lampa без рекламы, с предустановленными плагинами."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-unc.jpg",
-        "headline": "Lampa UnCensored"
-       }
       }
      ]
     }
@@ -138,13 +117,6 @@
        "data": {
         "headline": "Lampa noName",
         "text": "Сборка Lampa из портала NoName."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-noname.jpg",
-        "headline": "Lampa noName"
        }
       }
      ]
@@ -168,13 +140,6 @@
         "headline": "Lampa lite noName",
         "text": "Облегчённая сборка Lampa для слабых телевизоров."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-lite.jpg",
-        "headline": "Lampa lite noName"
-       }
       }
      ]
     }
@@ -196,13 +161,6 @@
        "data": {
         "headline": "Lampa by Skaz",
         "text": "Сборка Lampa с магазином плагинов."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-skaz.jpg",
-        "headline": "Lampa by Skaz"
        }
       }
      ]
@@ -226,13 +184,6 @@
         "headline": "Lampa UspehTV",
         "text": "Lampa-сборка с бесплатным IPTV-провайдером (регистрация в Telegram)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-uspeh.jpg",
-        "headline": "Lampa UspehTV"
-       }
       }
      ]
     }
@@ -254,13 +205,6 @@
        "data": {
         "headline": "Prisma TV",
         "text": "Мод Lampa с готовыми источниками; часть источников по подписке."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/prisma-tv.jpg",
-        "headline": "Prisma TV"
        }
       }
      ]

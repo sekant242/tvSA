@@ -1,6 +1,6 @@
 {
  "name": "tvSA",
- "version": "1.0.0",
+ "version": "1.0.1",
  "type": "pages",
  "compress": true,
  "preload": "next",
@@ -32,6 +32,13 @@
  "pages": [
   {
    "headline": "Фильмы и сериалы {txt:msx-white-soft:(27)}",
+   "template": {
+    "type": "default",
+    "layout": "0,0,2,2",
+    "area": "0,1,16,4",
+    "color": "msx-glass",
+    "imageFiller": "cover"
+   },
    "items": [
     {
      "id": "atodo",
@@ -47,13 +54,6 @@
          "data": {
           "headline": "ATODO",
           "text": "Портал в оболочке MSX: фильмы, сериалы, аниме, торренты."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/atodo.jpg",
-          "headline": "ATODO"
          }
         }
        ]
@@ -76,13 +76,6 @@
           "headline": "ATODO web",
           "text": "Веб-версия ATODO."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/atodo-web.jpg",
-          "headline": "ATODO web"
-         }
         }
        ]
       }
@@ -103,13 +96,6 @@
          "data": {
           "headline": "VoKINO",
           "text": "Онлайн-кинотеатр и торренты; торренты бесплатно (нужен торрент-сервер)."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/vokino.jpg",
-          "headline": "VoKINO"
          }
         }
        ]
@@ -132,13 +118,6 @@
           "headline": "ZONA MSX",
           "text": "Онлайн-просмотр без настройки; на телевизорах 2018 года и новее."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/zona.jpg",
-          "headline": "ZONA MSX"
-         }
         }
        ]
       }
@@ -159,13 +138,6 @@
          "data": {
           "headline": "NetFix",
           "text": "Кино и сериалы в вебе."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/netfix.jpg",
-          "headline": "NetFix"
          }
         }
        ]
@@ -188,13 +160,6 @@
           "headline": "Akter Black",
           "text": "Платная сборка на базе Lampa."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/akter.jpg",
-          "headline": "Akter Black"
-         }
         }
        ]
       }
@@ -215,13 +180,6 @@
          "data": {
           "headline": "Filmix",
           "text": "Кинотеатр Filmix, нужен PRO-аккаунт."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/filmix.jpg",
-          "headline": "Filmix"
          }
         }
        ]
@@ -244,13 +202,6 @@
           "headline": "TVOЁ",
           "text": "Онлайн-кинотеатр, 7 дней бесплатно, далее подписка."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tvoe.jpg",
-          "headline": "TVOЁ"
-         }
         }
        ]
       }
@@ -271,13 +222,6 @@
          "data": {
           "headline": "Reelo",
           "text": "Кинотеатр Reelo в оболочке MSX."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/reelo.jpg",
-          "headline": "Reelo"
          }
         }
        ]
@@ -300,13 +244,6 @@
           "headline": "DEEPLEX",
           "text": "Платное приложение для онлайн-просмотра."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/deeplex.jpg",
-          "headline": "DEEPLEX"
-         }
         }
        ]
       }
@@ -327,13 +264,6 @@
          "data": {
           "headline": "IMPIRE BOOM",
           "text": "Онлайн-просмотр и торренты (нужен торрент-сервер)."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/imboom.jpg",
-          "headline": "IMPIRE BOOM"
          }
         }
        ]
@@ -356,13 +286,6 @@
           "headline": "KINOBOOM",
           "text": "Точка входа KinoBoom: MSX, DRM-Play и веб-приложение."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinoboom.jpg",
-          "headline": "KINOBOOM"
-         }
         }
        ]
       }
@@ -383,13 +306,6 @@
          "data": {
           "headline": "TVBoom",
           "text": "Онлайн ТВ и медиатека, тест 24 часа."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tvboom.jpg",
-          "headline": "TVBoom"
          }
         }
        ]
@@ -412,13 +328,6 @@
           "headline": "Tutkino",
           "text": "Платное приложение для онлайн-просмотра."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino.jpg",
-          "headline": "Tutkino"
-         }
         }
        ]
       }
@@ -439,13 +348,6 @@
          "data": {
           "headline": "Tutkino Lite",
           "text": "Облегчённая версия Tutkino."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino-lite.jpg",
-          "headline": "Tutkino Lite"
          }
         }
        ]
@@ -468,13 +370,6 @@
           "headline": "Tutkino MSX",
           "text": "Версия Tutkino в оболочке MSX."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tutkino-msx.jpg",
-          "headline": "Tutkino MSX"
-         }
         }
        ]
       }
@@ -495,13 +390,6 @@
          "data": {
           "headline": "X-SMART TV",
           "text": "Приложение для просмотра видеоконтента."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/x-smart-tv.jpg",
-          "headline": "X-SMART TV"
          }
         }
        ]
@@ -524,13 +412,6 @@
           "headline": "SHARA-CLUB",
           "text": "ТВ, фильмы и сериалы в одном аккаунте, бесплатный тест 3 часа."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/shara.jpg",
-          "headline": "SHARA-CLUB"
-         }
         }
        ]
       }
@@ -551,13 +432,6 @@
          "data": {
           "headline": "KinoPUB",
           "text": "Клиент Kino.pub (нужна подписка kino.pub)."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub.jpg",
-          "headline": "KinoPUB"
          }
         }
        ]
@@ -581,13 +455,6 @@
           "headline": "KinoPUB (MSX)",
           "text": "Открытый клиент Kino.pub в оболочке MSX; нужна подписка kino.pub."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub-msx.jpg",
-          "headline": "KinoPUB (MSX)"
-         }
         }
        ]
       }
@@ -609,18 +476,11 @@
           "headline": "Moovies",
           "text": "Портал Moovies в оболочке MSX."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/moovies.jpg",
-          "headline": "Moovies"
-         }
         }
        ]
       }
      },
-     "action": "menu:request:interaction:init@http://moovies.fun/index.html"
+     "action": "menu:request:interaction:init@http://moovies.uz/index.html"
     },
     {
      "id": "kion",
@@ -636,13 +496,6 @@
          "data": {
           "headline": "KION",
           "text": "Кинотеатр KION (МТС), подписка."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kion.jpg",
-          "headline": "KION"
          }
         }
        ]
@@ -665,13 +518,6 @@
           "headline": "OKKO",
           "text": "Кинотеатр Okko для LG, подписка."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/okko.jpg",
-          "headline": "OKKO"
-         }
         }
        ]
       }
@@ -692,13 +538,6 @@
          "data": {
           "headline": "Кинопоиск (WebOS)",
           "text": "Кинопоиск в веб-версии для Smart TV."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/webos.jpg",
-          "headline": "Кинопоиск (WebOS)"
          }
         }
        ]
@@ -721,13 +560,6 @@
           "headline": "Lamp!she",
           "text": "Мод для Android/Google TV; в MSX может работать некорректно."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lamp-she.jpg",
-          "headline": "Lamp!she"
-         }
         }
        ]
       }
@@ -748,13 +580,6 @@
          "data": {
           "headline": "Kinopub sdnSL",
           "text": "Веб-точка входа Kinopub (cdnservices.link)."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinopub-sdnsl.jpg",
-          "headline": "Kinopub sdnSL"
          }
         }
        ]
@@ -777,13 +602,6 @@
           "headline": "KinoBoom (enter)",
           "text": "Расширенная info-карточка KinoBoom."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kinoboom-enter.jpg",
-          "headline": "KinoBoom (enter)"
-         }
         }
        ]
       }
@@ -802,6 +620,13 @@
   },
   {
    "headline": "Lampa и сборки {txt:msx-white-soft:(8)}",
+   "template": {
+    "type": "default",
+    "layout": "0,0,2,2",
+    "area": "0,1,16,4",
+    "color": "msx-glass",
+    "imageFiller": "cover"
+   },
    "items": [
     {
      "id": "lampa",
@@ -817,13 +642,6 @@
          "data": {
           "headline": "LAMPA",
           "text": "Онлайн-кинотеатр с торрент-поиском и плагинами. Фильмы, сериалы, ТВ. Для торрентов нужен TorrServe."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa.jpg",
-          "headline": "LAMPA"
          }
         }
        ]
@@ -847,13 +665,6 @@
           "headline": "Lampa Land",
           "text": "Ещё одна сборка Lampa с готовыми источниками."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-land.jpg",
-          "headline": "Lampa Land"
-         }
         }
        ]
       }
@@ -875,13 +686,6 @@
          "data": {
           "headline": "Lampa UnCensored",
           "text": "Модификация Lampa без рекламы, с предустановленными плагинами."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-unc.jpg",
-          "headline": "Lampa UnCensored"
          }
         }
        ]
@@ -905,13 +709,6 @@
           "headline": "Lampa noName",
           "text": "Сборка Lampa из портала NoName."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-noname.jpg",
-          "headline": "Lampa noName"
-         }
         }
        ]
       }
@@ -933,13 +730,6 @@
          "data": {
           "headline": "Lampa lite noName",
           "text": "Облегчённая сборка Lampa для слабых телевизоров."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-lite.jpg",
-          "headline": "Lampa lite noName"
          }
         }
        ]
@@ -963,13 +753,6 @@
           "headline": "Lampa by Skaz",
           "text": "Сборка Lampa с магазином плагинов."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-skaz.jpg",
-          "headline": "Lampa by Skaz"
-         }
         }
        ]
       }
@@ -992,13 +775,6 @@
           "headline": "Lampa UspehTV",
           "text": "Lampa-сборка с бесплатным IPTV-провайдером (регистрация в Telegram)."
          }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/lampa-uspeh.jpg",
-          "headline": "Lampa UspehTV"
-         }
         }
        ]
       }
@@ -1020,13 +796,6 @@
          "data": {
           "headline": "Prisma TV",
           "text": "Мод Lampa с готовыми источниками; часть источников по подписке."
-         }
-        },
-        {
-         "action": "interaction:commit",
-         "data": {
-          "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/prisma-tv.jpg",
-          "headline": "Prisma TV"
          }
         }
        ]

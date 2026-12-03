@@ -1,6 +1,6 @@
 {
  "name": "tvSA · Стартовая страница",
- "version": "1.0.0",
+ "version": "1.0.1",
  "parameter": "menu:https://sekant242.github.io/tvSA/msx/menu.json",
  "note": "Media Station X 0.1.156 или новее.",
  "launcher": {

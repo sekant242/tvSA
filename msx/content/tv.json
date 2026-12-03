@@ -1,6 +1,6 @@
 {
  "name": "tvSA",
- "version": "1.0.0",
+ "version": "1.0.1",
  "type": "list",
  "compress": true,
  "preload": "next",
@@ -52,13 +52,6 @@
         "headline": "RUTUBE",
         "text": "Проверка: открывает RUTUBE (используйте как тест внешних ссылок)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/rutube.jpg",
-        "headline": "RUTUBE"
-       }
       }
      ]
     }
@@ -81,13 +74,6 @@
         "headline": "Смотрим",
         "text": "Смотрим (ВГТРК) для телевизоров."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-2.jpg",
-        "headline": "Смотрим"
-       }
       }
      ]
     }
@@ -108,13 +94,6 @@
        "data": {
         "headline": "Яндекс Видео",
         "text": "Яндекс Видео для ТВ."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-3.jpg",
-        "headline": "Яндекс Видео"
        }
       }
      ]
@@ -137,13 +116,6 @@
         "headline": "TikTok TV",
         "text": "TikTok для webOS."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tiktok.jpg",
-        "headline": "TikTok TV"
-       }
       }
      ]
     }
@@ -165,13 +137,6 @@
         "headline": "Мультики",
         "text": "Подборка мультфильмов и детских каналов."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/item-4.jpg",
-        "headline": "Мультики"
-       }
       }
      ]
     }
@@ -192,13 +157,6 @@
        "data": {
         "headline": "RELAX",
         "text": "Релакс-плейлисты: природа, музыка, аквариумы."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/relax.jpg",
-        "headline": "RELAX"
        }
       }
      ]

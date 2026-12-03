@@ -1,6 +1,6 @@
 {
  "name": "tvSA",
- "version": "1.0.0",
+ "version": "1.0.1",
  "type": "list",
  "compress": true,
  "preload": "next",
@@ -52,13 +52,6 @@
         "headline": "ForkPlayer Browser",
         "text": "Браузер FXML/ForkPlayer: fxml-сайты, m3u, видео."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/forkplayer.jpg",
-        "headline": "ForkPlayer Browser"
-       }
       }
      ]
     }
@@ -80,13 +73,6 @@
         "headline": "APPFXML STORE",
         "text": "Магазин приложений APPFXML (FXML)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/appfxml.jpg",
-        "headline": "APPFXML STORE"
-       }
       }
      ]
     }
@@ -107,13 +93,6 @@
        "data": {
         "headline": "ForkPlayer (su)",
         "text": "Зеркало ForkPlayer."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/forkplayer-su.jpg",
-        "headline": "ForkPlayer (su)"
        }
       }
      ]

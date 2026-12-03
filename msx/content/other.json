@@ -1,6 +1,6 @@
 {
  "name": "tvSA",
- "version": "1.0.0",
+ "version": "1.0.1",
  "type": "list",
  "compress": true,
  "preload": "next",
@@ -52,13 +52,6 @@
         "headline": "Телеграм-чат MSX",
         "text": "Ссылка на чат MSX (t.me/MSX_appstore)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/msx.jpg",
-        "headline": "Телеграм-чат MSX"
-       }
       }
      ]
     }
@@ -80,13 +73,6 @@
         "headline": "Инфо MSX",
         "text": "Официальный справочник по JSON-структурам и действиям MSX."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/msx-2.jpg",
-        "headline": "Инфо MSX"
-       }
       }
      ]
     }
@@ -107,13 +93,6 @@
        "data": {
         "headline": "GitHub tvSA",
         "text": "Исходники этой страницы и Lampa-плагинов."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/github.jpg",
-        "headline": "GitHub tvSA"
        }
       }
      ]
