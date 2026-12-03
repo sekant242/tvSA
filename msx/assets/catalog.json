@@ -347,7 +347,7 @@
  {
   "id": "moovies",
   "name": "Moovies",
-  "action": "menu:request:interaction:init@http://moovies.fun/index.html",
+  "action": "menu:request:interaction:init@http://moovies.uz/index.html",
   "image": "",
   "desc": "Портал Moovies в оболочке MSX.",
   "folders": [
@@ -745,7 +745,7 @@
  {
   "id": "wals-msx",
   "name": "WALS MSX",
-  "action": "content:https://wals09.github.io/msx/start.json",
+  "action": "menu:https://wals09.github.io/msx/mooviestile/menu_ms.json",
   "image": "",
   "desc": "Большой каталог wals09: приложения, IPTV, темы, мультики.",
   "folders": [
@@ -793,7 +793,7 @@
  {
   "id": "no-name",
   "name": "NoName Portal",
-  "action": "content:http://msx.nnmtv.pw/msx/start.json",
+  "action": "content:http://msx.nnmtv.pw/msx/menu.json",
   "image": "",
   "desc": "Портал NoName: приложения, плееры, настройки MSX.",
   "folders": [

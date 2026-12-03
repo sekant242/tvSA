@@ -312,7 +312,6 @@ def unique_ids(items):
 
 for e in E:
     e['action'] = norm_action(e['action'])
-    e['image'] = ''
 
 # dedupe by URL, merge folders
 by_url = collections.OrderedDict()

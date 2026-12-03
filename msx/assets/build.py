@@ -114,15 +114,6 @@ def tile(e, extra_badge=''):
                             'text': e['desc'] or 'Без описания.',
                         },
                     },
-                    {
-                        # pin the tile artwork as backdrop (the plugin ignores
-                        # the random timer while a slide is pinned)
-                        'action': 'interaction:commit',
-                        'data': {
-                            'backdrop': '{}/tiles/{}.jpg'.format(ASSETS, e['id']),
-                            'headline': e['name'],
-                        },
-                    },
                 ],
             },
         },
@@ -149,6 +140,13 @@ def tile_page(title, entries, extra_badge=''):
     """A `pages` sub-page of tiles (used for the two movie sub-pages)."""
     return {
         'headline': title + ' {txt:msx-white-soft:(' + str(len(entries)) + ')}',
+        'template': {
+            'type': 'default',
+            'layout': '0,0,2,2',
+            'area': '0,1,16,4',
+            'color': 'msx-glass',
+            'imageFiller': 'cover',
+        },
         'items': [tile(e, extra_badge) for e in entries],
     }
 

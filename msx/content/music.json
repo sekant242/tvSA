@@ -1,6 +1,6 @@
 {
  "name": "tvSA",
- "version": "1.0.0",
+ "version": "1.0.1",
  "type": "list",
  "compress": true,
  "preload": "next",
@@ -52,13 +52,6 @@
         "headline": "SoundCloud MSX",
         "text": "Официальный сервис SoundCloud для MSX (MSX 0.1.97+)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/soundcloud.jpg",
-        "headline": "SoundCloud MSX"
-       }
       }
      ]
     }
@@ -80,13 +73,6 @@
        "data": {
         "headline": "Twitch MSX",
         "text": "Официальный сервис Twitch для MSX (MSX 0.1.110+)."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/twitch.jpg",
-        "headline": "Twitch MSX"
        }
       }
      ]
@@ -110,13 +96,6 @@
         "headline": "Radio Player",
         "text": "Веб-версия Radio Player для Smart TV."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/radioplayer.jpg",
-        "headline": "Radio Player"
-       }
       }
      ]
     }
@@ -138,13 +117,6 @@
         "headline": "myTuner Radio",
         "text": "Радио myTuner для ТВ."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/mytuner-radio.jpg",
-        "headline": "myTuner Radio"
-       }
       }
      ]
     }
@@ -165,13 +137,6 @@
        "data": {
         "headline": "YouTube",
         "text": "YouTube TV — официальный интерфейс для телевизоров."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/youtube.jpg",
-        "headline": "YouTube"
        }
       }
      ]
@@ -195,13 +160,6 @@
         "headline": "YouTube Kids",
         "text": "YouTube Kids для телевизоров."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/ytkids.jpg",
-        "headline": "YouTube Kids"
-       }
       }
      ]
     }
@@ -222,13 +180,6 @@
        "data": {
         "headline": "VK Video",
         "text": "VK Видео в оболочке MSX."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/vk.jpg",
-        "headline": "VK Video"
        }
       }
      ]
@@ -251,13 +202,6 @@
         "headline": "Песни нашего времени",
         "text": "Музыкальный сборник (песни)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/item.jpg",
-        "headline": "Песни нашего времени"
-       }
       }
      ]
     }
@@ -278,13 +222,6 @@
        "data": {
         "headline": "Дискотека 80-х",
         "text": "Клипы 80-х из подборки wals09."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/80.jpg",
-        "headline": "Дискотека 80-х"
        }
       }
      ]

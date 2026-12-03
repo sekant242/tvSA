@@ -1,6 +1,6 @@
 {
  "name": "tvSA",
- "version": "1.0.0",
+ "version": "1.0.1",
  "type": "list",
  "compress": true,
  "preload": "next",
@@ -59,13 +59,6 @@
         "headline": "KÜR IPTV",
         "text": "Стартовая страница KÜR IPTV (портал в MSX)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/kur.jpg",
-        "headline": "KÜR IPTV"
-       }
       }
      ]
     }
@@ -87,18 +80,11 @@
         "headline": "WALS MSX",
         "text": "Большой каталог wals09: приложения, IPTV, темы, мультики."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/wals-msx.jpg",
-        "headline": "WALS MSX"
-       }
       }
      ]
     }
    },
-   "action": "content:https://wals09.github.io/msx/start.json",
+   "action": "menu:https://wals09.github.io/msx/mooviestile/menu_ms.json",
    "badge": "Каталог"
   },
   {
@@ -115,13 +101,6 @@
        "data": {
         "headline": "TVRU",
         "text": "Каталог TVRU: приложения для ТВ с описаниями."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tvru.jpg",
-        "headline": "TVRU"
        }
       }
      ]
@@ -145,13 +124,6 @@
         "headline": "Dstore",
         "text": "Магазин приложений Dstore (msx.lh1.in)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/dstore.jpg",
-        "headline": "Dstore"
-       }
       }
      ]
     }
@@ -172,13 +144,6 @@
        "data": {
         "headline": "MSX CC UA",
         "text": "Портал MSX CC UA: Lampa, ZONA, VoKino, IPTV и др."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/ccua.jpg",
-        "headline": "MSX CC UA"
        }
       }
      ]
@@ -201,18 +166,11 @@
         "headline": "NoName Portal",
         "text": "Портал NoName: приложения, плееры, настройки MSX."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/no-name.jpg",
-        "headline": "NoName Portal"
-       }
       }
      ]
     }
    },
-   "action": "content:http://msx.nnmtv.pw/msx/start.json"
+   "action": "content:http://msx.nnmtv.pw/msx/menu.json"
   },
   {
    "id": "no-name-menu",
@@ -228,13 +186,6 @@
        "data": {
         "headline": "NoName (menu)",
         "text": "Каталог NoName напрямую (без start.json)."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/no-name-menu.jpg",
-        "headline": "NoName (menu)"
        }
       }
      ]
@@ -257,13 +208,6 @@
         "headline": "AlterSTORE",
         "text": "Магазин стартовых страниц wals09 (WALS, TVRU, MSXPlayer, NoName)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/alter.jpg",
-        "headline": "AlterSTORE"
-       }
       }
      ]
     }
@@ -284,13 +228,6 @@
        "data": {
         "headline": "Launcher MSX",
         "text": "Официальный Launcher MSX: хранит список стартовых параметров."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/launcher.jpg",
-        "headline": "Launcher MSX"
        }
       }
      ]
@@ -313,13 +250,6 @@
         "headline": "ForkPlayer Browser",
         "text": "Браузер FXML/ForkPlayer: fxml-сайты, m3u, видео."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/forkplayer.jpg",
-        "headline": "ForkPlayer Browser"
-       }
       }
      ]
     }
@@ -341,13 +271,6 @@
         "headline": "APPFXML STORE",
         "text": "Магазин приложений APPFXML (FXML)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/appfxml.jpg",
-        "headline": "APPFXML STORE"
-       }
       }
      ]
     }
@@ -368,13 +291,6 @@
        "data": {
         "headline": "MSXPlayer V4",
         "text": "Лаунчер-магазин MSXPlayer V4 (может не работать на старых ТВ)."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/msxplayer.jpg",
-        "headline": "MSXPlayer V4"
        }
       }
      ]

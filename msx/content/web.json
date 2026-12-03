@@ -1,6 +1,6 @@
 {
  "name": "tvSA",
- "version": "1.0.0",
+ "version": "1.0.1",
  "type": "list",
  "compress": true,
  "preload": "next",
@@ -52,13 +52,6 @@
         "headline": "Google Drive MSX",
         "text": "Доступ к файлам Google Drive (MSX 0.1.130+)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/gdrive.jpg",
-        "headline": "Google Drive MSX"
-       }
       }
      ]
     }
@@ -79,13 +72,6 @@
        "data": {
         "headline": "OneDrive MSX",
         "text": "Доступ к файлам OneDrive (MSX 0.1.130+)."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/onedrive-msx.jpg",
-        "headline": "OneDrive MSX"
        }
       }
      ]
@@ -108,13 +94,6 @@
         "headline": "Dropbox MSX",
         "text": "Доступ к файлам Dropbox (MSX 0.1.130+)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/dropbox.jpg",
-        "headline": "Dropbox MSX"
-       }
       }
      ]
     }
@@ -135,13 +114,6 @@
        "data": {
         "headline": "Node Browser MSX",
         "text": "Просмотр файлов на локальном Node.js-сервере."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/node-browser.jpg",
-        "headline": "Node Browser MSX"
        }
       }
      ]
@@ -164,13 +136,6 @@
         "headline": "TMDb MSX",
         "text": "Каталог фильмов TMDb (официальный пример MSX)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/tmdb.jpg",
-        "headline": "TMDb MSX"
-       }
       }
      ]
     }
@@ -191,13 +156,6 @@
        "data": {
         "headline": "YT Channel Feeds MSX",
         "text": "Ленты YouTube-каналов, свой список каналов на yt.msx.benzac.de."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/yt-feeds.jpg",
-        "headline": "YT Channel Feeds MSX"
        }
       }
      ]
@@ -220,13 +178,6 @@
         "headline": "Euronews MSX",
         "text": "Новости Euronews через MRSS-фиды."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/euronews.jpg",
-        "headline": "Euronews MSX"
-       }
       }
      ]
     }
@@ -247,13 +198,6 @@
        "data": {
         "headline": "Lorem Picsum MSX",
         "text": "Демо MSX с фотографиями Lorem Picsum."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/picsum.jpg",
-        "headline": "Lorem Picsum MSX"
        }
       }
      ]
@@ -276,13 +220,6 @@
         "headline": "RBTV MSX",
         "text": "Медиатека Rocket Beans TV (открытый исходный код)."
        }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/rbtv.jpg",
-        "headline": "RBTV MSX"
-       }
       }
      ]
     }
@@ -303,13 +240,6 @@
        "data": {
         "headline": "Stremio Web",
         "text": "Открывает tv.strem.io в MSX; нужен Stremio-сервис."
-       }
-      },
-      {
-       "action": "interaction:commit",
-       "data": {
-        "backdrop": "https://sekant242.github.io/tvSA/msx/assets/tiles/stremio.jpg",
-        "headline": "Stremio Web"
        }
       }
      ]
