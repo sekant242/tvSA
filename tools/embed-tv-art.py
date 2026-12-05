@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Embed the room scene and the gallery preview so themes.js installs with ONE URL.
+"""Embed the room scenes and the gallery preview so themes.js installs with ONE URL.
 
-ladd/assets/tv-bg.jpg is the Soviet wall-unit scene with the blank GoldStar
-screen (the film picture is drawn into its glass at runtime).
+ladd/assets/tv-bg.jpg is the landscape Soviet wall-unit scene with the blank
+GoldStar screen (the film picture is drawn into its glass at runtime).
+ladd/assets/tv-bg-v.jpg is the vertical (portrait) version of the same room.
 ladd/assets/tv-preview.jpg is the gallery card artwork.
-Both are plain baseline JPEGs; no Pillow or runtime processing is required.
+All are plain baseline JPEGs; no Pillow or runtime processing is required.
 """
 import base64
 import pathlib
@@ -30,4 +31,5 @@ def embed(varname, relpath):
 
 
 embed('TV_BG_DATA', 'ladd/assets/tv-bg.jpg')
+embed('TV_BG_V_DATA', 'ladd/assets/tv-bg-v.jpg')
 embed('TV_PREVIEW_DATA', 'ladd/assets/tv-preview.jpg')

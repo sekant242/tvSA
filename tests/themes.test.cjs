@@ -97,7 +97,7 @@ test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
 test('registry, saved selection, duplicate-load guard and default opt-in', t => {
   const h = setup(t, { saved: 'default' });
   assert.deepEqual(Array.from(h.api.list()), ['nes', 'tv']);
-  assert.equal(h.api.version, '4.3.2');
+  assert.equal(h.api.version, '4.4.0');
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
   h.api.apply('nes', true);
@@ -679,6 +679,9 @@ test('tv embeds the room art and the preview from ladd/assets', () => {
   const pv = source.match(/var TV_PREVIEW_DATA = 'data:image\/jpeg;base64,([^']+)'/);
   assert.ok(pv);
   assert.deepEqual(Buffer.from(pv[1], 'base64'), fs.readFileSync(path.join(__dirname, '../ladd/assets/tv-preview.jpg')));
+  const bv = source.match(/var TV_BG_V_DATA = 'data:image\/jpeg;base64,([^']+)'/);
+  assert.ok(bv);
+  assert.deepEqual(Buffer.from(bv[1], 'base64'), fs.readFileSync(path.join(__dirname, '../ladd/assets/tv-bg-v.jpg')));
 });
 
 test('tv channels: films flip like channels, the row is the channel number', async t => {
@@ -699,8 +702,7 @@ test('tv channels: films flip like channels, the row is the channel number', asy
   h.advance(400);
   assert.equal(tv().switching, false);
   h.fixture.trigger('left');
-  h.fixture.trigger('left');
-  assert.equal(tv().column, 9, 'the dial wraps around the row');
+  assert.equal(tv().column, 0);
   h.fixture.trigger('down');
   s = tv();
   assert.equal(s.row, 1);
@@ -709,6 +711,39 @@ test('tv channels: films flip like channels, the row is the channel number', asy
   assert.equal(tv().row, 0);
   h.fixture.trigger('up');
   assert.equal(h.w.Lampa.Controller.enabled().name, 'head');
+  assert.equal(h.errors.length, 0);
+});
+
+test('tv: left on the first film opens the Lampa menu, ends do not wrap', async t => {
+  const h = setup(t, { saved: 'tv' });
+  await h.flush();
+  const tv = () => JSON.parse(JSON.stringify(h.api.getThemeMeta('tv').getState()));
+  h.fixture.trigger('left'); await h.flush();
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'menu', 'left on the first card opens the menu');
+  assert.equal(tv().column, 0);
+  assert.equal(h.canvas().style.display, 'block', 'the scene stays on behind the menu');
+  h.fixture.trigger('back'); await h.flush();
+  assert.equal(tv().interactive, true, 'closing the menu returns to the television');
+  for (let i = 0; i < 12; i++) h.fixture.trigger('right');
+  assert.equal(tv().column, 9);
+  h.fixture.trigger('right');
+  assert.equal(tv().column, 9, 'films stop at the end of the channel');
+  assert.equal(h.errors.length, 0);
+});
+
+test('tv switches to the vertical scene on portrait screens', async t => {
+  const h = setup(t, { saved: 'tv' });
+  await h.flush();
+  const tv = () => JSON.parse(JSON.stringify(h.api.getThemeMeta('tv').getState()));
+  assert.equal(tv().vertical, false);
+  h.w.innerWidth = 390; h.w.innerHeight = 844;
+  h.w.dispatchEvent(new h.w.Event('resize')); await h.flush();
+  assert.equal(tv().vertical, true, 'portrait picks the vertical room scene');
+  assert.equal(tv().visible, true);
+  h.w.innerWidth = 1280; h.w.innerHeight = 720;
+  h.w.dispatchEvent(new h.w.Event('resize')); await h.flush();
+  assert.equal(tv().vertical, false, 'rotating back returns the landscape scene');
+  assert.equal(tv().visible, true);
   assert.equal(h.errors.length, 0);
 });
 
