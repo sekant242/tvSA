@@ -1620,7 +1620,7 @@
             var parts = [];
             if (date) parts.push(String(date).slice(0, 4));
             if (film.vote) parts.push('* ' + film.vote);
-            parts.push('КАНАЛ ' + pad(row + 1));
+            // The channel is already announced by the CH label above.
             return parts.join('  ·  ');
         }
 
@@ -1996,16 +1996,37 @@
 
         function drawOsd(ctx, r) {
             var m = Math.max(6, r.w * 0.05);
+            // Nothing on the OSD may ever touch the bezel: the whole block
+            // is clipped to the rounded glass.
+            ctx.save();
+            roundRectPath(ctx, r.x, r.y, r.w, r.h, Math.min(r.w, r.h) * 0.11);
+            ctx.clip();
             var size = Math.max(2, Math.round(r.h / 52));
             label(ctx, 'CH ' + pad(row + 1), r.x + m, r.y + r.h * 0.055, size, '#7dffa8', 8, 'rgba(4,36,18,0.85)');
             var barH = Math.max(28, r.h * 0.3);
+            var posterH = barH * 0.68, posterW = posterH * 0.68;
+            var px = r.x + m, py = r.y + r.h - barH + (barH - posterH) / 2;
+            var tx = px + posterW + m * 0.7;
+            var titleSize = Math.max(2, Math.round(r.h / 64));
+            var metaSize = Math.max(1, titleSize - 3);
+            var limit = Math.max(6, Math.floor((r.x + r.w - tx - m) / (6 * titleSize)));
+            var lines = titleLines(selected ? selected.title : '', limit);
+            // Keep the title+meta block above the glass bottom rim even when
+            // the title wraps to two lines.
+            var blockH = lines.length * 7 * titleSize + titleSize + 7 * metaSize;
+            var bottomY = r.y + r.h - m;
+            var startY = Math.min(py, bottomY - blockH);
+            if (startY < r.y + r.h * 0.24) {
+                lines = [lines[0]];
+                blockH = 7 * titleSize + titleSize + 7 * metaSize;
+                startY = Math.min(py, bottomY - blockH);
+            }
+            // The dark band hugs the block instead of a fixed height.
             ctx.save();
             ctx.globalAlpha = 0.62;
             ctx.fillStyle = '#05070a';
-            ctx.fillRect(r.x, r.y + r.h - barH, r.w, barH);
+            ctx.fillRect(r.x, Math.min(py, startY) - m * 0.5, r.w, r.h - Math.min(py, startY) + m * 0.5);
             ctx.restore();
-            var posterH = barH * 0.68, posterW = posterH * 0.68;
-            var px = r.x + m, py = r.y + r.h - barH + (barH - posterH) / 2;
             var img = posterImage(selected);
             if (img) {
                 ctx.save();
@@ -2022,15 +2043,12 @@
             ctx.fillRect(px, py + posterH - 1, posterW, 1);
             ctx.fillRect(px, py, 1, posterH);
             ctx.fillRect(px + posterW - 1, py, 1, posterH);
-            var tx = px + posterW + m * 0.7;
-            var titleSize = Math.max(2, Math.round(r.h / 64));
-            var limit = Math.max(6, Math.floor((r.x + r.w - tx - m) / (6 * titleSize)));
-            var lines = titleLines(selected ? selected.title : '', limit);
-            var startY = py + Math.max(0, (posterH - (lines.length * 7 + 5) * titleSize) / 2);
-            for (var i = 0; i < lines.length && i < 2; i++) {
+            for (var i = 0; i < lines.length; i++) {
                 label(ctx, lines[i], tx, startY + i * 7 * titleSize, titleSize, '#f4f8ff', limit, 'rgba(0,0,0,0.8)');
             }
-            text(ctx, metaFor(selected), tx, startY + lines.length * 7 * titleSize + titleSize, Math.max(1, titleSize - 1), '#9fd8b6', limit);
+            var metaLimit = Math.max(6, Math.floor((r.x + r.w - tx - m) / (6 * metaSize)));
+            text(ctx, metaFor(selected), tx, startY + lines.length * 7 * titleSize + titleSize, metaSize, '#9fd8b6', metaLimit);
+            ctx.restore();
         }
 
         function paintPicture(ctx, rect) {
