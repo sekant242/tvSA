@@ -11,7 +11,7 @@
     if (window.__lampa_radical_themes__) return;
     window.__lampa_radical_themes__ = true;
 
-    var PLUGIN_VERSION = '4.3.1';
+    var PLUGIN_VERSION = '4.3.2';
     var GALLERY_COMPONENT = 'radical_themes_gallery';
     var STYLE_ID = 'lampa-radical-themes';
     var ACTIVE_KEY = 'lampa_radical_theme_active';
@@ -1425,9 +1425,13 @@
 
     var TVTheme = (function () {
         var CONTROL = 'radical_themes_tv';
-        // Glass of the embedded room scene, as fractions of the artwork:
-        // the inner rim of the tube, measured on ladd/assets/tv-bg.jpg.
-        var SCREEN_X = 0.451, SCREEN_Y = 0.2435, SCREEN_W = 0.347, SCREEN_H = 0.5275;
+        // Glass of the embedded room scene on ladd/assets/tv-bg.jpg. The set
+        // is shot from the left, so the tube glass is a slight trapezoid, not
+        // an axis-aligned box: the film frame follows this quad (TL, TR, BR,
+        // BL as fractions of the artwork, inset 6px from the inner rim).
+        var GLASS = [
+            [0.4773, 0.3132], [0.7923, 0.2619], [0.7976, 0.7427], [0.4735, 0.7211]
+        ];
         var FADE_TIME = 0.22, NOISE_TIME = 0.14, OSD_TIME = 3.2;
         var AUTO_IDLE = 45, AUTO_STEP = 12, MAX_BACKDROPS = 12;
 
@@ -1639,19 +1643,98 @@
             if (typeof paint.closePath === 'function') paint.closePath();
         }
 
-        function screenRect(W, H) {
+        function glassQuad(W, H) {
             if (bg && bg.complete && bg.naturalWidth) {
                 var s = Math.max(W / bg.naturalWidth, H / bg.naturalHeight);
                 var ox = (W - bg.naturalWidth * s) / 2;
                 var oy = (H - bg.naturalHeight * s) / 2;
-                return {
-                    x: ox + SCREEN_X * bg.naturalWidth * s,
-                    y: oy + SCREEN_Y * bg.naturalHeight * s,
-                    w: SCREEN_W * bg.naturalWidth * s,
-                    h: SCREEN_H * bg.naturalHeight * s
-                };
+                var out = [];
+                for (var i = 0; i < 4; i++) {
+                    out.push({
+                        x: ox + GLASS[i][0] * bg.naturalWidth * s,
+                        y: oy + GLASS[i][1] * bg.naturalHeight * s
+                    });
+                }
+                return out;
             }
-            return { x: W * 0.3, y: H * 0.28, w: W * 0.4, h: H * 0.44 };
+            return [
+                { x: W * 0.3, y: H * 0.28 }, { x: W * 0.7, y: H * 0.28 },
+                { x: W * 0.7, y: H * 0.72 }, { x: W * 0.3, y: H * 0.72 }
+            ];
+        }
+
+        function quadBox(q) {
+            var minX = q[0].x, maxX = q[0].x, minY = q[0].y, maxY = q[0].y;
+            for (var i = 1; i < q.length; i++) {
+                if (q[i].x < minX) minX = q[i].x;
+                if (q[i].x > maxX) maxX = q[i].x;
+                if (q[i].y < minY) minY = q[i].y;
+                if (q[i].y > maxY) maxY = q[i].y;
+            }
+            return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+        }
+
+        // y of the (nearly straight) edge a->b at horizontal position x.
+        function edgeYAt(a, b, x) {
+            if (b.x === a.x) return (a.y + b.y) / 2;
+            return a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x);
+        }
+
+        function trimPoint(A, B, t) {
+            var dx = B.x - A.x, dy = B.y - A.y;
+            var L = Math.sqrt(dx * dx + dy * dy) || 1;
+            t = Math.min(t, L * 0.45);
+            return { x: A.x + dx / L * t, y: A.y + dy / L * t };
+        }
+
+        // Rounded quad path; falls back to the bounding box when the context
+        // has no path verbs (the test double).
+        function quadPath(paint, q, radius) {
+            paint.beginPath();
+            if (typeof paint.moveTo !== 'function' || typeof paint.lineTo !== 'function') {
+                var b = quadBox(q);
+                paint.rect(b.x, b.y, b.w, b.h);
+                return;
+            }
+            var n = q.length;
+            for (var i = 0; i < n; i++) {
+                var A = q[i], P = q[(i + n - 1) % n], N = q[(i + 1) % n];
+                var s = trimPoint(A, P, radius), e = trimPoint(A, N, radius);
+                if (i === 0) paint.moveTo(s.x, s.y);
+                else paint.lineTo(s.x, s.y);
+                if (typeof paint.quadraticCurveTo === 'function') paint.quadraticCurveTo(A.x, A.y, e.x, e.y);
+                else paint.lineTo(e.x, e.y);
+            }
+            if (typeof paint.closePath === 'function') paint.closePath();
+        }
+
+        // Uniform inward offset of a convex quad (edge offset + intersect).
+        function insetQuad(q, k) {
+            var n = q.length, cx = 0, cy = 0, i;
+            for (i = 0; i < n; i++) { cx += q[i].x; cy += q[i].y; }
+            cx /= n; cy /= n;
+            var edges = [];
+            for (i = 0; i < n; i++) {
+                var A = q[i], B = q[(i + 1) % n];
+                var dx = B.x - A.x, dy = B.y - A.y;
+                var L = Math.sqrt(dx * dx + dy * dy) || 1;
+                var ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+                if (nx * (cx - A.x) + ny * (cy - A.y) < 0) { nx = -nx; ny = -ny; }
+                edges.push({ px: A.x + nx * k, py: A.y + ny * k, ux: ux, uy: uy });
+            }
+            var out = [];
+            for (i = 0; i < n; i++) {
+                var E1 = edges[(i + n - 1) % n], E2 = edges[i];
+                var det = E1.ux * E2.uy - E1.uy * E2.ux;
+                if (Math.abs(det) < 1e-9) { out.push({ x: E2.px, y: E2.py }); continue; }
+                var t = ((E2.px - E1.px) * E2.uy - (E2.py - E1.py) * E2.ux) / det;
+                out.push({ x: E1.px + t * E1.ux, y: E1.py + t * E1.uy });
+            }
+            return out;
+        }
+
+        function screenRect(W, H) {
+            return quadBox(glassQuad(W, H));
         }
 
         function overlayCanvas(kind, build) {
@@ -1994,32 +2077,34 @@
             }
         }
 
-        function drawOsd(ctx, r) {
+        function drawOsd(ctx, r, q) {
             var m = Math.max(6, r.w * 0.05);
             // Nothing on the OSD may ever touch the bezel: the whole block
-            // is clipped to the rounded glass.
+            // is clipped to the rounded glass quad.
             ctx.save();
-            roundRectPath(ctx, r.x, r.y, r.w, r.h, Math.min(r.w, r.h) * 0.11);
+            quadPath(ctx, q, Math.min(r.w, r.h) * 0.10);
             ctx.clip();
             var size = Math.max(2, Math.round(r.h / 52));
-            label(ctx, 'CH ' + pad(row + 1), r.x + m, r.y + r.h * 0.055, size, '#7dffa8', 8, 'rgba(4,36,18,0.85)');
+            var chY = edgeYAt(q[0], q[1], r.x + m) + r.h * 0.055;
+            label(ctx, 'CH ' + pad(row + 1), r.x + m, chY, size, '#7dffa8', 8, 'rgba(4,36,18,0.85)');
             var barH = Math.max(28, r.h * 0.3);
             var posterH = barH * 0.68, posterW = posterH * 0.68;
-            var px = r.x + m, py = r.y + r.h - barH + (barH - posterH) / 2;
-            var tx = px + posterW + m * 0.7;
+            var px = r.x + m, tx = px + posterW + m * 0.7;
+            // The glass floor slopes: anchor the block to the rim under it.
+            var floorY = edgeYAt(q[3], q[2], px) - m;
+            var py = floorY - (barH + posterH) / 2;
             var titleSize = Math.max(2, Math.round(r.h / 64));
             var metaSize = Math.max(1, titleSize - 3);
             var limit = Math.max(6, Math.floor((r.x + r.w - tx - m) / (6 * titleSize)));
             var lines = titleLines(selected ? selected.title : '', limit);
-            // Keep the title+meta block above the glass bottom rim even when
-            // the title wraps to two lines.
+            // Keep the title+meta block above the glass floor even when the
+            // title wraps to two lines.
             var blockH = lines.length * 7 * titleSize + titleSize + 7 * metaSize;
-            var bottomY = r.y + r.h - m;
-            var startY = Math.min(py, bottomY - blockH);
-            if (startY < r.y + r.h * 0.24) {
+            var startY = Math.min(py, floorY - blockH);
+            if (startY < chY + 8 * size) {
                 lines = [lines[0]];
                 blockH = 7 * titleSize + titleSize + 7 * metaSize;
-                startY = Math.min(py, bottomY - blockH);
+                startY = Math.min(py, floorY - blockH);
             }
             // The dark band hugs the block instead of a fixed height.
             ctx.save();
@@ -2067,10 +2152,10 @@
             return painted;
         }
 
-        function maskedRoom(W, H, hole) {
-            var key = Math.round(W) + 'x' + Math.round(H) + '|' + Math.round(hole.x) + ',' +
-                Math.round(hole.y) + ',' + Math.round(hole.w) + ',' + Math.round(hole.h) +
-                '|' + (bg && bg.complete && bg.naturalWidth ? '1' : '0');
+        function maskedRoom(W, H, q) {
+            var key = Math.round(W) + 'x' + Math.round(H) + '|';
+            for (var k = 0; k < q.length; k++) key += Math.round(q[k].x) + ',' + Math.round(q[k].y) + ';';
+            key += '|' + (bg && bg.complete && bg.naturalWidth ? '1' : '0');
             if (roomKey === key && roomLayer) return roomLayer;
             var cv = document.createElement('canvas');
             cv.width = Math.max(8, Math.round(W));
@@ -2080,12 +2165,14 @@
             drawCover(c, bg, 0, 0, W, H);
             // Punch the glass out with a feathered edge. The film frame is
             // drawn BEHIND this layer and only shows through the hole, so it
-            // can never touch the bezel at any viewport aspect.
+            // can never touch the bezel at any viewport aspect. The hole
+            // follows the tilted glass quad, not an axis-aligned box.
+            var box = quadBox(q);
+            var radius = Math.min(box.w, box.h) * 0.10;
             c.globalCompositeOperation = 'destination-out';
             for (var i = 0; i <= 5; i++) {
                 c.fillStyle = 'rgba(0,0,0,' + (i === 5 ? 1 : 0.25) + ')';
-                var inset = i * 1.5;
-                roundRectPath(c, hole.x + inset, hole.y + inset, hole.w - inset * 2, hole.h - inset * 2, Math.min(hole.w, hole.h) * 0.11);
+                quadPath(c, insetQuad(q, i * 1.5), Math.max(2, radius - i * 1.5));
                 c.fill();
             }
             c.globalCompositeOperation = 'source-over';
@@ -2103,8 +2190,9 @@
             lastW = env.width;
             lastH = env.height;
             tick(dt);
+            var q = glassQuad(env.width, env.height);
             var r = screenRect(env.width, env.height);
-            var room = (bg && bg.complete && bg.naturalWidth) ? maskedRoom(env.width, env.height, r) : null;
+            var room = (bg && bg.complete && bg.naturalWidth) ? maskedRoom(env.width, env.height, q) : null;
             if (room) {
                 // The film frame stands BEHIND the television: the room art
                 // with the punched glass lies over it, hiding the picture
@@ -2125,7 +2213,7 @@
                 }
             }
             ctx.save();
-            roundRectPath(ctx, r.x, r.y, r.w, r.h, Math.min(r.w, r.h) * 0.11);
+            quadPath(ctx, q, Math.min(r.w, r.h) * 0.10);
             ctx.clip();
             if (!room && !paintPicture(ctx, r)) {
                 ctx.fillStyle = '#0d1216';
@@ -2158,7 +2246,7 @@
                 ctx.restore();
             }
             ctx.restore();
-            if (clock < osdUntil) drawOsd(ctx, r);
+            if (clock < osdUntil) drawOsd(ctx, r, q);
         }
 
         function pointerAllowed() {
