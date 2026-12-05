@@ -11,7 +11,7 @@
     if (window.__lampa_radical_themes__) return;
     window.__lampa_radical_themes__ = true;
 
-    var PLUGIN_VERSION = '4.3.0';
+    var PLUGIN_VERSION = '4.3.1';
     var GALLERY_COMPONENT = 'radical_themes_gallery';
     var STYLE_ID = 'lampa-radical-themes';
     var ACTIVE_KEY = 'lampa_radical_theme_active';
@@ -1425,8 +1425,9 @@
 
     var TVTheme = (function () {
         var CONTROL = 'radical_themes_tv';
-        // Glass of the embedded room scene, as fractions of the artwork.
-        var SCREEN_X = 0.450, SCREEN_Y = 0.150, SCREEN_W = 0.347, SCREEN_H = 0.585;
+        // Glass of the embedded room scene, as fractions of the artwork:
+        // the inner rim of the tube, measured on ladd/assets/tv-bg.jpg.
+        var SCREEN_X = 0.451, SCREEN_Y = 0.2435, SCREEN_W = 0.347, SCREEN_H = 0.5275;
         var FADE_TIME = 0.22, NOISE_TIME = 0.14, OSD_TIME = 3.2;
         var AUTO_IDLE = 45, AUTO_STEP = 12, MAX_BACKDROPS = 12;
 
@@ -1529,46 +1530,81 @@
             return true;
         }
 
-        function backdropUrl(film) {
-            if (!film) return '';
+        // The "no signal" title must fit inside the glass: the glyph cell is
+        // 6x7 px per step, and the label keeps 8% margins on both sides.
+        function fallbackLabel(paint, r) {
+            var size = Math.max(2, Math.round(r.h / 60));
+            var limit = Math.max(4, Math.floor(r.w * 0.84 / (6 * size)));
+            var lines = titleLines(selected ? selected.title : '', limit);
+            var top = r.y + r.h * 0.44 - (lines.length - 1) * 3.5 * size;
+            for (var i = 0; i < lines.length; i++) {
+                label(paint, lines[i], r.x + r.w * 0.08, top + i * 7 * size, size, '#2c3b46', limit);
+            }
+        }
+
+        function backdropUrls(film) {
+            var out = [];
+            function push(u) {
+                if (!u) return;
+                u = String(u);
+                if (u.indexOf('url(') !== -1) {
+                    var m = u.match(/url\(['"]?([^'")]+)['"]?\)/);
+                    u = m ? m[1] : '';
+                }
+                if (u && out.indexOf(u) === -1) out.push(u);
+            }
+            if (!film) return out;
             var d = film.data || {};
-            if (d.backdrop_path) return 'https://image.tmdb.org/t/p/w1280' + d.backdrop_path;
+            // Lampa rewrites image hosts through its mirror; the raw tmdb
+            // domain is often unreachable, so the mirrored URL comes first.
             try {
                 if (window.Lampa && Lampa.Utils && typeof Lampa.Utils.cardImgBackground === 'function') {
-                    var s = Lampa.Utils.cardImgBackground(d);
-                    if (s) {
-                        var m = String(s).match(/url\(['"]?([^'")]+)['"]?\)/);
-                        if (m) return m[1];
-                        if (/^https?:/.test(String(s))) return String(s);
-                    }
+                    push(Lampa.Utils.cardImgBackground(d));
                 }
             } catch (e) {}
-            return '';
+            if (d.backdrop_path) push('https://image.tmdb.org/t/p/w1280' + d.backdrop_path);
+            // The poster (already mirrored by Lampa for the card) is the
+            // last resort before the title label.
+            push(film.img || '');
+            return out;
+        }
+
+        function entryFailed(entry) {
+            if (!entry) return true;
+            if (entry.failed) return true;
+            return !!(entry.image && entry.image.complete && !entry.image.naturalWidth);
         }
 
         function imageFor(film) {
             if (!film) return null;
-            var url = backdropUrl(film) || film.img || '';
-            if (!url) return { url: '', image: null };
-            for (var i = 0; i < backdrops.length; i++) {
-                if (backdrops[i].url === url) {
-                    var hit = backdrops.splice(i, 1)[0];
-                    backdrops.push(hit);
-                    return hit;
+            var list = backdropUrls(film);
+            for (var u = 0; u < list.length; u++) {
+                var url = list[u], i, hit;
+                for (i = 0; i < backdrops.length; i++) {
+                    if (backdrops[i].url === url) {
+                        hit = backdrops.splice(i, 1)[0];
+                        backdrops.push(hit);
+                        if (entryFailed(hit)) continue;
+                        return hit;
+                    }
                 }
+                var entry = { url: url, image: new Image(), failed: false };
+                entry.image.onerror = (function (e) {
+                    return function () { e.failed = true; };
+                })(entry);
+                entry.image.src = url;
+                backdrops.push(entry);
+                while (backdrops.length > MAX_BACKDROPS) {
+                    var old = backdrops.shift();
+                    // Never clear the art on screen; drop the next candidate instead.
+                    if (current && old.url === current.url) { backdrops.push(old); break; }
+                    if (previous && old.url === previous.url) { backdrops.push(old); break; }
+                    old.image.src = '';
+                }
+                if (entryFailed(entry)) continue;
+                return entry;
             }
-            var image = new Image();
-            image.src = url;
-            var entry = { url: url, image: image };
-            backdrops.push(entry);
-            while (backdrops.length > MAX_BACKDROPS) {
-                var old = backdrops.shift();
-                // Never clear the art on screen; drop the next candidate instead.
-                if (current && old.url === current.url) { backdrops.push(old); break; }
-                if (previous && old.url === previous.url) { backdrops.push(old); break; }
-                old.image.src = '';
-            }
-            return entry;
+            return null;
         }
 
         function posterImage(film) {
@@ -1938,6 +1974,16 @@
             }
             if (noiseT > 0) noiseT -= dt;
             if (flashT > 0) flashT -= dt;
+            // If the tuned backdrop failed to load, advance down the
+            // fallback chain (mirror -> tmdb -> poster) on the next frame.
+            if (selected && entryFailed(current)) {
+                var retry = imageFor(selected);
+                if (retry !== current) {
+                    previous = null;
+                    current = retry;
+                    fade = 0;
+                }
+            }
             if (!lastInput) lastInput = clock;
             if (!lastAuto) lastAuto = clock;
             // Ambient mode: the television keeps surfing on its own.
@@ -2050,7 +2096,7 @@
                 if (!paintPicture(ctx, p)) {
                     ctx.fillStyle = '#0d1216';
                     ctx.fillRect(p.x, p.y, p.w, p.h);
-                    label(ctx, selected ? selected.title : '', r.x + r.w * 0.08, r.y + r.h * 0.44, Math.max(2, Math.round(r.h / 60)), '#2c3b46', 20);
+                    fallbackLabel(ctx, r);
                 }
                 ctx.drawImage(room, 0, 0, env.width, env.height);
             } else {
@@ -2066,7 +2112,7 @@
             if (!room && !paintPicture(ctx, r)) {
                 ctx.fillStyle = '#0d1216';
                 ctx.fillRect(r.x, r.y, r.w, r.h);
-                label(ctx, selected ? selected.title : '', r.x + r.w * 0.08, r.y + r.h * 0.44, Math.max(2, Math.round(r.h / 60)), '#2c3b46', 20);
+                fallbackLabel(ctx, r);
             }
             if (effectsOn()) {
                 var scan = overlayCanvas('scan', buildScan);
