@@ -1438,6 +1438,7 @@
         var fade = 0, noiseT = 0, flashT = 0;
         var noiseFrames = [], noiseIndex = 0;
         var overlays = {};
+        var roomLayer = null, roomKey = '';
         var textCache = {}, textKeys = [];
         var audioCtx = null;
         var lastTime = null, clock = 0, lastInput = 0, lastAuto = 0, osdUntil = 0;
@@ -1986,6 +1987,49 @@
             text(ctx, metaFor(selected), tx, startY + lines.length * 7 * titleSize + titleSize, Math.max(1, titleSize - 1), '#9fd8b6', limit);
         }
 
+        function paintPicture(ctx, rect) {
+            var painted = false;
+            if (fade > 0 && previous && previous.image) {
+                painted = drawCover(ctx, previous.image, rect.x, rect.y, rect.w, rect.h) || painted;
+                if (current && current.image) {
+                    ctx.save();
+                    ctx.globalAlpha = clamp(1 - fade / FADE_TIME, 0, 1);
+                    painted = drawCover(ctx, current.image, rect.x, rect.y, rect.w, rect.h) || painted;
+                    ctx.restore();
+                }
+            } else if (current && current.image) {
+                painted = drawCover(ctx, current.image, rect.x, rect.y, rect.w, rect.h);
+            }
+            return painted;
+        }
+
+        function maskedRoom(W, H, hole) {
+            var key = Math.round(W) + 'x' + Math.round(H) + '|' + Math.round(hole.x) + ',' +
+                Math.round(hole.y) + ',' + Math.round(hole.w) + ',' + Math.round(hole.h) +
+                '|' + (bg && bg.complete && bg.naturalWidth ? '1' : '0');
+            if (roomKey === key && roomLayer) return roomLayer;
+            var cv = document.createElement('canvas');
+            cv.width = Math.max(8, Math.round(W));
+            cv.height = Math.max(8, Math.round(H));
+            var c = cv.getContext('2d');
+            if (!c || typeof c.globalCompositeOperation !== 'string' || typeof c.fill !== 'function') return null;
+            drawCover(c, bg, 0, 0, W, H);
+            // Punch the glass out with a feathered edge. The film frame is
+            // drawn BEHIND this layer and only shows through the hole, so it
+            // can never touch the bezel at any viewport aspect.
+            c.globalCompositeOperation = 'destination-out';
+            for (var i = 0; i <= 5; i++) {
+                c.fillStyle = 'rgba(0,0,0,' + (i === 5 ? 1 : 0.25) + ')';
+                var inset = i * 1.5;
+                roundRectPath(c, hole.x + inset, hole.y + inset, hole.w - inset * 2, hole.h - inset * 2, Math.min(hole.w, hole.h) * 0.11);
+                c.fill();
+            }
+            c.globalCompositeOperation = 'source-over';
+            roomLayer = cv;
+            roomKey = key;
+            return roomLayer;
+        }
+
         function render(ctx, env) {
             if (!mounted || !shown) return;
             adoptCatalog(env.catalog);
@@ -1996,27 +2040,30 @@
             lastH = env.height;
             tick(dt);
             var r = screenRect(env.width, env.height);
-            if (bg && bg.complete && bg.naturalWidth) drawCover(ctx, bg, 0, 0, env.width, env.height);
-            else {
-                ctx.fillStyle = '#0b0a08';
-                ctx.fillRect(0, 0, env.width, env.height);
+            var room = (bg && bg.complete && bg.naturalWidth) ? maskedRoom(env.width, env.height, r) : null;
+            if (room) {
+                // The film frame stands BEHIND the television: the room art
+                // with the punched glass lies over it, hiding the picture
+                // edges under the bezel on every viewport size.
+                var pad = Math.max(6, Math.min(r.w, r.h) * 0.035);
+                var p = { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 };
+                if (!paintPicture(ctx, p)) {
+                    ctx.fillStyle = '#0d1216';
+                    ctx.fillRect(p.x, p.y, p.w, p.h);
+                    label(ctx, selected ? selected.title : '', r.x + r.w * 0.08, r.y + r.h * 0.44, Math.max(2, Math.round(r.h / 60)), '#2c3b46', 20);
+                }
+                ctx.drawImage(room, 0, 0, env.width, env.height);
+            } else {
+                if (bg && bg.complete && bg.naturalWidth) drawCover(ctx, bg, 0, 0, env.width, env.height);
+                else {
+                    ctx.fillStyle = '#0b0a08';
+                    ctx.fillRect(0, 0, env.width, env.height);
+                }
             }
             ctx.save();
             roundRectPath(ctx, r.x, r.y, r.w, r.h, Math.min(r.w, r.h) * 0.11);
             ctx.clip();
-            var painted = false;
-            if (fade > 0 && previous && previous.image) {
-                painted = drawCover(ctx, previous.image, r.x, r.y, r.w, r.h) || painted;
-                if (current && current.image) {
-                    ctx.save();
-                    ctx.globalAlpha = clamp(1 - fade / FADE_TIME, 0, 1);
-                    painted = drawCover(ctx, current.image, r.x, r.y, r.w, r.h) || painted;
-                    ctx.restore();
-                }
-            } else if (current && current.image) {
-                painted = drawCover(ctx, current.image, r.x, r.y, r.w, r.h);
-            }
-            if (!painted) {
+            if (!room && !paintPicture(ctx, r)) {
                 ctx.fillStyle = '#0d1216';
                 ctx.fillRect(r.x, r.y, r.w, r.h);
                 label(ctx, selected ? selected.title : '', r.x + r.w * 0.08, r.y + r.h * 0.44, Math.max(2, Math.round(r.h / 60)), '#2c3b46', 20);
@@ -2117,7 +2164,7 @@
             catalog = []; root = null; row = column = 0; selected = previousFocus = null;
             nativeName = 'content'; nativeController = null;
             current = previous = null; fade = noiseT = flashT = 0;
-            backdrops = []; overlays = {}; textCache = {}; textKeys = [];
+            backdrops = []; overlays = {}; textCache = {}; textKeys = []; roomLayer = null; roomKey = '';
             noiseFrames = []; noiseIndex = 0; switches = 0;
             lastTime = null; clock = 0; lastInput = lastAuto = osdUntil = 0;
             touch = null; lastTouch = 0;
@@ -2167,7 +2214,7 @@
             }
             if (enabled().name === CONTROL) Lampa.Controller.toggle(nativeName || 'content');
             for (var i = 0; i < backdrops.length; i++) backdrops[i].image.src = '';
-            backdrops = []; overlays = {}; textCache = {}; textKeys = [];
+            backdrops = []; overlays = {}; textCache = {}; textKeys = []; roomLayer = null; roomKey = '';
             noiseFrames = [];
             if (bg) bg.src = '';
             bg = null;
