@@ -97,7 +97,7 @@ test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
 test('registry, saved selection, duplicate-load guard and default opt-in', t => {
   const h = setup(t, { saved: 'default' });
   assert.deepEqual(Array.from(h.api.list()), ['nes', 'tv']);
-  assert.equal(h.api.version, '4.3.1');
+  assert.equal(h.api.version, '4.3.2');
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
   h.api.apply('nes', true);
