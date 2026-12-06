@@ -1,5 +1,13 @@
 /* ============================================================
- *  HORROR UNIFIED v4.6.1 for Lampa 3.x
+ *  HORROR UNIFIED v4.7.0 for Lampa 3.x
+ *
+ *  ИСПРАВЛЕНИЯ v4.7 (бета-тест, tests/horror.test.cjs):
+ *   - Кнопка «Ещё» в рядах рекомендаций и новинок снова появляется:
+ *     Lampa показывает её только когда у ряда есть total_pages
+ *   - Фокус на кнопке «Испугай меня» ставится только при первом открытии:
+ *     при возврате из фильма Lampa возвращает фокус на карточку
+ *   - Отложенная установка фокуса отменяется, если раздел уже закрыт
+ *   - Проверено на макете Lampa 3.4.9: фильтры, рулетка, подборки, настройки
  *
  *  ИСПРАВЛЕНИЯ v4.6:
  *   - Ожидание инициализации Lampa и регистрация в Lampa.Manifest.plugins
@@ -19,7 +27,7 @@
     function startHorrorPlugin() {
     var L = window.Lampa;
     var Modal = L.Modal;
-    var VERSION = '4.6.1';
+    var VERSION = '4.7.0';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -885,24 +893,24 @@
 
     function loadRecommendations(cb) {
         if (rowsMemoryCache.recomend) {
-            logDebug('Подборки: рекомендации из кеша', { count: rowsMemoryCache.recomend.length });
-            return cb(rowsMemoryCache.recomend);
+            logDebug('Подборки: рекомендации из кеша', { count: rowsMemoryCache.recomend.list.length });
+            return cb(rowsMemoryCache.recomend.list, rowsMemoryCache.recomend.total_pages);
         }
         tmdbRequest('discover/movie?with_genres=27&sort_by=vote_average.desc&vote_count.gte=2000&vote_average.gte=7&page=1',
             function (data) {
                 var list = (data.results || []).slice(0, 20);
-                rowsMemoryCache.recomend = list;
-                logInfo('Загружены рекомендации ужасов', { count: list.length });
-                cb(list);
+                rowsMemoryCache.recomend = { list: list, total_pages: data.total_pages || 1 };
+                logInfo('Загружены рекомендации ужасов', { count: list.length, pages: rowsMemoryCache.recomend.total_pages });
+                cb(list, rowsMemoryCache.recomend.total_pages);
             }, function () {
                 logWarn('Рекомендации не загружены');
-                cb([]);
+                cb([], 1);
             });
     }
     function loadNewReleases(cb) {
         if (rowsMemoryCache.fresh) {
-            logDebug('Подборки: новинки из кеша', { count: rowsMemoryCache.fresh.length });
-            return cb(rowsMemoryCache.fresh);
+            logDebug('Подборки: новинки из кеша', { count: rowsMemoryCache.fresh.list.length });
+            return cb(rowsMemoryCache.fresh.list, rowsMemoryCache.fresh.total_pages);
         }
         var today = new Date().toISOString().split('T')[0];
         var year_ago = new Date(Date.now() - 1000 * 60 * 60 * 24 * 365).toISOString().split('T')[0];
@@ -912,12 +920,12 @@
             + '&vote_count.gte=30&page=1',
             function (data) {
                 var list = (data.results || []).slice(0, 20);
-                rowsMemoryCache.fresh = list;
-                logInfo('Загружены новинки ужасов', { count: list.length });
-                cb(list);
+                rowsMemoryCache.fresh = { list: list, total_pages: data.total_pages || 1 };
+                logInfo('Загружены новинки ужасов', { count: list.length, pages: rowsMemoryCache.fresh.total_pages });
+                cb(list, rowsMemoryCache.fresh.total_pages);
             }, function () {
                 logWarn('Новинки не загружены');
-                cb([]);
+                cb([], 1);
             });
     }
     function loadCollections(cb) {
@@ -987,6 +995,8 @@
         var data = {
             title: title,
             results: results,
+            // Lampa показывает кнопку «Ещё» только когда у ряда есть ещё страницы
+            total_pages: opts.total_pages || 1,
             params: { items: { view: 7, mapping: 'line', align_left: false }, scroll: { horizontal: true, step: 300 } }
         };
         var line = L.Maker.make('Line', data);
@@ -1019,9 +1029,10 @@
         container.appendChild(slotCol);
         var pending = 3;
         var tryUpdate = function () { if (--pending === 0) { try { L.Layer.update(); } catch (e) {} } };
-        loadRecommendations(function (list) {
+        loadRecommendations(function (list, total_pages) {
             if (list.length) {
                 var row = createRow('Рекомендуем посмотреть', list, {
+                    total_pages: total_pages,
                     onMore: function () {
                         L.Activity.push({
                             url: 'discover/movie?with_genres=27&vote_count.gte=2000&vote_average.gte=7',
@@ -1037,11 +1048,12 @@
             } else { slotRec.style.display = 'none'; }
             tryUpdate();
         });
-        loadNewReleases(function (list) {
+        loadNewReleases(function (list, total_pages) {
             if (list.length) {
                 var today = new Date().toISOString().split('T')[0];
                 var year_ago = new Date(Date.now() - 1000 * 60 * 60 * 24 * 365).toISOString().split('T')[0];
                 var row = createRow('Новые ужасы', list, {
+                    total_pages: total_pages,
                     onMore: function () {
                         L.Activity.push({
                             url: 'discover/movie?with_genres=27&primary_release_date.lte=' + today + '&primary_release_date.gte=' + year_ago + '&vote_count.gte=30',
@@ -1190,6 +1202,8 @@
         var comp = L.Maker.make('Category', object);
         var topSection = null;
         var frightenBtn = null;
+        var focusReady = false;
+        var destroyed = false;
 
         comp.use({
             onCreate: function () {
@@ -1231,6 +1245,7 @@
             },
             onDestroy: function () {
                 logDebug('Раздел «Ужасы» закрыт');
+                destroyed = true;
                 if (topSection && topSection.parentNode) topSection.parentNode.removeChild(topSection);
                 topSection = null;
                 frightenBtn = null;
@@ -1238,13 +1253,18 @@
 
             // FIX v4.5: на ТВ кнопка «Испугай меня» должна получить фокус,
             // иначе пультом до неё не добраться сразу после входа.
+            // FIX v4.7: фокус ставим только при первом открытии — при возврате
+            // из фильма Lampa сама возвращает фокус на последнюю карточку.
             onStart: function () {
-                if (!IS_TV || !frightenBtn) return;
+                if (!IS_TV || !frightenBtn || focusReady) return;
+
+                focusReady = true;
 
                 var btn = frightenBtn;
                 var html = this.html;
 
                 setTimeout(function () {
+                    if (destroyed) return;
                     try {
                         // FIX v4.6: раньше коллекция сужалась до панели фильтров,
                         // из-за чего стрелки не доходили до карточек.
