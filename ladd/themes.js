@@ -1436,8 +1436,7 @@ var MONSTERS_SPRITE_DATA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAB4AAAA
         'Утопленник', 'Человек без лица', 'Волк-демон', 'Труп-дерево', 'Пустота'
     ];
     var MONSTER_CELL = 64;          // размер ячейки кадра в справочнике
-    var MONSTER_PER_ROW = 30;       // 1920 / 64
-    var MONSTER_STEP = 18;          // кадров на одно существо
+    var MONSTER_STEP = 18;          // кадров на одно существо (блок 6x3)
     var MONSTER_IDLE = 6;           // idle 0-5
     var MONSTER_WALK = 6;           // walk 6-11
     var MONSTER_RUN = 6;            // run 12-17
@@ -1856,9 +1855,15 @@ var MONSTERS_SPRITE_DATA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAB4AAAA
         }
 
         // -------------------------------------------------------- отрисовка
+        // Спрайт 1920x384: 5 блоков существ в ряду, 2 ряда блоков.
+        // Блок = 6x3 ячеек (18 кадров): 5 * 6 = 30 ячеек в ряду, 2 * 3 = 6 рядов.
+        // Локальный кадр существа: idle 0-5, walk 6-11, run 12-17.
         function paintCreature(creature, frame, x, y, w, h, facing) {
-            var sx = (frame % MONSTER_PER_ROW) * MONSTER_CELL;
-            var sy = Math.floor(frame / MONSTER_PER_ROW) * MONSTER_CELL;
+            var local = frame - creature * MONSTER_STEP;      // 0-17 внутри блока
+            var blockCol = creature % 5;                       // 0-4
+            var blockRow = Math.floor(creature / 5);           // 0-1
+            var sx = (blockCol * 6 + (local % 6)) * MONSTER_CELL;
+            var sy = (blockRow * 3 + Math.floor(local / 6)) * MONSTER_CELL;
             paint.save();
             paint.imageSmoothingEnabled = false;
             if (facing < 0) {
@@ -1983,7 +1988,7 @@ var MONSTERS_SPRITE_DATA = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAB4AAAA
                     var near = cellAt(row, column) ? cellAt(row, column).width + 32 : 100;
                     frame = creatureFrame(creature, Math.abs(motion.tx - motion.sx) < near * 0.6 ? 'walk' : 'run', clock);
                 } else if (motion.type === 'strike') {
-                    frame = creature * MONSTER_STEP + MONSTER_IDLE + MONSTER_WALK + MONSTER_RUN - 1 + Math.min(5, Math.floor(progress * 6));
+                    frame = creature * MONSTER_STEP + MONSTER_IDLE + MONSTER_WALK + Math.min(5, Math.floor(progress * 6));
                 } else {
                     frame = creatureFrame(creature, 'idle', clock);
                 }
