@@ -514,3 +514,85 @@ test('the «Ещё» button survives the cached rows', async t => {
   const more = h.doc.querySelectorAll('.items-line__more');
   assert.equal(more.length, 2, 'в рядах из кеша пропала кнопка «Ещё»');
 });
+
+/* ------------------------------------------------------------------ *
+ *  Вертикальная прокрутка раздела «Ужасы» на пульте
+ * ------------------------------------------------------------------ */
+
+// Lampa помечает сфокусированный элемент классом focus только на ТВ.
+function focusNode(w, node) {
+  const event = w.document.createEvent('Event');
+  event.initEvent('hover:focus', false, true);
+  node.dispatchEvent(event);
+  return node;
+}
+
+function categoryInstance(h) {
+  const activities = h.records.activities;
+  return activities[activities.length - 1].instance;
+}
+
+function gridCards(h) {
+  const body = categoryInstance(h).body;
+  return Array.from(body.children).filter(node => node.classList.contains('card'));
+}
+
+test('focus on a row card scrolls the section down', async t => {
+  const h = setup(t);
+  await h.open();
+  const card = h.rows()[0].querySelector('.card');
+  assert.ok(card, 'в ряду подборок нет карточек');
+  h.records.scrollUpdates.length = 0;
+  focusNode(h.win, card);
+  assert.equal(h.records.scrollUpdates.length, 1, 'карточка подборки не повела за собой скролл');
+  assert.equal(h.records.scrollUpdates[0].elem, card, 'скролл ведёт не за той карточкой');
+  assert.equal(h.records.scrollUpdates[0].tocenter, false, 'вертикальный скролл не центрируется');
+});
+
+test('focus on the top block buttons scrolls the whole block into view', async t => {
+  const h = setup(t);
+  await h.open();
+  h.records.scrollUpdates.length = 0;
+  focusNode(h.win, h.frightenButton());
+  assert.equal(h.records.scrollUpdates.length, 1, 'кнопка «Испугай меня» не повела за собой скролл');
+  assert.equal(h.records.scrollUpdates[0].elem, h.topSection(), 'скролл должен показать верхний блок целиком');
+
+  h.records.scrollUpdates.length = 0;
+  focusNode(h.win, h.filterButton('Жанр'));
+  assert.equal(h.records.scrollUpdates.length, 1, 'кнопка фильтра не повела за собой скролл');
+  assert.equal(h.records.scrollUpdates[0].elem, h.topSection());
+});
+
+test('the top block returns to the navigator collection after Lampa rebuilds it', async t => {
+  const h = setup(t);
+  await h.open();
+  const card = h.rows()[0].querySelector('.card');
+  focusNode(h.win, card);
+  card.classList.add('focus');
+  // Lampa после каждой прокрутки собирает коллекцию заново — только из карточек сетки.
+  h.fixture.navigator.setCollection([]);
+  categoryInstance(h).emit('scroll');
+  assert.ok(h.fixture.navigator._collection.indexOf(card) >= 0, 'карточка подборки выпала из коллекции');
+  assert.ok(h.fixture.navigator._collection.indexOf(h.frightenButton()) >= 0, 'кнопка «Испугай меня» выпала из коллекции');
+  assert.ok(h.fixture.navigator._collection.indexOf(h.filterButton('Жанр')) >= 0, 'кнопки фильтров выпали из коллекции');
+  assert.equal(h.fixture.navigator.getFocusedElement(), card, 'фокус не восстановлен на карточке подборки');
+});
+
+test('focus in the grid releases the top block focus', async t => {
+  const h = setup(t);
+  await h.open();
+  const rowCard = h.rows()[0].querySelector('.card');
+  focusNode(h.win, rowCard);
+  rowCard.classList.add('focus');
+  categoryInstance(h).emit('scroll');
+  assert.equal(h.fixture.navigator.getFocusedElement(), rowCard, 'фокус не восстановлен на карточке подборки');
+  const gridCard = gridCards(h)[0];
+  assert.ok(gridCard, 'в сетке раздела нет карточек');
+  focusNode(h.win, gridCard);
+  gridCard.classList.add('focus');
+  rowCard.classList.remove('focus');
+  // Lampa ставит фокус на последнюю карточку сетки — плагин его не должен перебивать.
+  h.fixture.navigator.focused(gridCard);
+  categoryInstance(h).emit('scroll');
+  assert.equal(h.fixture.navigator.getFocusedElement(), gridCard, 'фокус вернулся в верхний блок');
+});

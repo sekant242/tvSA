@@ -102,7 +102,7 @@
             id: 'horror',
             file: 'ladd/horror.js',
             name: 'Ужасы',
-            version: '4.7.0',
+            version: '4.8.0',
             author: 'tvSA',
             cat: 'Развлечения',
             emoji: '🎃',

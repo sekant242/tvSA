@@ -28,6 +28,7 @@ function createHorrorFixture(win, options) {
         notices: [],
         layers: 0,
         activities: [],    // activity stack
+        scrollUpdates: [], // вызовы scroll.update() раздела «Ужасы»
         logs: []           // window.LAMPA_LOGS
     };
 
@@ -194,6 +195,26 @@ function createHorrorFixture(win, options) {
     };
 
     /* ------------------------------------------------------------------ *
+     *  SpatialNavigator (public/vender/navigator/navigator.js)
+     * ------------------------------------------------------------------ */
+    const navigator = {
+        _collection: [],
+        _focus: null,
+        add: function (elem) {
+            if (this._collection.indexOf(elem) >= 0) return false;
+            this._collection.push(elem);
+            return true;
+        },
+        setCollection: function (list) {
+            this._collection = [];
+            (list || []).forEach(elem => this.add(elem));
+        },
+        focused: function (elem) { this._focus = elem; },
+        getFocusedElement: function () { return this._focus; }
+    };
+    win.Navigator = navigator;
+
+    /* ------------------------------------------------------------------ *
      *  Activity
      * ------------------------------------------------------------------ */
     function extractObject(activity) {
@@ -344,7 +365,13 @@ function createHorrorFixture(win, options) {
             append: function (node) { comp.html.appendChild(node); },
             minus: function () {},
             restorePosition: function () {},
-            render: function () { return comp.html; }
+            render: function () { return comp.html; },
+            // Lampa core/interaction/scroll.js: update(elem, tocenter) двигает
+            // вертикальный скролл к элементу, получившему фокус.
+            update: function (elem, tocenter) {
+                records.scrollUpdates.push({ elem: elem, tocenter: !!tocenter });
+                return records.scrollUpdates.length - 1;
+            }
         };
         comp.activity = { loader: function () {}, toggle: function () {} };
         comp.create = function () {
@@ -572,6 +599,7 @@ function createHorrorFixture(win, options) {
         records: records,
         store: store,
         controller: controller,
+        navigator: navigator,
         activity: activity,
         api: api,
         maker: maker,

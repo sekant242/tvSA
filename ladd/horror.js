@@ -1,5 +1,12 @@
 /* ============================================================
- *  HORROR UNIFIED v4.7.0 for Lampa 3.x
+ *  HORROR UNIFIED v4.8.0 for Lampa 3.x
+ *
+ *  ИСПРАВЛЕНИЯ v4.8 (вертикальная прокрутка на пульте):
+ *   - Фокус в разделе «Ужасы» двигается, а список больше не стоит
+ *     на месте: вертикальный скролл ведёт за карточками подборок и
+ *     за кнопками верхнего блока (фильтры, «Испугай меня»)
+ *   - Lampa сбрасывает коллекцию навигатора на карточки сетки, поэтому
+ *     верхний блок возвращается в коллекцию, а фокус — на место
  *
  *  ИСПРАВЛЕНИЯ v4.7 (бета-тест, tests/horror.test.cjs):
  *   - Кнопка «Ещё» в рядах рекомендаций и новинок снова появляется:
@@ -27,7 +34,7 @@
     function startHorrorPlugin() {
     var L = window.Lampa;
     var Modal = L.Modal;
-    var VERSION = '4.7.0';
+    var VERSION = '4.8.0';
 
     /* ── Журнал: пишем и в консоль, и в общий буфер window.LAMPA_LOGS,
      * чтобы DevLog мог показывать записи только этого плагина ── */
@@ -881,11 +888,12 @@
     /* ============================================================
      *  КНОПКА + РЯДЫ
      * ============================================================ */
-    function buildFrightenButton() {
+    function buildFrightenButton(sync) {
         var btn = document.createElement('div');
         btn.className = 'horror-frighten-btn selector';
         btn.innerHTML = ICON_FRIGHTEN + '<span>Испугай меня</span>';
         onActivate(btn, frightenMe);
+        if (sync) sync.bindTop(btn);
         return btn;
     }
 
@@ -1004,7 +1012,10 @@
             onInstance: function (card, card_data) {
                 card.use({
                     onEnter: function () { openCardFromRow(card_data); },
-                    onFocus: function () { L.Background.change(L.Utils.cardImgBackground(card_data)); }
+                    onFocus: function () {
+                        L.Background.change(L.Utils.cardImgBackground(card_data));
+                        if (opts.sync) opts.sync.focusCard(card);
+                    }
                 });
             },
             onMore: opts.onMore || function () {}
@@ -1018,7 +1029,7 @@
         return line.render(true);
     }
 
-    function buildRowsContainer() {
+    function buildRowsContainer(sync) {
         var container = document.createElement('div');
         container.className = 'horror-rows';
         var slotRec = document.createElement('div'); slotRec.className = 'horror-row-slot';
@@ -1033,6 +1044,7 @@
             if (list.length) {
                 var row = createRow('Рекомендуем посмотреть', list, {
                     total_pages: total_pages,
+                    sync: sync,
                     onMore: function () {
                         L.Activity.push({
                             url: 'discover/movie?with_genres=27&vote_count.gte=2000&vote_average.gte=7',
@@ -1054,6 +1066,7 @@
                 var year_ago = new Date(Date.now() - 1000 * 60 * 60 * 24 * 365).toISOString().split('T')[0];
                 var row = createRow('Новые ужасы', list, {
                     total_pages: total_pages,
+                    sync: sync,
                     onMore: function () {
                         L.Activity.push({
                             url: 'discover/movie?with_genres=27&primary_release_date.lte=' + today + '&primary_release_date.gte=' + year_ago + '&vote_count.gte=30',
@@ -1070,10 +1083,70 @@
             tryUpdate();
         });
         loadCollections(function (list) {
-            if (list.length) { var row = createRow('Подборки', list); if (row) slotCol.appendChild(row); } else { slotCol.style.display = 'none'; }
+            if (list.length) { var row = createRow('Подборки', list, { sync: sync }); if (row) slotCol.appendChild(row); } else { slotCol.style.display = 'none'; }
             tryUpdate();
         });
         return container;
+    }
+
+    /* ============================================================
+     *  ВЕРТИКАЛЬНАЯ ПРОКРУТКА РАЗДЕЛА
+     * ============================================================ */
+    /* Lampa ведёт вертикальный скролл только за карточками сетки:
+     * обработчик hover:focus живёт в модуле items (interaction/items/category).
+     * Фильтры, кнопка «Испугай меня» и карточки подборок — элементы других
+     * компонентов, поэтому скролл за ними не следовал: фокус уходил вниз,
+     * а список оставался на месте. Здесь мы возвращаем прокрутку в русло
+     * и не даём Lampa потерять фокус на верхнем блоке. */
+    function createScrollSync(comp, getSection) {
+        var focused = null;   // элемент верхнего блока, на котором сейчас фокус
+
+        function scrollTo(el) {
+            if (!el || !comp || !comp.scroll || typeof comp.scroll.update !== 'function') return;
+            try { comp.scroll.update(el, false); } catch (e) {}
+        }
+
+        function nav() {
+            if (typeof Navigator === 'undefined' || !Navigator) return null;
+            return Navigator;
+        }
+
+        return {
+            /* кнопка верхнего блока: показываем блок целиком */
+            bindTop: function (el) {
+                if (!el || typeof el.addEventListener !== 'function') return;
+                el.addEventListener('hover:focus', function () {
+                    focused = el;
+                    scrollTo(getSection());
+                });
+            },
+            /* карточка подборки: скролл ведём за самой карточкой */
+            focusCard: function (card) {
+                if (!card) return;
+                var el = (typeof card.render === 'function') ? card.render(true) : null;
+                if (!el) return;
+                focused = el;
+                scrollTo(el);
+            },
+            /* фокус ушёл в сетку — верхний блок больше не источник фокуса */
+            leaveTop: function () { focused = null; },
+            /* Lampa после каждой прокрутки собирает коллекцию заново —
+             * только из карточек сетки. Возвращаем верхний блок и фокус. */
+            restore: function () {
+                var section = getSection();
+                var spatial = nav();
+                if (!section || !spatial || typeof spatial.add !== 'function') return;
+
+                var list = section.querySelectorAll('.selector');
+                for (var i = 0; i < list.length; i++) {
+                    try { spatial.add(list[i]); } catch (e) {}
+                }
+
+                if (focused && focused.classList && focused.classList.contains('focus')) {
+                    try { spatial.focused(focused); } catch (e) {}
+                }
+            }
+        };
     }
 
     /* ============================================================
@@ -1145,7 +1218,7 @@
             }
         });
     }
-    function buildFiltersBar(onChange) {
+    function buildFiltersBar(onChange, sync) {
         var bar = document.createElement('div');
         bar.className = 'horror-filters';
         var genreLabel = 'Жанр';
@@ -1189,6 +1262,10 @@
             onActivate(resetBtn, function () { resetFilters(); onChange(); });
             bar.appendChild(resetBtn);
         }
+        if (sync) {
+            var topButtons = bar.querySelectorAll('.selector');
+            for (var i = 0; i < topButtons.length; i++) sync.bindTop(topButtons[i]);
+        }
         return bar;
     }
 
@@ -1204,6 +1281,8 @@
         var frightenBtn = null;
         var focusReady = false;
         var destroyed = false;
+        // Синхронизация вертикального скролла с фокусом (см. createScrollSync)
+        var sync = createScrollSync(comp, function () { return topSection; });
 
         comp.use({
             onCreate: function () {
@@ -1212,10 +1291,10 @@
                 L.Api.list(object, this.build.bind(this), this.empty.bind(this));
                 topSection = document.createElement('div');
                 topSection.className = 'horror-top-section';
-                topSection.appendChild(buildFiltersBar(function () { L.Activity.replace(buildActivityObject()); }));
-                frightenBtn = buildFrightenButton();
+                topSection.appendChild(buildFiltersBar(function () { L.Activity.replace(buildActivityObject()); }, sync));
+                frightenBtn = buildFrightenButton(sync);
                 topSection.appendChild(frightenBtn);
-                topSection.appendChild(buildRowsContainer());
+                topSection.appendChild(buildRowsContainer(sync));
                 var body = (this.body && this.body.nodeType === 1) ? this.body : (this.scroll && this.scroll.body ? this.scroll.body(true) : null);
                 if (body && body.nodeType === 1) { if (body.firstChild) body.insertBefore(topSection, body.firstChild); else body.appendChild(topSection); }
                 else { logWarn('Не найден контейнер body раздела «Ужасы»'); }
@@ -1226,7 +1305,19 @@
                 L.Api.list(object, resolve.bind(this), reject.bind(this));
             },
             onInstance: function (item, data) {
-                item.use({ onEnter: L.Router.call.bind(L.Router, 'full', data), onFocus: function () { L.Background.change(L.Utils.cardImgBackground(data)); } });
+                item.use({
+                    onEnter: L.Router.call.bind(L.Router, 'full', data),
+                    onFocus: function () {
+                        L.Background.change(L.Utils.cardImgBackground(data));
+                        // фокус ушёл из верхнего блока в сетку
+                        sync.leaveTop();
+                    }
+                });
+            },
+            // Lampa после каждой прокрутки пересобирает коллекцию навигатора
+            // только из карточек сетки — верхний блок в неё возвращаем мы.
+            onScroll: function () {
+                sync.restore();
             },
             onEmpty: function () {
                 logWarn('Пустая выдача «Ужасов»', { genre: horror_state.genre, studio: horror_state.studio, query: horror_state.searchQuery });

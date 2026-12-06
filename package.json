@@ -11,6 +11,7 @@
     "test:horror": "node --test tests/horror.test.cjs",
     "test:browser": "node tests/themes.browser.cjs",
     "test:lampa": "node tests/themes.lampa.cjs",
+    "test:horror:lampa": "node tests/horror.lampa.cjs",
     "preview:themes": "node tests/preview-server.cjs"
   },
   "devDependencies": {
