@@ -79,5 +79,5 @@ function requireFrom(dir, name) {
   }
 
   console.log('готово:', out);
-  console.log('LAMPA_PUBLIC_DIR=' + out + ' npm run test:horror:lampa');
+  console.log('LAMPA_PUBLIC_DIR=' + out + ' npm run test:lampa');
 })().catch(error => { console.error(error); process.exit(1); });
