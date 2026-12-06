@@ -37,7 +37,6 @@
         'devlog': 'DevLog',
         'lite': 'Lite',
         'liteoptimizer': 'Lite',
-        'horror': 'Horror',
         'games': 'Games',
         'games20': 'Games',
         'store': 'Store',
