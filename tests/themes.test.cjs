@@ -13,6 +13,7 @@ function setup(t, options = {}) {
     url: 'https://lampa.test/', runScripts: 'outside-only', pretendToBeVisual: true
   });
   const w = dom.window;
+  const themeId = options.theme || 'nes';
   w.innerWidth = 1280; w.innerHeight = 720;
   let time = 0, nextFrame = 0, maxPending = 0;
   const frames = new Map(), errors = [];
@@ -64,7 +65,7 @@ function setup(t, options = {}) {
   }
   w.eval(source);
   const api = w.RadicalThemes;
-  const state = () => JSON.parse(JSON.stringify(api.getThemeMeta('nes').getState()));
+  const state = () => JSON.parse(JSON.stringify(api.getThemeMeta(themeId).getState()));
   function step(ms = 16) {
     time += ms;
     const next = [...frames.values()]; frames.clear();
@@ -96,8 +97,8 @@ test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
 
 test('registry, saved selection, duplicate-load guard and default opt-in', t => {
   const h = setup(t, { saved: 'default' });
-  assert.deepEqual(Array.from(h.api.list()), ['nes', 'tv']);
-  assert.equal(h.api.version, '4.4.2');
+  assert.deepEqual(Array.from(h.api.list()), ['nes', 'monsters', 'tv']);
+  assert.equal(h.api.version, '4.5.0');
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
   h.api.apply('nes', true);
@@ -332,9 +333,9 @@ test('gallery offers the NES preview and standard reset; saved choice does not c
   const h = setup(t);
   h.api.openGallery(); await h.flush();
   assert.equal(h.state().visible, false);
-  assert.equal(h.w.document.querySelectorAll('.rt-skin-card').length, 3);
+  assert.equal(h.w.document.querySelectorAll('.rt-skin-card').length, 4);
   assert.ok(h.w.document.querySelector('.rt-skin-preview__hero').style.backgroundImage.includes('data:image/png'));
-  h.w.document.querySelectorAll('.rt-skin-card')[2].click();
+  h.w.document.querySelectorAll('.rt-skin-card')[3].click();
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.querySelectorAll('.rt-skin-card--active').length, 1);
 });
@@ -666,6 +667,98 @@ test('a direct tap returns from native header to NES, but never through an open 
   assert.equal(h.state().interactive, true);
   assert.equal(h.fixture.records.opened.length, 1);
   assert.equal(h.w.Lampa.Controller.enabled().name, 'radical_themes_nes');
+});
+
+// ---------------------------------------------------------------------------
+// Монстры: платформер как у NES, но существа в случайном порядке
+// ---------------------------------------------------------------------------
+
+test('monsters embeds the full RGBA sheet and shuffles a fresh creature deck on every apply', t => {
+  acorn.parse(source, { ecmaVersion: 5 });
+  const match = source.match(/var MONSTERS_SPRITE_DATA = 'data:image\/png;base64,([^']+)'/);
+  assert.ok(match, 'the monsters sprite must be embedded');
+  const image = Buffer.from(match[1], 'base64');
+  assert.deepEqual(image, fs.readFileSync(path.join(__dirname, '../ladd/assets/monsters-sheet.png')));
+  assert.equal(image.readUInt32BE(16), 1920); assert.equal(image.readUInt32BE(20), 384);
+
+  const h = setup(t, { saved: 'monsters', theme: 'monsters' });
+  const first = h.state().deck;
+  assert.equal(first.length, 10);
+  assert.equal(new Set(first).size, 10, 'the deck must contain every creature exactly once');
+  assert.ok(first.every(n => n >= 0 && n < 10));
+  h.api.apply('monsters', true); h.api.apply('default', true); h.api.apply('monsters', true);
+  const again = h.state().deck;
+  assert.equal(again.length, 10);
+  assert.equal(new Set(again).size, 10);
+});
+
+test('monsters runs, falls, jumps and strikes like NES while cycling creatures in random order', async t => {
+  const h = setup(t, { saved: 'monsters', theme: 'monsters' });
+  await h.flush();
+  const start = h.state();
+  assert.equal(start.deck.length, 10);
+  assert.equal(start.creature, start.deck[start.position]);
+
+  h.fixture.trigger('right');
+  assert.equal(h.state().column, 1); assert.equal(h.state().motion, 'run');
+  h.advance(600); assert.equal(h.state().motion, 'idle');
+  h.fixture.trigger('down');
+  assert.equal(h.state().row, 1); assert.equal(h.state().motion, 'fall');
+  h.advance(900); assert.equal(h.state().motion, 'idle');
+  h.fixture.trigger('up'); assert.equal(h.state().motion, 'jump');
+  h.advance(900); assert.equal(h.state().motion, 'idle');
+
+  const creatureBefore = h.state().creature;
+  h.fixture.trigger('enter');
+  assert.equal(h.state().motion, 'strike');
+  h.advance(80); assert.equal(h.state().coins, 0);
+  h.advance(600);
+  assert.equal(h.state().coins, 1, 'a strike awards a coin');
+  assert.notEqual(h.state().creature, creatureBefore, 'a strike advances to the next creature');
+  assert.equal(h.state().creature, h.state().deck[h.state().position], 'creature tracks the deck position');
+  assert.equal(h.fixture.records.opened.length, 1);
+  assert.equal(h.errors.length, 0);
+});
+
+test('monsters row lengths clamp and the card/creature assignment stays in the deck', t => {
+  const h = setup(t, { saved: 'monsters', theme: 'monsters', counts: [8, 2, 8] });
+  for (let i = 0; i < 6; i++) h.fixture.trigger('right');
+  assert.equal(h.state().column, 6);
+  h.fixture.trigger('down'); assert.equal(h.state().column, 1);
+  h.fixture.trigger('down'); assert.equal(h.state().column, 6);
+  h.fixture.trigger('down'); assert.equal(h.state().row, 2);
+  for (let i = 0; i < 25; i++) h.fixture.trigger('right');
+  assert.equal(h.state().column, 7);
+  h.advance(800);
+  assert.equal(h.state().motion, 'idle');
+  assert.ok(Number.isFinite(h.state().x) && Number.isFinite(h.state().y));
+  assert.equal(new Set(h.state().deck).size, 10);
+});
+
+test('monsters menu/head own input over the scene and Back restores the catalog', async t => {
+  const h = setup(t, { saved: 'monsters', theme: 'monsters' });
+  await h.flush();
+  h.fixture.trigger('left'); await h.flush();
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'menu');
+  assert.equal(h.canvas().style.display, 'block');
+  assert.equal(h.state().interactive, false);
+  h.fixture.trigger('back'); await h.flush();
+  assert.equal(h.state().visible, true);
+  assert.equal(h.state().interactive, true);
+  assert.equal(h.errors.length, 0);
+});
+
+test('monsters gallery offers its own preview and reset keeps native Lampa', async t => {
+  const h = setup(t, { saved: 'monsters', theme: 'monsters' });
+  h.api.openGallery();
+  await h.flush();
+  const preview = h.w.document.querySelector('.rt-skin-preview--monsters');
+  assert.ok(preview, 'the gallery lists a monsters preview');
+  const hero = preview.querySelector('.rt-skin-preview__hero');
+  assert.ok(hero.style.backgroundImage.startsWith('url("data:image'), 'the preview uses the rendered canvas art');
+  h.api.reset(true);
+  assert.equal(h.w.document.body.classList.contains('theme-monsters'), false);
+  assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
 });
 
 // ---------------------------------------------------------------------------
