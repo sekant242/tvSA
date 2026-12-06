@@ -9,7 +9,8 @@
         var records = { opened: [], longs: [], notices: [], backward: 0, focused: [], visible: [], nativeRows: [] };
         var components = {}, controllers = {}, store = { radical_theme: options.saved || 'default' };
         var current = '', stack = [], nativeRow = 0, rowFocus = [];
-        var overlay = null, returnController = 'content';
+        var overlay = null, overlayType = '', returnController = 'content';
+        var backCallback = false;
         var nativeLines = options.nativeLines !== false;
 
         function bus() {
@@ -37,19 +38,22 @@
             return { component: component, title: title, root: root, activity: { render: function () { return root; } } };
         }
         function trigger(name) {
+            // Real Lampa routes the Back key through Controller.back().
+            if (name === 'back' && L.Controller.back) { L.Controller.back(); return; }
             var c = controllers[current];
             if (c && c[name]) c[name]();
         }
         function closeOverlay() {
             // Real Lampa keeps Select's shell in the DOM after hide()/close().
             if (overlay && overlay !== selectRoot) overlay.remove();
-            overlay = null;
+            overlay = null; overlayType = '';
             doc.body.classList.remove('menu--open', 'settings--open', 'selectbox--open');
             if (menuRoot) menuRoot.classList.add('wrap__left--hidden');
         }
         function showOverlay(type) {
             returnController = current;
             closeOverlay();
+            overlayType = type;
             overlay = el('div', type === 'menu' ? 'fixture-menu' : type);
             var panel = el('div', 'fixture-panel');
             panel.appendChild(el('h1', '', type === 'menu' ? 'LAMPA / NES' : (type === 'settings' ? 'Настройки Lampa' : 'Меню карточки')));
@@ -72,7 +76,12 @@
             L.Controller.add(name, {
                 toggle: function () {},
                 right: function () { if (type === 'menu') { closeOverlay(); L.Controller.toggle('content'); } },
-                back: function () { closeOverlay(); L.Controller.toggle(returnController === name ? 'content' : returnController); }
+                // Real Lampa: Back in the main menu goes into the activity
+                // history (a no-op on the root screen) — it does NOT close the menu.
+                back: function () {
+                    if (type === 'menu') { L.Activity.backward(); return; }
+                    closeOverlay(); L.Controller.toggle(returnController === name ? 'content' : returnController);
+                }
             });
             L.Controller.toggle(name);
         }
@@ -221,7 +230,11 @@
             Storage: { field: function (k) { return store[k]; }, get: function (k, fallback) { return k in store ? store[k] : fallback; }, set: function (k, v) { store[k] = v; } },
             SettingsApi: { params: [], addComponent: function () {}, addParam: function (p) { this.params.push(p); } },
             Component: { add: function (name, factory) { components[name] = factory; } },
-            Head: { addIcon: function () { return {}; } }, Menu: { addButton: function () { return {}; } },
+            Head: { addIcon: function () { return {}; } }, Menu: {
+                addButton: function () { return {}; },
+                opened: function () { return (overlay && overlayType === 'menu') || doc.body.classList.contains('menu--open'); },
+                close: function () { if (L.Menu.opened()) { closeOverlay(); L.Controller.toggle('content'); } }
+            },
             Noty: { show: function (message) {
                 records.notices.push(message);
                 if (!options.test) { var n = el('div', 'fixture-notice', message); doc.body.appendChild(n); win.setTimeout(function () { n.remove(); }, 2200); }
@@ -235,13 +248,17 @@
                     current = name;
                     var next = controllers[name];
                     if (next.toggle) next.toggle(); if (next.update) next.update();
+                    if (L.Activity && L.Activity.call) L.Activity.call(function () { L.Controller.back(); });
                     this.listener.send('toggle', { name: name });
                 },
                 enabled: function () { return { name: current, controller: controllers[current] }; },
+                back: function () { var c = controllers[current]; if (c && c.back) c.back(); },
                 collectionSet: function () {}, collectionFocus: function () {}, clear: function () {}, trigger: trigger
             },
             Activity: {
                 active: active,
+                call: function (fn) { backCallback = fn; },
+                back: function () { if (backCallback) backCallback(); else L.Activity.backward(); },
                 push: function (data) {
                     var node, rec;
                     if (components[data.component]) {
@@ -265,8 +282,12 @@
                 },
                 backward: function () {
                     records.backward++;
-                    if (stack.length > 1) { var old = stack.pop(); if (old.instance) old.instance.destroy(); }
-                    showActivity(active());
+                    backCallback = false;
+                    // Real Lampa: on the root activity Back changes nothing.
+                    if (stack.length > 1) {
+                        var old = stack.pop(); if (old.instance) old.instance.destroy();
+                        showActivity(active());
+                    }
                 }
             },
             Select: {

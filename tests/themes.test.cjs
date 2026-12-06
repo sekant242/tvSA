@@ -97,7 +97,7 @@ test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
 test('registry, saved selection, duplicate-load guard and default opt-in', t => {
   const h = setup(t, { saved: 'default' });
   assert.deepEqual(Array.from(h.api.list()), ['nes', 'tv']);
-  assert.equal(h.api.version, '4.4.0');
+  assert.equal(h.api.version, '4.4.1');
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
   h.api.apply('nes', true);
@@ -724,6 +724,8 @@ test('tv: left on the first film opens the Lampa menu, ends do not wrap', async 
   assert.equal(h.canvas().style.display, 'block', 'the scene stays on behind the menu');
   h.fixture.trigger('back'); await h.flush();
   assert.equal(tv().interactive, true, 'closing the menu returns to the television');
+  assert.equal(h.w.document.body.classList.contains('menu--open'), false, 'the menu really closes');
+  assert.equal(h.fixture.records.backward, 0, 'Back closes the menu without popping the catalog');
   for (let i = 0; i < 12; i++) h.fixture.trigger('right');
   assert.equal(tv().column, 9);
   h.fixture.trigger('right');
@@ -744,6 +746,21 @@ test('tv switches to the vertical scene on portrait screens', async t => {
   h.w.dispatchEvent(new h.w.Event('resize')); await h.flush();
   assert.equal(tv().vertical, false, 'rotating back returns the landscape scene');
   assert.equal(tv().visible, true);
+  assert.equal(h.errors.length, 0);
+});
+
+test('tv: system Back from the menu closes it and keeps the catalog', async t => {
+  const h = setup(t, { saved: 'tv' });
+  await h.flush();
+  const tv = () => JSON.parse(JSON.stringify(h.api.getThemeMeta('tv').getState()));
+  h.fixture.trigger('left'); await h.flush();
+  assert.equal(h.w.Lampa.Controller.enabled().name, 'menu', 'the menu is open');
+  h.w.Lampa.Activity.back(); await h.flush();
+  assert.equal(h.w.Lampa.Controller.enabled().name !== 'menu', true, 'the menu is closed');
+  assert.equal(tv().interactive, true, 'the television takes input back');
+  assert.equal(h.fixture.records.backward, 0, 'the activity stack is untouched');
+  h.fixture.trigger('right'); await h.flush();
+  assert.equal(tv().column, 1, 'channel switching works after the menu');
   assert.equal(h.errors.length, 0);
 });
 
