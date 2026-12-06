@@ -97,7 +97,7 @@ test('plugin remains ES5 and embeds the exact optimized RGBA sheet', () => {
 test('registry, saved selection, duplicate-load guard and default opt-in', t => {
   const h = setup(t, { saved: 'default' });
   assert.deepEqual(Array.from(h.api.list()), ['nes', 'tv']);
-  assert.equal(h.api.version, '4.4.1');
+  assert.equal(h.api.version, '4.4.2');
   assert.equal(h.api.current(), 'default');
   assert.equal(h.w.document.body.classList.contains('rt-canvas-active'), false);
   h.api.apply('nes', true);
@@ -722,6 +722,9 @@ test('tv: left on the first film opens the Lampa menu, ends do not wrap', async 
   assert.equal(h.w.Lampa.Controller.enabled().name, 'menu', 'left on the first card opens the menu');
   assert.equal(tv().column, 0);
   assert.equal(h.canvas().style.display, 'block', 'the scene stays on behind the menu');
+  const css = h.w.document.getElementById('lampa-radical-themes').textContent;
+  assert.ok(/theme-tv\.rt-canvas-active\.menu--open \.wrap__left\{opacity:1/.test(css), 'the menu draws above the scene');
+  assert.ok(/theme-tv\.rt-canvas-active \.wrap__left\{opacity:0/.test(css), 'the rail hides when the menu is closed');
   h.fixture.trigger('back'); await h.flush();
   assert.equal(tv().interactive, true, 'closing the menu returns to the television');
   assert.equal(h.w.document.body.classList.contains('menu--open'), false, 'the menu really closes');

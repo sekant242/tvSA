@@ -124,7 +124,7 @@
             id: 'themes',
             file: 'ladd/themes.js',
             name: 'Оформление',
-            version: '4.4.1',
+            version: '4.4.2',
             author: 'tvSA',
             cat: 'Оформление',
             emoji: '🎨',
